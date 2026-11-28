@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技能收费与管控调研 · 企业 AI 网关</title>
+<link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout">
+<nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="../prototype/dashboard.html">概览</a><a href="../prototype/routes.html">模型管理</a><a href="../prototype/mcp.html">MCP 管理</a><a href="../prototype/skills.html">技能管理</a><a href="../prototype/keys.html">API Key 管理</a><a href="../prototype/tools.html">应用与资源授权</a><a href="../prototype/customers.html">客户管理</a><a href="../prototype/wallet.html">充值与退款</a><a href="../prototype/prices.html">价格管理</a><a href="../prototype/billing.html">费用对账</a><a href="../prototype/usage.html">调用明细</a><a href="../prototype/audit.html">操作审计</a><a href="../prototype/access.html">账号与权限</a><a href="../prototype/settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="accept.html">权限与验收</a><a href="req0.html">产品范围</a><a href="req1.html">模型接入</a><a href="req2.html">身份与用量</a><a href="req3.html">定价与成本</a><a href="req4.html">工具与技能</a><a aria-current="page" href="skills-research.html">技能收费调研</a><a href="req5.html">知识库与智能体</a><a href="req6.html">运行与部署</a><a href="req7.html">分期验收</a></details>
+  <a href="../docs/design.html">后台 UI 设计规范</a>
+</nav>
+<main>
+  <div class="crumb">AI 网关　/　评审依据</div>
+  <h1>技能收费与管控调研</h1>
+  <p class="lead">调研日期：2026-11-25。基于公开资料，不代表已采购、完成联调或获得转售授权。</p>
+  <aside><b>结论</b><p>本期只考虑网关可可靠计量的托管技能；纯下载或离线技能不做下载收费及权益管控。LiteLLM 的 MCP 成本跟踪可作为候选，技能下载市场功能不作为建设目标；客户注册、支付和钱包仍需自建或对接公司平台。</p></aside>
+  <h2>先区分两类技能</h2>
+  <p><a href="https://agentskills.io/specification">Agent Skills 规范</a>定义以 <code>SKILL.md</code> 为核心的技能目录，可包含脚本、引用和资源；它不是运行时、付费协议或授权系统。用户拿到文件后可以离线使用，下载记录不能证明运行次数。本期不建设下载收费、下载授权或离线使用管控；需要按次计费时，应将能力封装为受网关控制的远程执行入口，按调用事件计量，并逐项授权模型和 MCP 依赖。</p>
+  <h2>候选方案对比</h2>
+  <div class="scroll"><table><thead><tr><th>方案</th><th>公开能力</th><th>与网关结合</th><th>限制及结论</th></tr></thead><tbody>
+    <tr><td>LiteLLM Skills Hub + MCP Gateway</td><td>技能 ZIP 上传、审核、版本、下载记录、Key/团队私有授权；MCP 可按服务或工具配置固定成本，也可用自定义回调计算成本。<a href="https://docs.litellm.ai/docs/skills_gateway">技能文档</a> / <a href="https://docs.litellm.ai/docs/mcp_cost">MCP 成本文档</a></td><td>评估 MCP 成本事件与网关受控执行 API 的集成；下载和下载授权功能不纳入本期范围。</td><td>公开文档中的下载记录不是运行次数；成本跟踪不等于客户充值、支付或财务账本。目标版本、许可证及接口需实测；不默认替代钱包或安全沙箱。</td></tr>
+    <tr><td>AgentPowers</td><td>商业技能市场，公开文档介绍付费购买、许可证、搜索、MCP 和 API；认证接口可查购买记录。<a href="https://docs.agentpowers.ai/introduction">产品介绍</a> / <a href="https://docs.agentpowers.ai/guides/mcp-server">MCP 能力</a> / <a href="https://docs.agentpowers.ai/authentication">接口认证</a></td><td>保留市场调研记录；其下载购买能力不纳入网关收费或下载权益管控。</td><td>主要面向 Claude Code 技能分发；不假设提供企业私有部署、代收款、转售或按次执行计费。若未来接入其他能力须另行验证许可与合规。</td></tr>
+    <tr><td>Agensi</td><td>官方介绍技能一次性购买/订阅、余额及通过 MCP 按需加载；文档提供搜索、报价和工具调用等能力。<a href="https://www.agensi.io/mcp">MCP 介绍</a> / <a href="https://www.agensi.io/docs/tools">工具文档</a></td><td>仅当供应商提供可授权、可计量的远程服务时评估作为 MCP 上游；不接入下载售卖。</td><td>官方页面说明技能内容不得保存、复制或导出；不能假定再分发或转售。支付、代理授权与实际计量口径须与供应商确认。</td></tr>
+    <tr><td>Dify Marketplace</td><td>提供插件市场、清单与审核机制；<a href="https://docs.dify.ai/en/develop-plugin/publishing/faq/faq">官方 FAQ</a>说明当前市场只接受免费插件。</td><td>可参考插件登记、版本和安全审核；插件不等同 Agent Skills。</td><td>不能按现有公开能力当成付费技能销售平台；Dify 工作区订阅也不等同单技能计费。</td></tr>
+  </tbody></table></div>
+  <h2>建议接入架构</h2>
+  <ol>
+    <li><b>技能目录：</b>只登记可由网关托管执行的技能、来源、许可、版本、依赖与执行入口；对托管代码做安全审核。仅下载技能不进入下载收费和权益管理范围。</li>
+    <li><b>托管执行：</b>由受隔离的执行器发起一次技能运行，网关签发受限身份并检查客户、技能版本、模型和 MCP 权限；脚本运行需限制网络、文件、密钥与资源配额，执行器能力需单独建设或选型。</li>
+    <li><b>结算：</b>外部包价与子项透传为互斥规则，包价下子项仅记录成本；内部对服务免费但保留成本。调用事件和账本以幂等键关联；失败及超时处理须提前配置。</li>
+  </ol>
+  <h2>分期与验证</h2>
+  <p><b>第一步：</b>建立托管技能元数据和价格模型；试部署 LiteLLM 目标版本，验证 MCP 费用事件和授权效果。与网关用户中心、客户隔离和账本对接通过后再决定是否采用。</p>
+  <p><b>第二步：</b>试点一个远程托管技能，验证父子调用、外部余额预占、内部免费、按次结算、失败核对和沙箱安全；本地下载技能不纳入收费和下载管控。</p>
+  <p><b>第三步：</b>仅对具备可计量远程服务的候选做商务及技术 PoC，确认 API、OAuth、许可、数据处理、供应商对账及转售；未确认前只展示调研，不作为已接入能力。</p>
+  <p><a href="../prototype/skills.html">返回技能管理 →</a></p>
+</main>
+</div>
+<script src="../assets/js/ui.js"></script>
+</html>

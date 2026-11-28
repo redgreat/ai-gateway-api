@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客户管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout"><nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a aria-current="page" href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav><main>
+  <div class="crumb">AI 网关　/　客户与计费　/　客户管理</div><h1>客户管理</h1>
+  <p class="lead">外部客户主体的台账：支持客户门户自助注册后审核，也可由管理员手动开通；内部组织不建客户账户。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="context"><div><small>客户与计费 / 客户账户</small><h2>客户管理</h2></div><span class="tag">财务</span></div>
+    <div class="mcp-intro"><div><strong>客户主体、钱包和 Key 分开管理</strong><p>本页只维护客户资料与审核状态；资金流水在充值与退款，调用凭据在 API Key 管理。以下均为虚构数据。</p></div><span>CUSTOMERS</span></div>
+    <div class="stat-cards"><div><span>客户总数</span><b>3 家</b></div><div><span>待审核</span><b>1 家</b></div><div><span>已开通客户余额合计</span><b>¥7,060.00</b></div></div>
+    <div class="panel-heading"><div><h3>客户账户</h3><p>注册来源区分自助注册与管理员开通；待审核客户不可创建生产 Key。</p></div><div><button id="new-customer" data-demo-roles="平台管理员,财务">新增客户</button> <span class="pill">示例数据</span></div></div>
+    <div class="scroll"><table data-detail="客户详情"><thead><tr><th>客户</th><th>主体类型</th><th>客户等级<button type="button" class="help" data-help="客户等级" data-help-text="等级用于价格管理中的等级策略匹配，由财务或平台管理员维护，变更留审计且只影响新请求。见价格管理。">?</button></th><th>注册来源</th><th>认证审核</th><th>应用 / Key</th><th>可用余额</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      <tr><td>示例科技</td><td>企业</td><td>普通</td><td>自助注册</td><td>企业认证通过</td><td>1 应用 · 1 Key</td><td>¥20.00</td><td><span class="status-live">正常</span></td><td><button type="button" class="key-open row-info">详情</button> <a href="wallet.html">充值</a> · <a href="keys.html">Key</a></td></tr>
+      <tr data-note="待审核客户不能创建生产 Key，通过后可充值并开通 Key。"><td>示例工作室</td><td>个体工商户</td><td>—</td><td>自助注册</td><td><span class="status-warn">待审核</span></td><td>—</td><td>¥0.00</td><td>待开通</td><td><button type="button" class="key-open row-info">详情</button> <button type="button" class="key-open" data-approve data-demo-roles="平台管理员,财务">审核</button></td></tr>
+      <tr><td>集团客户 A</td><td>企业</td><td>VIP</td><td>管理员开通</td><td>企业认证通过</td><td>1 应用 · 1 Key</td><td>¥7,040.00</td><td><span class="status-live">正常</span></td><td><button type="button" class="key-open row-info">详情</button> <a href="wallet.html">充值</a> · <a href="keys.html">Key</a></td></tr>
+    </tbody></table></div><p class="demo-disclaimer" id="customer-note">原型不连接用户中心、支付渠道或真实账户；余额为只读摘要，入账在充值与退款页处理。</p>
+    <dialog id="customer-dialog" aria-label="新增客户"><div class="dlg-head"><div><small>客户管理 / 管理员开通</small><h3>新增客户</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="customer-form" class="dlg-grid"><label>客户名称<input name="name" required></label><label>主体类型<select name="type"><option>企业</option><option>个体工商户</option><option>个人</option></select></label><label>客户等级<select name="tier"><option>普通</option><option>VIP</option></select></label><label>联系人<input name="contact" placeholder="姓名 / 邮箱"></label><label class="full">认证信息<textarea name="cert" rows="2" placeholder="统一社会信用代码等，示例不校验"></textarea></label><div class="dlg-actions full"><button type="submit">保存并送审</button></div><output>手动开通也需要补齐认证信息并通过审核。</output></form></dialog>
+    <dialog id="approve-dialog" aria-label="客户审核"><div class="dlg-head"><div><small>客户管理 / 注册审核</small><h3>审核 <b></b></h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <p class="dlg-note">核对主体资料与协议版本；拒绝时客户只能看到「审核未通过」，不暴露具体规则。</p>
+      <label>审核意见<input placeholder="示例：资料齐全" style="width:70%"></label>
+      <div class="dlg-actions"><button type="button" data-verdict="reject" class="key-secondary">驳回</button><button type="button" data-verdict="pass">通过并开通</button></div>
+      <output></output></dialog>
+  </div></div>
+  <h2>开通与审核需求</h2>
+  <div class="scroll"><table><thead><tr><th>场景</th><th>字段与处理</th></tr></thead><tbody>
+    <tr><td>自助注册</td><td>建议三期：客户门户开放注册入口（地址与身份方案待确认），登记联系方式、主体类型、组织、协议版本及验证信息；状态流转：待验证 → 待审核 → 已开通，可拒绝或停用。外部身份能否由公司用户中心承载待确认。</td></tr>
+    <tr><td>手动开通</td><td>建议二期先行：管理员后台直接建档并标记来源为管理员开通；同样需要认证信息，开通动作留审计。管理员开通不等于跳过审核，认证字段仍须补齐。</td></tr>
+    <tr><td>账户隔离</td><td>客户成员仅可管理所属主体的应用、Key、订单和账单；内部应用调用工具服务不建立充值前置条件，内部部门不出现在客户台账。</td></tr>
+    <tr><td>关联对象</td><td>客户下挂应用与 API Key，Key 的账务归属由服务端按客户→应用→Key 绑定判定；待审核、停用客户名下 Key 不能发起付费调用。</td></tr>
+  </tbody></table></div>
+  <h2>审核细则与客户门户</h2>
+  <div class="scroll"><table><thead><tr><th>项目</th><th>规则</th></tr></thead><tbody>
+    <tr><td>客户等级</td><td>等级由财务或平台管理员在本页维护，用于价格管理中的等级策略匹配；变更留审计，只影响变更后的新请求。</td></tr>
+    <tr><td>审核</td><td>后台展示提交时间、审核人及原因；拒绝不暴露敏感审核规则。认证材料访问受限、脱敏并设保留期；验证码限频防滥用。同一联系人归属多个客户时必须明确当前主体。是否开放个人客户及实名方式待确认。</td></tr>
+    <tr><td>客户门户</td><td>外部客户不进入本管理后台。自助注册、查看 Key、充值和账单需要独立的对外门户，其登录身份能否由公司用户中心承载待确认。门户未上线前，客户的应用、Key 和充值由管理员代为办理。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>待审核客户无法创建生产 Key；停用客户后其 Key 付费调用被拒绝但数据可审计；同一客户改名不影响订单与流水的归属。</p></aside>
+  <p><a href="wallet.html">查看充值与退款 →</a>　<a href="keys.html">查看 API Key 管理 →</a></p>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/customers.js"></script></html>

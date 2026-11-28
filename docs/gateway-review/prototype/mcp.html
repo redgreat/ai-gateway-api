@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP 管理 · 企业 AI 网关</title>
+<link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout">
+<nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a aria-current="page" href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details>
+  <a href="../docs/design.html">后台 UI 设计规范</a>
+</nav>
+<main>
+  <div class="crumb">AI 网关　/　MCP 管理</div>
+  <h1>MCP 管理</h1>
+  <p class="lead">统一登记自建及外部 MCP 服务与工具；密钥、技能、价格和客户充值分别在独立页面管理。</p>
+  <div class="workspace">
+    <div class="appbar"><b>网关管理后台</b><div class="appnav"><a href="routes.html">模型管理</a><a aria-current="page" href="mcp.html">MCP 管理</a></div><small>示例环境</small></div>
+    <div class="console">
+      <div class="context"><div><small>接入管理 / 服务目录</small><h2>MCP 管理</h2></div><span class="tag">平台管理员</span></div>
+      <div class="mcp-intro"><div><strong>统一服务目录与工具接入</strong><p>内部调用免费，外部调用按服务价格策略结算；实际成本分别记录。</p></div><span>SERVICE CATALOG</span></div>
+      <section>
+        <div class="panel-heading"><div><h3>服务目录</h3><p>登记服务端点、凭据引用和工具清单；发布前验证协议与权限。</p></div><div><button id="new-service" data-demo-roles="平台管理员">新增服务</button> <span class="pill">3 个示例服务</span></div></div>
+        <div class="scroll"><table data-detail="服务详情"><thead><tr><th>服务</th><th>来源 / 传输</th><th>授权范围</th><th>计费口径</th><th>状态</th><th>操作</th></tr></thead><tbody>
+          <tr data-note="工具：报表库查询（只读）、schema 浏览；SSE 接入前须消除 URL 中的 Key 参数。"><td><b>DB MCP</b><br><small>数据库访问代理</small></td><td>自建 / SSE</td><td>连接、SQL 权限</td><td>内部成本 / 按次售价</td><td><span class="status-live">● 已发布</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+          <tr data-note="分支与路径校验在执行端补齐前不能发布受限范围。"><td><b>Git MCP</b><br><small>仓库与代码分析</small></td><td>自建 / SSE</td><td>仓库；分支路径待补齐</td><td>内部成本 / 按次售价</td><td><span class="status-warn">● 待安全验收</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+          <tr data-note="接入前确认协议、计费接口与转售许可；不能假设可自动同步余额。"><td><b>企业数据服务</b><br><small>企查查接入示例</small></td><td>外部 / 协议待确认</td><td>供应商账号与工具</td><td>供应商积分 / 网关售价</td><td><span class="status-warn">● 待接入</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        </tbody></table></div>
+        <dialog id="service-dialog" aria-label="新增服务"><div class="dlg-head"><div><small>MCP 管理 / 服务登记</small><h3>新增服务</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+          <form id="service-form" class="dlg-grid"><label>服务编码<input name="code" required placeholder="如：git-mcp"></label><label>名称<input name="title" required></label><label>来源<select name="src"><option>自建</option><option>外部</option></select></label><label>传输<select name="trans"><option>SSE</option><option>JSON-RPC</option><option>协议待确认</option></select></label><label class="full">端点<input name="endpoint" placeholder="https:// 或内网地址"></label><label class="full">凭据引用<input name="cred" placeholder="引用上游凭据，不粘贴明文"></label><div class="dlg-actions full"><button type="submit">保存草稿</button></div><output>新服务为草稿，发现工具并审核后才可发布；端点需出站白名单。</output></form></dialog>
+      </section>
+      <p class="demo-disclaimer">以上均为评审示例，不连接实际 MCP 服务；具体权限由服务端校验。</p>
+    </div>
+  </div>
+  <aside><b>边界说明</b><p>本页是需求和静态交互原型，不提供真实注册、充值、密钥或 MCP 调用。后台员工继续使用公司用户中心；对外客户注册及身份接入方式待用户中心和安全团队确认。</p></aside>
+  <h2>一、范围与核心对象</h2>
+  <div class="scroll"><table><thead><tr><th>对象</th><th>管理内容与边界</th></tr></thead><tbody>
+    <tr><td>服务与工具</td><td>自建 DB/Git MCP 和外部供应商统一登记服务、环境、负责人、传输方式、端点、认证方式、健康状态、工具清单及版本；服务可绑定多个工具，不等于一个供应商账号。</td></tr>
+    <tr><td>客户与应用</td><td>外部客户主体下有成员、应用、网关 Key 和钱包。企业员工后台角色来自公司用户中心；客户注册须评估用户中心能否承载外部身份、认证和隔离，不假设已支持。</td></tr>
+    <tr><td>两类凭据</td><td>客户持网关 Key 访问网关；网关持自建服务 Access Key 或第三方供应商 Key 调用上游。分别管理归属、授权、生命周期和审计，绝不向客户暴露上游凭据。</td></tr>
+    <tr><td>价格与账本</td><td>客户销售价、供应商采购价、客户充值余额、供应商余额各自独立；一笔调用记录客户费用和上游成本，不能将供应商积分余额当客户人民币余额。</td></tr>
+    <tr><td>技能</td><td>可经网关托管并可靠计量的技能纳入技能管理；仅下载或离线执行的技能不纳入本期收费与下载管控。</td></tr>
+  </tbody></table></div>
+  <h2>二、后台功能需求</h2>
+  <div class="scroll"><table><thead><tr><th>编号 / 菜单</th><th>主要字段与操作</th><th>规则与验收</th></tr></thead><tbody>
+    <tr><td>S01 服务与工具</td><td>服务编码、名称、来源、环境、端点、协议、认证、凭据引用、负责人、状态；支持草稿、连通性测试、发现工具、变更比较、发布、停用。工具记录名称、输入 schema、风险级别、计价单位及版本。</td><td>工具新增或 schema 变化进入待审核，不自动授权；发布记录版本及操作人。停用后新调用拒绝，在途请求按策略处理；测试不可默认触发有副作用的调用。</td></tr>
+    <tr><td>S02 接入与执行</td><td>按服务配置 MCP 传输适配器、超时、重试、健康检查及出站网络策略；统一暴露受授权的工具目录。区分 DB/Git 服务现有 SSE 与第三方实际协议，不假定所有端点兼容。</td><td>受信网关校验客户、应用、工具与实际资源参数；执行端复核自身权限。只读及幂等操作按策略重试，写操作结果未知进入待核对，不自动重放。</td></tr>
+    <tr><td>S03 API Key</td><td>网关 Key 与上游凭据的授权、限额、轮换和撤销。</td><td>详见 <a href="keys.html">API Key 管理</a>；本页只登记服务绑定的上游凭据引用。</td></tr>
+    <tr><td>S04 定价及成本</td><td>工具的销售价目、定价策略与计费事件；供应商成本和差额。</td><td>售价见 <a href="prices.html">价格管理</a>，成本核对见 <a href="billing.html">费用对账</a>；本页只登记工具的计价单位。</td></tr>
+    <tr><td>S05 外部客户</td><td>客户主体的开通、审核、等级和停用。</td><td>详见 <a href="customers.html">客户管理</a>。</td></tr>
+    <tr><td>S06 充值与退款</td><td>充值订单、入账、退款和调账。</td><td>详见 <a href="wallet.html">充值与退款</a>。</td></tr>
+    <tr><td>S07 调用与对账</td><td>按客户、应用、Key、服务和工具检索调用；账期核对。</td><td>调用见 <a href="usage.html">调用明细</a>，账期见 <a href="billing.html">费用对账</a>。</td></tr>
+    <tr><td>S08 技能管理</td><td>可计量的托管技能独立登记版本、依赖、执行入口与运行策略。</td><td>详见 <a href="skills.html">技能管理</a>。</td></tr>
+  </tbody></table></div>
+  <h2>三、调用、充值与计费流程</h2>
+  <ol>
+    <li>外部客户注册并审核 → 创建应用和网关 Key → 选择服务并授权 → 对付费服务充值或获得额度；内部应用按公司身份与应用归属开通。</li>
+    <li>调用时根据可信的应用及 Key 归属识别内部或外部，校验身份、授权、资源参数和限流。外部付费服务检查余额并原子预占；内部服务不走余额检查和扣费，仍记用量与上游成本。</li>
+    <li>外部按计费事件结算或释放预占；超时、断连、结果未知及上游成本缺失转待核对。结算与账本写入使用幂等键，不能重复扣款；对账差异通过调整/冲正而非覆盖历史。</li>
+    <li>充值由服务端创建订单并在收到可信支付结果后入账；重复、乱序或金额不一致的通知不得重复入账。退款关联原充值和可退余额，支付渠道确认后以冲正流水处理。</li>
+  </ol>
+  <h2>四、服务接入与上架细则</h2>
+  <div class="scroll"><table><thead><tr><th>场景</th><th>页面操作与状态</th><th>约束与异常</th></tr></thead><tbody>
+    <tr><td>服务接入 / 上架</td><td>新增时填写服务标识、环境、传输、端点、认证引用、负责人；发现工具后逐项审核 schema、风险、售价与授权，形成草稿 → 待审核 → 已发布 → 停用。</td><td>禁止重复服务编码；端点需出站白名单、TLS 和 SSRF 防护。检测失败保留草稿；高风险工具上架需独立审批；已授权工具发生破坏性变更需重新审核。</td></tr>
+  </tbody></table></div>
+  <h2>五、参考服务接入差异</h2>
+  <div class="scroll"><table><thead><tr><th>参考</th><th>现有能力与接入前置条件</th></tr></thead><tbody>
+    <tr><td>DB MCP</td><td><code>src/mcp/standard_protocol.py</code> 提供 SSE 与 JSON-RPC；<code>src/mcp/permissions.py</code> 按 Access Key × 连接授权，SQL 权限与审计由执行端处理。当前 SSE 消息 URL 含 Key 参数；接入前须消除 URL 凭据传播或隔离并脱敏代理日志，验证两种协议路径均执行安全检查。</td></tr>
+    <tr><td>Git MCP</td><td><code>src/server.py</code> 提供 SSE/JSON-RPC、IP 检查和工具审计，<code>src/mcp/permissions.py</code> 校验 Key、仓库及读写级别。虽然有 branch_pattern/path_pattern 配置字段，当前所查工具调用链未见对实际分支、路径校验；受限路径上线前必须在执行端补齐并验证，不能依赖网关单层拦截。</td></tr>
+    <tr><td>企查查</td><td><a href="https://agent.qcc.com/guide">官方接入指南</a>及<a href="https://agent.qcc.com/credits">积分说明</a>介绍账号、API Key、按工具积分与充值、部分企业数据按主体自然月封顶。具体单价、有效期、活动和适用范围会变；以供应商当期规则及合同为准。是否提供余额、明细、充值 API 和转售许可尚待商务确认，不能假设可自动同步或代充值。</td></tr>
+  </tbody></table></div>
+  <h2>六、权限、验收与待定</h2>
+  <p>平台管理员管理服务、密钥及发布；财务管理价格、充值、退款与对账；应用负责人和客户管理员仅管理获授权应用与 Key；审计员在授权范围内只读。菜单、按钮与服务端数据范围分别校验，实际角色由用户中心配置。</p>
+  <ul><li>两个客户隔离：修改客户 ID、Key 或账单 ID 不能读取或操作其他客户数据；撤销 Key 后新请求被拒绝。</li><li>同一支付通知重复或乱序投递只到账一次；金额不一致不入账；并发请求不能超用余额，失败或未知结果按规则释放或核对。</li><li>DB 只读 Key 不能写入；Git 限定仓库、分支和路径后，受限内容及旧直连路径均不能绕过；上游故障不暴露凭据。</li><li>技能下载不收费、不做下载权益管控；外部托管技能按一次父事件结算，内部服务免费，子项成本可追溯，重复请求不重复收费。</li></ul>
+  <p>待定：外部身份是否由用户中心提供、注册及实名政策、支付渠道与合同、钱包币种和积分有效期、供应商接口及转售许可、计费失败口径、退款规则、撤权时限、技能运行环境和许可条款。涉及支付、个人信息和税务需安全、法务及财务评审。</p>
+  <p><a href="skills.html">技能管理 →</a>　<a href="keys.html">API Key 管理 →</a>　<a href="prices.html">价格管理 →</a>　<a href="customers.html">客户管理 →</a>　<a href="wallet.html">充值与退款 →</a>　<a href="tools.html">应用与资源授权试算 →</a></p>
+</main>
+</div>
+<script src="../assets/js/ui.js"></script>
+<script src="../assets/js/console.js"></script>
+</html>

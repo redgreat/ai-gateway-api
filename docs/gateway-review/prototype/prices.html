@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>价格管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout">
+<nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a aria-current="page" href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav>
+<main>
+  <div class="crumb">AI 网关　/　客户与计费　/　价格管理</div><h1>价格管理</h1>
+  <p class="lead">维护对外销售价目与多套定价策略；供应商成本与差额核对归费用对账，不在此页。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console"><section><h3>定价策略</h3><button id="new-policy" data-demo-roles="财务">新增策略</button><table><thead><tr><th>策略</th><th>客户等级</th><th>有效期</th><th>操作</th></tr></thead><tbody id="policies"></tbody></table></section><dialog id="policy-editor" aria-label="定价策略"><form id="policy-form"><h3>定价策略</h3><fieldset><label>名称<input name="title" required></label><label>客户等级<select name="tier"><option>全部</option><option>普通</option><option>VIP</option></select></label><label>开始日期<input type="date" name="start"></label><label>结束日期<input type="date" name="end"></label><label>优先级<input name="priority" type="number" min="1" required></label><label>资源与计量维度<select name="dimension"><option>chat-default · 输入 / 千 Token</option><option>chat-default · 输出 / 千 Token</option><option>企业查询 MCP / 次</option><option>拜访摘要技能 / 次</option></select></label><label>单价（元）<input name="rate" type="number" step="any" min="0" required></label></fieldset><button type="submit">保存</button> <button type="button" onclick="this.closest('dialog').close()">关闭</button></form></dialog>
+    <div class="context"><div><small>客户与计费 / 销售价目</small><h2>价格管理</h2></div><span class="tag">财务</span></div>
+    <div class="mcp-intro"><div><strong>销售价目与定价策略在此维护</strong><p>按能力类型、调用主体与价格版本追踪应收价；实际成本核对见费用对账。金额均为虚构示例。</p></div><span>PRICING</span></div>
+    <div class="price-filters"><label>能力类型 <select id="price-type"><option value="all">全部</option><option value="model">模型</option><option value="service">工具服务</option></select></label><label>调用主体 <select id="price-audience"><option value="all">全部</option><option value="internal">内部</option><option value="external">外部</option></select></label></div>
+    <div class="panel-heading"><div><h3>销售价目</h3><p>模型与工具服务分开定价；外部价目缺失时付费调用被拒绝。</p></div><button id="new-price" data-demo-roles="财务">新增价目</button></div>
+    <div class="scroll"><table data-detail="价目详情"><thead><tr><th>能力 / 计量</th><th>类型</th><th>主体</th><th>销售价<button type="button" class="help" data-help="销售价匹配" data-help-text="匹配顺序：Key 指定策略 → 应用专价 → 客户专价 → 客户等级策略 → 基础价，取第一条有效价格并冻结命中版本。详见定价与成本 B01。">?</button></th><th>结算规则</th><th>状态</th><th>操作</th></tr></thead><tbody id="price-rows">
+      <tr data-type="model" data-audience="internal"><td>chat-default / Token</td><td>模型</td><td>内部</td><td>按模型价目</td><td>沿用模型计量与预算</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="model" data-audience="external"><td>chat-default / Token</td><td>模型</td><td>外部</td><td>按模型价目</td><td>按客户合同结算</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="internal"><td>DB 查询 / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="external"><td>DB 查询 / 次</td><td>工具服务</td><td>外部</td><td>¥0.02 / 次</td><td>按成功事件结算</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="internal"><td>企业数据 / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="external"><td>企业数据 / 次</td><td>工具服务</td><td>外部</td><td>¥0.10 / 次</td><td>按约定事件结算</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="internal"><td>库查询 API / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="status-live">已发布</span></td></tr>
+      <tr data-type="service" data-audience="external"><td>库查询 API / 次</td><td>工具服务</td><td>外部</td><td>待定</td><td>按成功事件结算</td><td><span class="status-warn">待发布价目</span></td></tr>
+    </tbody></table></div><p id="price-empty" hidden>没有匹配的示例记录。</p><p class="demo-disclaimer">筛选仅作用于本页示例，不修改价格或账务数据。</p>
+    <dialog id="price-dialog" aria-label="新增价目"><div class="dlg-head"><div><small>价格管理 / 销售价目</small><h3>新增价目</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="price-form" class="dlg-grid"><label>能力与计量<select name="cap"><option>chat-default / 千 Token（输入）</option><option>chat-default / 千 Token（输出）</option><option>DB 查询 / 次</option><option>企业查询 / 次</option><option>拜访摘要技能 / 次</option></select></label><label>类型<select name="ptype"><option value="service">工具服务</option><option value="model">模型</option></select></label><label>适用主体<select name="paudience"><option value="external">外部</option><option value="internal">内部</option></select></label><label>单价（元）<input name="rate" type="number" step="any" min="0" required></label><label>计费事件<select name="event"><option>按成功事件结算</option><option>按约定事件结算</option><option>不预占、不扣费</option></select></label><label>生效日期<input name="start" type="date"></label><div class="dlg-actions full"><button type="submit">保存价目</button></div><output>价目与策略由财务发布；外部付费调用缺少有效价目时拒绝。</output></form></dialog>
+  </div></div>
+  <h2>需求与计费规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>需求与验收</th></tr></thead><tbody>
+    <tr><td>费用分类</td><td>能力类型至少区分模型和工具服务：模型按 Token、音频等模型计量项计费；服务包括 MCP、未来库查询 API 等及可计量托管技能，按服务自身规则计量。按类型筛选和汇总收入、用量、成本，不把模型子成本重复算为销售收入。</td></tr>
+    <tr><td>可信主体</td><td>内部/外部由服务端依据已审核的组织、应用与 Key 绑定判定，禁止信任请求自报的标记。归属缺失、冲突或已停用时拒绝调用；同一组织的不同应用可有不同归属。归属变更需审批、审计并明确生效时间。</td></tr>
+    <tr><td>内部服务免费</td><td>内部主体调用工具服务时标记免费、销售金额为零，不要求客户钱包余额、不预占、不扣费，也不生成客户销售扣费流水；仍鉴权、限流、记录用量、实际上游成本及成本来源，成本缺失为待核对。请求开始冻结主体类型和政策版本，之后变更不重算历史。</td></tr>
+    <tr><td>外部服务收费</td><td>外部按服务、工具或查询能力的已发布价目结算，免费价目亦可配置；付费请求按规则预占与幂等结算。失败、断流、结果未知和上游积分差额按约定核对，不得默认为零成本。</td></tr>
+    <tr><td>模型费用独立</td><td>内部免费规则仅覆盖工具服务销售费用，不自动豁免模型的计量、预算或既有分摊；模型按原有模型策略处理。技能包价下模型和 MCP 子调用仍记录成本，按互斥规则避免向外部客户重复收费。</td></tr>
+    <tr><td>匹配顺序</td><td>Key 指定策略 → 应用专价 → 客户专价 → 客户等级策略 → 网关基础价，取第一条有效价格并记录命中版本；同一层内同优先级的重叠区间禁止发布。详见 <a href="../spec/req3.html">B01</a>。</td></tr>
+    <tr><td>计费事件</td><td>每个价目明确成功、失败、超时和缓存命中是否计费，可配置封顶或套餐。供应商的封顶、积分折算只作为成本参考，不自动成为销售规则。</td></tr>
+    <tr><td>价格版本</td><td>展示能力类型、单位、客户或应用专价、计费事件、币种、生效时间与审批记录；请求冻结生效价目、成本来源和免费政策。历史差异通过冲正/调整处理，不覆盖原流水。价目与策略由财务发布，平台管理员只读。供应商账单核对见 <a href="billing.html">费用对账</a>。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>同一 DB 查询由内部和外部应用发起：内部余额为零仍可在授权与限额内调用，销售额为零但成本可追溯；外部余额不足时拒绝付费请求。同一调用者的模型费用仍按模型策略记录。</p></aside>
+  <p><a href="billing.html">查看费用对账 →</a>　<a href="wallet.html">查看充值与退款 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/prices.js"></script></html>

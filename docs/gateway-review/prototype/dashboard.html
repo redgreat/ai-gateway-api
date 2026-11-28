@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>概览 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout"><nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a aria-current="page" href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav><main>
+  <div class="crumb">AI 网关　/　总览　/　概览</div><h1>概览</h1>
+  <p class="lead">网关运行大屏：一屏看清流量、质量、费用和告警，可全屏投放；各指标可下钻到调用明细、费用对账和操作审计。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="context"><div><small>总览 / 运行大屏</small><h2>概览</h2></div><span class="tag">平台管理员</span></div>
+    <div class="screen" id="screen">
+      <div class="screen-head"><div><h3>AI 网关运行概览</h3><span>示例数据 · 2026-11-27 · 每 30 秒刷新</span></div><button type="button" onclick="document.getElementById('screen').requestFullscreen()">全屏展示</button></div>
+      <div class="screen-kpis">
+        <div><span>今日请求</span><b>1,284</b><small>较昨日 +6.2%</small></div>
+        <div><span>成功率</span><b>99.2%</b><small>失败 10 · 拒绝 3</small></div>
+        <div><span>首 Token P95</span><b>820 ms</b><small>网关新增 18 ms</small></div>
+        <div><span>今日 Token</span><b>1.92 M</b><small>入 1.61 M · 出 0.31 M</small></div>
+        <div><span>本月供应商成本</span><b>¥78.00</b><small class="warn">差额待确认 2 笔</small></div>
+        <div data-demo-roles="平台管理员,财务,审计员"><span>本月客户应收</span><b>¥1,240.00</b><small>2 家外部客户</small></div>
+      </div>
+      <div class="screen-grid">
+        <div class="screen-card"><h4>24 小时请求趋势</h4>
+          <div class="spark" role="img" aria-label="24 小时请求量柱状图，工作时段为高峰，14 时出现失败">
+            <i style="height:6%"></i><i style="height:4%"></i><i style="height:3%"></i><i style="height:3%"></i><i style="height:4%"></i><i style="height:6%"></i><i style="height:10%"></i><i style="height:22%"></i><i style="height:48%"></i><i style="height:76%"></i><i style="height:92%"></i><i style="height:84%"></i><i style="height:52%"></i><i style="height:70%"></i><i class="err" style="height:100%"></i><i style="height:88%"></i><i style="height:74%"></i><i style="height:60%"></i><i style="height:36%"></i><i style="height:24%"></i><i style="height:18%"></i><i style="height:14%"></i><i style="height:10%"></i><i style="height:7%"></i>
+          </div>
+          <div class="spark-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        </div>
+        <div class="screen-card"><h4>应用 / 模块调用排行</h4><ul class="rank">
+          <li><span>CRM · visit_summary</span><em>742</em><u style="width:100%"></u></li>
+          <li><span>CRM · lead_extract</span><em>318</em><u style="width:43%"></u></li>
+          <li data-demo-roles="平台管理员,财务,审计员"><span>示例科技 · default</span><em>156</em><u style="width:21%"></u></li>
+          <li data-demo-roles="平台管理员,财务,审计员"><span>集团客户 A · default</span><em>68</em><u style="width:9%"></u></li>
+        </ul></div>
+        <div class="screen-card"><h4>资源类型占比</h4><ul class="rank">
+          <li><span>模型</span><em>61%</em><u style="width:61%"></u></li>
+          <li><span>MCP 工具</span><em>37%</em><u style="width:37%"></u></li>
+          <li><span>托管技能</span><em>2%</em><u style="width:2%"></u></li>
+        </ul></div>
+      </div>
+      <div class="screen-grid even">
+        <div class="screen-card"><h4>上游线路健康</h4><ul class="rank">
+          <li><span><b class="dot-ok">●</b> 线路 A · chat-default 主</span><em>正常</em></li>
+          <li><span><b class="dot-ok">●</b> 线路 B · chat-default 备</span><em>待命</em></li>
+          <li><span><b class="dot-ok">●</b> DB MCP</span><em>正常</em></li>
+          <li><span><b class="dot-warn">●</b> 企业数据服务</span><em>待接入</em></li>
+        </ul></div>
+        <div class="screen-card"><h4>限流与额度告警</h4><ul class="rank">
+          <li><span><b class="dot-warn">●</b> RPM 触发限流</span><em>3 次</em></li>
+          <li><span><b class="dot-warn">●</b> 流中断待核对</span><em>1 笔</em></li>
+          <li data-demo-roles="平台管理员,财务,审计员"><span><b class="dot-warn">●</b> 示例科技余额偏低</span><em>¥20.00</em></li>
+          <li><span><b class="dot-ok">●</b> Key 月度上限超 80%</span><em>0 把</em></li>
+        </ul></div>
+        <div class="screen-card"><h4>人员调用排行</h4><ul class="rank">
+          <li><span>U001 · CRM / visit_summary</span><em>412</em><u style="width:100%"></u></li>
+          <li><span>U002 · CRM / lead_extract</span><em>287</em><u style="width:70%"></u></li>
+          <li><span>服务身份 · 计划任务</span><em>96</em><u style="width:23%"></u></li>
+        </ul></div>
+      </div>
+    </div>
+    <p class="demo-disclaimer">大屏为静态示例，不连接监控或账务数据；切换右上角角色可查看不同数据范围。</p>
+  </div></div>
+  <h2>指标与展示需求</h2>
+  <div class="scroll"><table><thead><tr><th>项目</th><th>需求与口径</th></tr></thead><tbody>
+    <tr><td>指标口径</td><td>请求数、成功率、首 Token 延迟、Token 量按网关计量事件统计；成本取供应商预估成本，账单导入后以对账结果为准；应收取已结算的销售额。待核对的请求单独计数，不并入成功或失败。</td></tr>
+    <tr><td>维度与排行</td><td>按应用、模块、人员、资源类型和上游线路汇总，默认展示当日与近 24 小时；可切换近 7 日和本月。排行项点击后带条件进入 <a href="usage.html">调用明细</a> 或 <a href="audit.html">操作审计</a>。</td></tr>
+    <tr><td>告警区</td><td>展示限流触发、上游熔断、流中断待核对、Key 月度上限和客户余额预警；阈值在 <a href="settings.html">网关设置</a> 维护。告警点击进入对应处理页面。</td></tr>
+    <tr><td>大屏展示</td><td>支持浏览器全屏和定时刷新，深色配色，适配 1920×1080 投屏；刷新失败保留上次数据并标明更新时间。刷新周期待运维确认。</td></tr>
+    <tr><td>数据范围</td><td>服务端按当前账号的数据范围汇总：平台管理员和审计员看全平台，应用负责人只看获授权应用，财务可看费用指标。无权限的指标不返回，而不是前端隐藏。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>应用负责人登录后大屏只汇总本应用；指标数字与调用明细按相同条件查询的结果一致；监控数据源中断时显示上次更新时间，不显示为零。</p></aside>
+  <p><a href="usage.html">查看调用明细 →</a>　<a href="audit.html">查看操作审计 →</a>　<a href="../spec/req6.html">查看运行与部署 →</a></p>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script></html>

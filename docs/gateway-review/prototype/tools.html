@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>应用与资源授权 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout"><nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a aria-current="page" href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav><main>
+  <div class="crumb">AI 网关　/　应用与权限　/　应用与资源授权</div><h1>应用与资源授权</h1>
+  <p class="lead">维护应用的能力上限与最终用户的资源权限：Key 授权只能在应用上限内收窄，资源授权管不到入口凭据。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="context"><div><small>应用与权限 / 授权策略</small><h2>应用与资源授权</h2></div><span class="tag">平台管理员</span></div>
+    <div class="mcp-intro"><div><strong>有效权限是五层交集，本页管应用层和资源层</strong><p>平台发布 ∩ 应用授权 ∩ Key 授权 ∩ 用户/服务身份资源授权 ∩ 执行端策略；任一显式拒绝即拒绝。</p></div><span>GRANTS &amp; POLICY</span></div>
+    <div class="panel-heading"><div><h3>应用登记与能力上限</h3><p>应用、模块和负责人在此登记；应用级授权是名下所有 Key 的权限天花板；新能力上线默认不放开。Key 的逐把配置见 API Key 管理。</p></div><div><button id="new-app" data-demo-roles="平台管理员">新增应用</button> <span class="pill">示例数据</span></div></div>
+    <div class="scroll"><table id="app-table" data-detail="应用详情"><thead><tr><th>应用</th><th>归属</th><th>负责人 / 模块</th><th>能力上限<button type="button" class="help" data-help="能力上限" data-help-text="应用可调用的能力集合，是名下所有 Key 的权限天花板：Key 只能勾选上限内的子集。新能力上线默认不放开，须显式加入。">?</button></th><th>说明</th><th>操作</th></tr></thead><tbody>
+      <tr data-note="能力上限含模型 chat / vision、DB 查询、拜访摘要技能；Key 配置只能收窄。"><td>CRM 应用</td><td>内部</td><td>应用负责人 · visit_summary、lead_extract</td><td>模型 chat / vision · DB 查询 · 拜访摘要</td><td>Key 只能在此范围内勾选子集</td><td><button type="button" class="key-open row-info">详情</button> <button type="button" class="key-secondary app-edit" data-demo-roles="平台管理员">编辑</button></td></tr>
+      <tr data-demo-roles="平台管理员,审计员" data-note="外部应用；未授权 DB 查询，其 Key 无法通过自身授权绕过。"><td>示例科技应用</td><td>外部</td><td>客户管理员 · default</td><td>模型 chat / vision · 企业查询</td><td>未授权 DB 查询，Key 层无法绕过</td><td><button type="button" class="key-open row-info">详情</button> <button type="button" class="key-secondary app-edit" data-demo-roles="平台管理员">编辑</button></td></tr>
+    </tbody></table></div>
+    <div class="panel-heading"><div><h3>资源与数据授权</h3><p>最终用户或服务身份在具体连接、仓库、动作上的权限；与应用/Key 授权互相独立、取交集。</p></div><button id="new-grant" data-demo-roles="平台管理员">新增授权</button></div>
+    <div class="scroll"><table id="grant-table" data-detail="授权详情"><thead><tr><th>主体</th><th>资源</th><th>动作与范围</th><th>操作</th></tr></thead><tbody>
+      <tr data-note="销售用户对报表连接只读；写入和 DDL 由执行端拒绝。"><td>CRM 助手 / 销售用户</td><td>DB MCP / 报表连接</td><td>只读查询</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+      <tr data-note="服务身份可读写客户库；写入动作需双人审批后生效。"><td>CRM 助手 / 服务身份</td><td>DB MCP / 客户库连接</td><td>查询 · 写入需审批</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+      <tr data-note="计划任务限定 schema 与夜间执行窗口。"><td>报表服务 / 计划任务</td><td>报表连接 / 指定 schema</td><td>只读 · 夜间窗口</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+    </tbody></table></div>
+    <dialog id="app-dialog" aria-label="应用登记"><div class="dlg-head"><div><small>应用与资源授权 / 应用登记</small><h3 id="app-dialog-title">新增应用</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="app-form" class="dlg-grid"><label>应用名称<input name="name" required></label><label>归属<select name="owner"><option>内部</option><option>外部</option></select></label><label>负责人<input name="lead" required placeholder="角色或姓名"></label><label>模块<input name="modules" placeholder="逗号分隔，如 default"></label><fieldset class="full"><legend>能力上限（勾选即放开）</legend><label><input type="checkbox" name="caps" value="模型 chat">模型 chat</label><label><input type="checkbox" name="caps" value="模型 vision">模型 vision</label><label><input type="checkbox" name="caps" value="DB 查询">DB 查询</label><label><input type="checkbox" name="caps" value="企业查询">企业查询</label><label><input type="checkbox" name="caps" value="拜访摘要">拜访摘要</label></fieldset><div class="dlg-actions full"><button type="submit">保存</button></div><output>能力上限是 Key 授权的天花板；收紧上限后名下 Key 的对应授权随之失效。</output></form></dialog>
+    <dialog id="grant-dialog" aria-label="新增授权"><div class="dlg-head"><div><small>应用与资源授权 / 资源授权</small><h3>新增授权</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="grant-form" class="dlg-grid"><label>主体<select name="subject"><option value="sales">销售用户</option><option value="svc">报表服务身份</option></select></label><label>资源<select name="resource"><option value="db-report">DB MCP / 报表连接</option><option value="db-crm">DB MCP / 客户库连接</option></select></label><label>动作<select name="action"><option value="read">只读查询</option><option value="write">写入</option><option value="ddl">DDL</option></select></label><label>生效范围<input name="scope" placeholder="如：指定 schema、夜间窗口"></label><div class="dlg-actions full"><button type="submit">保存</button></div><output>保存后可在下方试算中验证该授权对各层判定的影响。</output></form></dialog>
+    <div class="panel-heading"><div><h3>权限试算</h3><p>选凭据、身份和目标动作，展示各层判定；API Key 页的试算只验 Key 一层。</p></div></div>
+    <label>调用凭据 <select id="t-key"><option value="crm-key">CRM 应用 · gw_••••A12</option><option value="ext-key">示例科技 · gw_••••B34</option></select></label>
+    <label>最终身份 <select id="t-identity"><option value="sales">销售用户</option><option value="svc">报表服务身份</option></select></label>
+    <label>目标动作 <select id="t-action"><option value="query">报表连接 · 查询</option><option value="write">报表连接 · 写入</option><option value="ddl">报表连接 · DDL</option></select></label>
+    <button id="check">执行试算</button>
+    <div class="scroll"><table><thead><tr><th>判定层</th><th>结果</th><th>说明</th></tr></thead><tbody id="layers"><tr><td colspan="3">执行试算后展示各层判定。</td></tr></tbody></table></div>
+    <output id="decision" aria-live="polite">请选择调用凭据、最终身份和目标动作后执行试算。</output>
+    <p class="demo-disclaimer">试算只解释策略，不构成授权变更；执行端仍按实际参数二次校验。</p>
+  </div></div>
+  <aside><b>交互规则</b><p>应用、Key、最终用户和执行端均须允许实际动作。通过试算后，执行端仍需校验连接和 SQL。</p><a href="../spec/req4.html">查看需求依据 →</a></aside>
+  <h2>与 API Key 授权的区别</h2>
+  <div class="scroll"><table><thead><tr><th scope="col">规则项</th><th scope="col">处理方式</th></tr></thead><tbody>
+    <tr><td>Key 授权（API Key 管理）</td><td>入口层：某把程序凭据能调用哪些模型别名、MCP 工具和托管技能，只能在应用上限内收窄；新建 Key 默认无权限。</td></tr>
+    <tr><td>应用与资源授权（本页）</td><td>上限层与数据层：应用整体可调的能力集合，以及最终用户/服务身份在连接、仓库、动作上的范围；与 Key 授权独立判定、取交集。</td></tr>
+    <tr><td>异常与审计</td><td>撤权使旧授权在约定时限内失效；试算结果仅用于解释策略，执行端再次校验；拒绝原因随请求 ID 留审计。</td></tr>
+    <tr><td>共同规范</td><td><a href="../docs/design.html">后台 UI 设计规范 →</a></td></tr>
+  </tbody></table></div>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tools.js"></script></html>

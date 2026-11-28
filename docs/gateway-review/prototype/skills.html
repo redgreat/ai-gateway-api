@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技能管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout"><nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a aria-current="page" href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav><main>
+  <div class="crumb">AI 网关　/　技能管理</div><h1>技能管理</h1>
+  <p class="lead">只管理经网关托管、可可靠识别和计量执行的技能，不建设下载收费或离线使用管控。执行器和沙箱排在四期，最后建设。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="context"><div><small>接入管理 / 托管技能</small><h2>技能管理</h2></div><span class="tag">平台管理员</span></div>
+    <div class="mcp-intro"><div><strong>一次技能执行，关联每项依赖成本</strong><p>内部服务免费；外部可按次包价或按子项透传，具体策略由价格页面配置。</p></div><span>MANAGED SKILLS</span></div>
+    <div class="panel-heading"><div><h3>托管技能目录</h3><p>示例技能均需通过网关执行；不代表已实现。</p></div><div><button id="new-skill" data-demo-roles="平台管理员">新增技能</button> <a href="../spec/skills-research.html">查看市场调研 →</a></div></div>
+    <div class="scroll"><table data-detail="技能详情"><thead><tr><th>技能 / 版本</th><th>执行与依赖</th><th>外部收费<button type="button" class="help" data-help="外部收费" data-help-text="按次包价：一次技能执行收固定价，依赖成本内部核算；子项透传：按依赖的模型、工具实际用量逐项计价。两种方式互斥，由价格页维护价目。">?</button></th><th>内部服务费用</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      <tr data-note="依赖：chat-default 模型、DB MCP 报表库查询；输入拜访记录 ID，输出结构化摘要。"><td>拜访摘要 / v1</td><td>托管执行 · 模型、DB MCP</td><td>按次包价</td><td>免费</td><td>草稿</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+      <tr data-note="依赖：企业数据服务；按子项透传计费，供应商积分成本在对账页核对。"><td>企业查询 / v1</td><td>托管执行 · 企业数据服务</td><td>子项透传</td><td>免费</td><td>待审核</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+    </tbody></table></div>
+    <dialog id="skill-dialog" aria-label="新增技能"><div class="dlg-head"><div><small>技能管理 / 登记</small><h3>新增技能</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="skill-form" class="dlg-grid"><label>技能编码<input name="code" required placeholder="如：visit-summary"></label><label>名称<input name="title" required></label><label>执行方式<select name="exec"><option>托管执行</option><option>外部接入</option></select></label><label>外部收费<select name="charge"><option>按次包价</option><option>子项透传</option><option>暂不收费</option></select></label><label class="full">依赖资源<input name="deps" placeholder="模型别名、MCP 工具，逗号分隔"></label><div class="dlg-actions full"><button type="submit">保存草稿</button></div><output>新技能为草稿，须经执行器与沙箱审核后发布；执行器排在四期建设。</output></form></dialog>
+    <p class="demo-disclaimer">示例数据；本页不执行技能、不连接外部市场。</p>
+  </div></div>
+  <h2>功能与边界</h2>
+  <div class="scroll"><table><thead><tr><th>功能</th><th>规则与验收</th></tr></thead><tbody>
+    <tr><td>目录与发布</td><td>记录技能编码、名称、来源、版本、执行入口、输入输出、依赖模型/MCP、负责人、风险、状态和策略版本；支持草稿、审核、发布、停用与回滚。外部技能必须确认许可、执行接口和费用来源。</td></tr>
+    <tr><td>执行与安全</td><td>技能须经受控执行器，逐项校验用户、应用、模型及 MCP 权限；脚本限制网络、文件和凭据，写操作按策略确认。执行器与沙箱需单独建设或选型，不因技能注册即视为安全。</td></tr>
+    <tr><td>可计量收费</td><td>记录一次父级技能执行及模型、工具子调用；外部按发布规则选择按次包价或子项透传，避免重复收费；内部对服务本身免费，不要求余额，但仍记录成本。模型计费是否单独适用遵循模型策略及包价互斥规则。</td></tr>
+    <tr><td>不可计量技能</td><td>仅下载、安装或离线执行的技能不进入本模块收费和下载权限管控，不创建下载订单、订阅或下载次数账单；下载无法证明执行。若其后续调用网关模型或 MCP，仍按对应资源自身的认证、权限和费用策略处理。</td></tr>
+    <tr><td>异常和审计</td><td>执行结果未知时按价格规则进入核对，外部重复请求不得重复收费；内部零销售额也要记录请求 ID、使用量、依赖及成本，敏感内容默认不入日志。</td></tr>
+  </tbody></table></div>
+  <p><a href="prices.html">查看价格管理 →</a>　<a href="../spec/skills-research.html">查看技能收费与管控调研 →</a></p>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/skills.js"></script></html>

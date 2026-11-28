@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>操作审计 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
+<div class="layout"><nav aria-label="页面树">
+  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
+  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a aria-current="page" href="audit.html">操作审计</a><a href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
+  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a>
+</nav><main>
+  <div class="crumb">AI 网关　/　监控与审计　/　操作审计</div><h1>操作审计</h1>
+  <p class="lead">回答谁、在哪个系统的哪个模块、做了什么、是否被允许。覆盖各应用系统经网关发起的调用，以及后台的管理操作。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="context"><div><small>监控与审计 / 审计记录</small><h2>操作审计</h2></div><span class="tag">审计员</span></div>
+    <div class="mcp-intro"><div><strong>应用调用和管理操作分开查，都能落到模块和人</strong><p>审计记录只读、不可修改；排查用量和费用请到调用明细。以下均为虚构数据。</p></div><span>AUDIT TRAIL</span></div>
+    <div class="mcp-tabs" role="tablist" aria-label="审计类型">
+      <button type="button" role="tab" id="tab-calls" aria-selected="true" aria-controls="audit-calls">应用系统调用</button>
+      <button type="button" role="tab" id="tab-admin" aria-selected="false" aria-controls="audit-admin" tabindex="-1">后台管理操作</button>
+    </div>
+    <section id="audit-calls" role="tabpanel" aria-labelledby="tab-calls" data-audit>
+      <div class="price-filters">
+        <label>应用系统 <select data-col="1"><option>全部</option><option>CRM</option><option>报表服务</option><option>示例科技应用</option></select></label>
+        <label>模块 <select data-col="2"><option>全部</option><option>visit_summary</option><option>lead_extract</option><option>nightly_report</option><option>default</option></select></label>
+        <label>人员 <select data-col="3"><option>全部</option><option>U001</option><option>U002</option><option>服务身份</option></select></label>
+      </div>
+      <div class="scroll"><table data-detail="调用审计"><thead><tr><th>时间</th><th>应用系统</th><th>模块</th><th>人员</th><th>资源 / 动作</th><th>结果</th><th>请求</th><th>操作</th></tr></thead><tbody>
+        <tr><td>11-27 14:32</td><td>CRM</td><td>visit_summary</td><td>U001</td><td>DB MCP · 报表库查询</td><td><span class="status-live">允许</span></td><td><a href="usage.html">REQ-1043</a></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr><td>11-27 14:32</td><td>CRM</td><td>visit_summary</td><td>U001</td><td>模型 · chat-default</td><td><span class="status-live">允许</span></td><td><a href="usage.html">REQ-1042</a></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr><td>11-27 14:20</td><td>CRM</td><td>lead_extract</td><td>U002</td><td>模型 · chat-default</td><td><span class="status-live">允许</span> · 流中断</td><td><a href="usage.html">REQ-1041</a></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-denied><td>11-27 14:05</td><td>CRM</td><td>lead_extract</td><td>U002</td><td>DB MCP · 报表库写入</td><td><span class="status-warn">拒绝</span> · 连接只读</td><td>REQ-1040</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 11:48</td><td>示例科技应用</td><td>default</td><td>服务身份</td><td>企业数据 · 企业查询</td><td><span class="status-live">允许</span></td><td>REQ-1039</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员" data-denied><td>11-27 11:47</td><td>示例科技应用</td><td>default</td><td>服务身份</td><td>DB MCP · 报表库查询</td><td><span class="status-warn">拒绝</span> · 超出应用上限</td><td>REQ-1037</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 02:00</td><td>报表服务</td><td>nightly_report</td><td>服务身份</td><td>DB MCP · 报表库查询</td><td><span class="status-live">允许</span></td><td>REQ-1038</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+      </tbody></table></div>
+      <output aria-live="polite"></output>
+    </section>
+    <section id="audit-admin" role="tabpanel" aria-labelledby="tab-admin" data-audit hidden>
+      <div class="price-filters">
+        <label>菜单模块 <select data-col="2"><option>全部</option><option>模型管理</option><option>API Key 管理</option><option>价格管理</option><option>充值与退款</option><option>网关设置</option><option>账号与权限</option></select></label>
+        <label>操作人 <select data-col="1"><option>全部</option><option>admin01</option><option>fin01</option><option>owner01</option></select></label>
+      </div>
+      <div class="scroll"><table data-detail="操作审计"><thead><tr><th>时间</th><th>操作人</th><th>菜单模块</th><th>操作</th><th>对象与变更</th><th>结果</th><th>详情</th></tr></thead><tbody>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 16:10</td><td>admin01</td><td>网关设置</td><td>修改默认值</td><td>默认 RPM 600 → 800</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 15:02</td><td>admin01</td><td>API Key 管理</td><td>修改授权</td><td>gw_••••A12 增加 DB MCP / 报表库查询</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-denied><td>11-27 14:40</td><td>owner01</td><td>API Key 管理</td><td>查看上游凭据</td><td>vendor-01</td><td><span class="status-warn">拒绝</span> · 无权限</td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 10:30</td><td>fin01</td><td>充值与退款</td><td>人工入账</td><td>R2026-1101 · ¥500.00 · 复核人 fin02</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 10:12</td><td>fin01</td><td>价格管理</td><td>发布策略</td><td>VIP 客户价 · 企业查询 ¥0.08 / 次</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr data-demo-roles="平台管理员,审计员"><td>11-27 09:45</td><td>admin01</td><td>模型管理</td><td>校验并发布</td><td>chat-default 线路 A → 线路 B · v2</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+        <tr><td>11-27 09:01</td><td>owner01</td><td>账号与权限</td><td>登录</td><td>用户中心认证</td><td><span class="status-live">成功</span></td><td><button type="button" class="key-open row-info">详情</button></td></tr>
+      </tbody></table></div>
+      <output aria-live="polite"></output>
+    </section>
+    <p class="demo-disclaimer">筛选仅作用于本页示例；应用负责人只能看到本应用的调用和本人的操作。</p>
+  </div></div>
+  <h2>审计范围与规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>应用系统调用</td><td>各业务系统经网关发起的模型、MCP 工具、查询 API 和技能调用都留审计，包括被拒绝的请求。每条记录应用系统、模块、人员、资源与动作、判定结果及拒绝原因、请求 ID、时间和来源 IP。</td></tr>
+    <tr><td>模块与人员</td><td>模块编码和人员来自调用契约：应用传模块编码及公司用户凭据，网关校验后写入，不采信未验证的自报字段。后台任务没有自然人，记录为服务身份并标明任务名称。模块或人员缺失的请求按契约拒绝，不产生无主记录。</td></tr>
+    <tr><td>后台管理操作</td><td>登录、授权和 Key 变更、路由发布、价格发布、充值入账与退款、网关设置修改、导出和敏感内容查看均留审计，记录操作人、角色、菜单模块、对象和前后差异；被拒绝的操作同样记录。</td></tr>
+    <tr><td>与调用明细的分工</td><td><a href="usage.html">调用明细</a> 用于排查用量、费用和上游尝试，按请求展开；操作审计用于追责和合规，按系统、模块和人汇总并可下钻到请求。两者以请求 ID 关联，不重复存放正文。</td></tr>
+    <tr><td>查询与导出</td><td>按时间、应用系统、模块、人员、资源、结果筛选，可按模块和人员汇总调用次数与拒绝次数。导出沿用当前账号的数据范围，导出动作本身记入审计。</td></tr>
+    <tr><td>完整性与保留</td><td>审计记录只追加、不可修改或删除，后台不提供编辑入口；不记录提示词正文、密钥明文和敏感参数。保留期在 <a href="settings.html">网关设置</a> 维护，具体时长待安全负责人确认。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>同一用户在 CRM 两个模块的调用能分别查出；被拒绝的写入有拒绝原因且可下钻到请求；应用负责人修改查询条件也查不到其他应用的记录；任何角色都无法修改或删除审计记录。</p></aside>
+  <p><a href="usage.html">查看调用明细 →</a>　<a href="../spec/req2.html">查看身份与用量 →</a>　<a href="access.html">查看账号与权限 →</a></p>
+</main></div><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tabs.js"></script><script src="../assets/js/audit.js"></script></html>

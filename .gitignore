@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# EdgeOne CLI credentials / local state
+.edgeone/
+docs/ai-gateway-api.zip

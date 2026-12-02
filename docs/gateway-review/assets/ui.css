@@ -20,8 +20,10 @@ tbody tr:hover{background:#f4f8fd}
 .lane{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;padding:10px;background:#f3f6fa;border:1px solid var(--line);border-radius:6px;margin-top:8px}
 .lane>strong{font-size:14px;color:#234f7e}
 .nodes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
-.node{display:flex;flex-direction:column;justify-content:center;background:#fff;border:1px solid #d2deec;border-radius:5px;padding:10px;overflow-wrap:anywhere}
+.node{position:relative;display:flex;flex-direction:column;justify-content:center;background:#fff;border:1px solid #d2deec;border-radius:5px;padding:10px 28px 10px 10px;overflow-wrap:anywhere}
 .node span{font-size:13px;color:#455c72}
+.node-help{position:absolute;right:6px;bottom:6px;width:17px;height:17px;font-size:10px;margin:0}
+.map-hint{font-weight:400;color:#7c93a8;font-size:12px;margin-left:8px}
 .arrow{align-self:center;color:var(--primary);font-weight:bold}
 @media(max-width:900px){.lane{grid-template-columns:1fr}}
 @media(max-width:620px){.nodes{grid-template-columns:1fr}.arrow{justify-self:center;transform:rotate(90deg)}.appbar{gap:8px}.appbar small{margin-left:0}}
@@ -44,6 +46,8 @@ tbody tr:hover{background:#f4f8fd}
 .demo-menu a:hover{background:#233e5e;text-decoration:none}
 .demo-menu a[aria-current]{color:#fff;background:#2776cb}
 .demo-icon{width:18px;text-align:center;font-size:16px}
+.demo-menu-docs a{font-size:12px;color:#8fa3bd;padding:7px 10px}
+.demo-menu-docs a:hover{color:#dce8f8}
 .demo-sidebar-foot{margin-top:auto;padding:20px 18px;color:#89a0ba;font-size:11px}
 .demo-sidebar-foot:first-letter{color:#4dc1a1}
 .demo-body{min-width:0;background:#f4f7fb}
@@ -157,3 +161,10 @@ dialog::backdrop {background:rgba(14,28,50,.48)}
 .dlg-actions button{margin:0}
 dialog output{margin-top:10px}
 @media(max-width:640px){.dlg-grid{grid-template-columns:1fr}}
+
+.back-home{margin-left:auto;margin-right:12px;color:#cfe3fb;font-size:13px;padding:5px 10px;border:1px solid rgba(255,255,255,.3);border-radius:6px}
+.back-home:hover{background:rgba(255,255,255,.12);text-decoration:none}
+header small{margin-left:0}
+
+.ui-jump{margin-left:auto;margin-right:12px;background:#2e7d6b;color:#fff;font-weight:600;font-size:13px;padding:6px 14px;border-radius:6px}
+.ui-jump:hover{background:#246055;text-decoration:none}

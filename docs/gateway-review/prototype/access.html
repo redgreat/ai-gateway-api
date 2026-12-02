@@ -3,15 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>账号、角色与菜单 · 企业 AI 网关</title>
-<link rel="stylesheet" href="../assets/ui.css">
-<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.8　·　评审稿</small></header>
-<div class="layout">
-<nav aria-label="页面树">
-  <details open><summary>产品文档</summary><a href="../index.html">评审首页</a><a href="../docs/requirements.html">需求条目</a><a href="../docs/flows.html">业务流程图</a></details>
-  <details open><summary>后台原型</summary><a href="dashboard.html">概览</a><a href="routes.html">模型管理</a><a href="mcp.html">MCP 管理</a><a href="skills.html">技能管理</a><a href="keys.html">API Key 管理</a><a href="tools.html">应用与资源授权</a><a href="customers.html">客户管理</a><a href="wallet.html">充值与退款</a><a href="prices.html">价格管理</a><a href="billing.html">费用对账</a><a href="usage.html">调用明细</a><a href="audit.html">操作审计</a><a aria-current="page" href="access.html">账号与权限</a><a href="settings.html">网关设置</a></details>
-  <details open><summary>评审依据</summary><a href="../spec/accept.html">权限与验收</a><a href="../spec/req0.html">产品范围</a><a href="../spec/req1.html">模型接入</a><a href="../spec/req2.html">身份与用量</a><a href="../spec/req3.html">定价与成本</a><a href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a href="../spec/req5.html">知识库与智能体</a><a href="../spec/req6.html">运行与部署</a><a href="../spec/req7.html">分期验收</a></details>
-  <a href="../docs/design.html">后台 UI 设计规范</a>
-</nav>
+<link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main>
   <div class="crumb">AI 网关　/　账号与权限</div>
   <h1>账号、角色与菜单</h1>
@@ -19,16 +12,28 @@
   <div class="workspace">
     <div class="appbar"><b>网关管理后台</b><div class="appnav"><a href="routes.html">模型管理</a><a href="usage.html">调用明细</a><a href="billing.html">费用对账</a><a href="tools.html">应用与资源授权</a><a aria-current="page" href="access.html">账号与权限</a></div><small>示例环境</small></div>
     <div class="console">
-      <div class="context"><div><small>系统管理 / 用户中心</small><h2>账号与权限</h2></div><span class="tag">用户中心统一管理</span></div>
-      <p>账号、密码、角色和菜单授权由用户中心管理员维护。网关展示授权结果，不在本地创建密码或复制一套角色管理。</p>
-      <div class="access-note"><strong>权限预览</strong><span>在右上角账号菜单切换示例角色，观察左侧菜单变化。以下为评审示例，并非真实授权。</span></div>
-      <div class="scroll"><table><thead><tr><th>示例角色</th><th>可见菜单</th><th>数据范围</th><th>关键操作</th></tr></thead><tbody>
-        <tr><td>平台管理员</td><td>概览、模型管理、MCP 管理、技能管理、API Key 管理、应用与资源授权、客户管理、充值与退款、价格管理、费用对账、调用明细、操作审计、账号与权限、网关设置</td><td>平台范围</td><td>发布路由与授权；账务只读</td></tr>
-        <tr><td>应用负责人</td><td>概览、API Key 管理、应用与资源授权、调用明细、操作审计、账号与权限</td><td>获授权应用</td><td>管理本应用 Key，查看调用和本应用授权上限</td></tr>
-        <tr><td>财务</td><td>概览、客户管理、充值与退款、价格管理、费用对账、账号与权限</td><td>获授权账务范围</td><td>处理账单差异</td></tr>
-        <tr><td>审计员</td><td>概览、模型管理、MCP 管理、技能管理、API Key 管理、应用与资源授权、客户管理、充值与退款、价格管理、费用对账、调用明细、操作审计、账号与权限、网关设置</td><td>获授权范围，只读</td><td>查询和审计，不可发布或确认</td></tr>
-      </tbody></table></div>
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>用户中心统一管理</span></div>
+        <h1 class="ry-title">账号与权限<span class="ry-title__note">用户中心统一管理</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="access-source">01 权限来源</button>
+        </h1>
+        <p class="ry-subtitle">复用公司用户中心的账号、角色和菜单授权；网关负责自身资源的数据范围与服务端鉴权。</p>
+      </div>
+      <div class="ry-head__actions">
+        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
+      </div>
     </div>
+      <div class="ry-banner"><div class="ry-banner__body">账号、密码、角色和菜单授权由用户中心管理员维护。网关展示授权结果，不在本地创建密码或复制一套角色管理。</div></div>
+      <div class="ry-banner ry-banner--info"><div class="ry-banner__body"><b>权限预览</b> 在右上角账号菜单切换示例角色，观察左侧菜单变化。以下为评审示例，并非真实授权。</div></div>
+      <div class="ry-table__wrap"><table class="ry-table" data-detail="角色详情"><thead><tr><th>示例角色</th><th>可见菜单</th><th>数据范围</th><th>关键操作</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">平台管理员</td><td>概览、模型与路由、上游供应商、MCP 管理、技能管理、API Key 管理、应用与资源授权、客户管理、充值与退款、价格管理、费用对账、应用调用日志、后台操作日志、账号与权限、网关设置</td><td>平台范围</td><td>发布路由与授权；账务只读</td></tr>
+        <tr><td class="ry-cellname">应用负责人</td><td>概览、API Key 管理、应用与资源授权、应用调用日志、账号与权限</td><td>获授权应用</td><td>管理本应用 Key，查看调用和本应用授权上限</td></tr>
+        <tr><td class="ry-cellname">财务</td><td>概览、客户管理、充值与退款、价格管理、费用对账、账号与权限</td><td>获授权账务范围</td><td>处理账单差异</td></tr>
+        <tr><td class="ry-cellname">审计员</td><td>概览、模型与路由、上游供应商、MCP 管理、技能管理、API Key 管理、应用与资源授权、客户管理、充值与退款、价格管理、费用对账、应用调用日志、后台操作日志、账号与权限、网关设置</td><td>获授权范围，只读</td><td>查询和审计，不可发布或确认</td></tr>
+      </tbody></table></div>
+  </div>
+  </div>
   </div>
   <aside><b>原型说明</b><p>角色切换、登录和退出仅用于演示，不校验密码、不请求用户中心，也不构成真实权限控制。不要输入真实账号密码。</p></aside>
   <h2>一、职责与对象</h2>
@@ -62,15 +67,26 @@
     <tr><td>应用与资源授权</td><td>查看、试算、编辑、发布、撤销</td><td>获授权资源及应用</td></tr>
     <tr><td>概览</td><td>查看、全屏展示</td><td>按账号数据范围汇总</td></tr>
     <tr><td>网关设置</td><td>查看、修改默认值</td><td>平台范围</td></tr>
-    <tr><td>操作审计</td><td>查询、导出</td><td>获授权应用系统与模块；本人操作</td></tr>
+    <tr><td>应用调用日志</td><td>查询、导出</td><td>获授权应用系统与模块</td></tr>
+    <tr><td>后台操作日志</td><td>查询、导出</td><td>平台范围；仅平台管理员和审计员可见</td></tr>
     <tr><td>账号与权限</td><td>查看当前账号、角色、菜单及数据范围</td><td>本人；管理跳转由用户中心另行鉴权</td></tr>
   </tbody></table></div>
   <h2>四、参考实现与待确认</h2>
   <p>瑞赢后端参考：<code>AuthController</code> 转发账号密码和刷新、代拉菜单；<code>WidgetPermissionInterceptor</code> 从用户中心菜单校验已授权 widget，短时缓存并在无法确认权限时拒绝；<code>UcsRoleResolver</code> 按环境映射角色 ID。瑞赢企微会话及权限快照是其特定实现，不默认纳入网关首期。</p>
   <p>待确认：用户中心应用注册与管理入口、菜单和按钮 ID、角色及多角色范围合并、账号停用与撤权传播时限、令牌撤销和安全存储方式、用户中心故障时的缓存策略。上述事项确认前不视为已实现。</p>
   <p><a href="../spec/accept.html">查看权限矩阵与验收 →</a>　<a href="../docs/design.html">查看后台 UI 规范 →</a></p>
-</main>
-</div>
-<script src="../assets/js/ui.js"></script>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-ACCESS-01', scope: 'PC', ref: '《权限与验收》',
+  coverage: '复用公司用户中心的账号、角色和菜单授权；网关负责自身资源的数据范围与服务端鉴权。',
+  sections: [
+    { title: '页面介绍', body: '本页展示当前账号在用户中心获得的角色、菜单和数据范围，不提供密码管理或角色编辑；管理入口由用户中心另行鉴权。' }
+  ]
+};
+window.PCN_TAGS = {
+  'access-source': { title: '权限来源', body: '账号、密码、角色和菜单授权由用户中心管理员维护；网关只读取当前用户在本应用的授权结果，不在本地创建密码或复制一套角色管理体系。' }
+};
+</script></main><script src="../assets/js/ui.js"></script>
 <script src="../assets/js/console.js"></script>
+<script src="../assets/js/page-notes.js"></script>
 </html>

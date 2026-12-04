@@ -1,0 +1,105 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>API 与模型权限分配 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><header><b>企业 AI 网关</b><span>产品需求与原型</span><a class="back-home" href="../index.html">← 返回评审首页</a><small>V0.9　·　评审稿</small></header><div class="layout"><nav aria-label="页面树"><details open><summary>产品文档</summary><a  href="../index.html">评审首页</a><a  href="../docs/requirements.html">需求条目</a><a  href="../docs/flows.html">业务流程图</a></details><details open><summary>评审依据</summary><a  href="accept.html">权限与验收</a><a  href="req0.html">产品范围</a><a  href="req1.html">模型接入</a><a aria-current="page" href="req2.html">身份与用量</a><a  href="req3.html">定价与成本</a><a  href="req4.html">工具与技能</a><a href="skills-research.html">技能收费调研</a><a  href="req5.html">知识库与智能体</a><a  href="req6.html">运行与部署</a><a  href="req8.html">客户门户与用量统计</a><a  href="req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a></nav><main>
+<div class="crumb">AI 网关　/　API 与模型权限分配</div><h1>API 与模型权限分配</h1>
+<p>本页定义模型与对外服务 API 的登记、授权、路由策略和计费如何统一设计。模型与 API 都是「资源」，共用一套授权与限流框架，计价方式各自独立。</p>
+
+<h2>一、结论</h2>
+<ul>
+<li>模型与 API 作为两类资源分别登记（模型管理、API 管理），授权与路由策略用同一套层级结构。</li>
+<li>同一主体（同一对接系统或同一外部客户）使用一把 Key。Key 的授权按资源类型分块：模型、对外服务 API、MCP 工具、托管技能各自独立勾选，互不影响。</li>
+<li>路由策略分两层：资源层（模型或 API 本身的总量与成本保护，对所有调用方生效）与调用方层（对接系统、模块、人员、Key）。一次请求取各层最严值。</li>
+<li>计价分开：模型按 Token 计价，挂价格策略；API 按次计价，挂 API 价目。账单上分两行，但授权与限额共用同一把 Key。</li>
+</ul>
+
+<h2>二、参考做法</h2>
+<div class="scroll"><table><thead><tr><th>产品</th><th>权限模型</th><th>对本设计的启示</th></tr></thead><tbody>
+<tr><td>Apigee（Google Cloud）</td><td>API Product 把若干 API 与配额打包；应用注册后订阅产品，Key 为产品发放，而不是直接绑定单个 API。</td><td>用「访问分组」把模型与 API 打包，Key 订阅分组；分组内资源变化统一生效。</td></tr>
+<tr><td>Kong Gateway</td><td>Consumer 代表调用方，认证插件识别 Key；限流插件可挂在 Service、Route、Consumer、Consumer Group 上，多个作用域各自生效。</td><td>API 层限流挂在资源上，调用方层限流挂在 Key 或系统上，两者叠加。</td></tr>
+<tr><td>LiteLLM</td><td>Virtual Key 限定可用模型列表；Model Access Group 把模型批量授权给团队；预算与限流按 Key、用户、团队、模型等范围设置，最严者生效。</td><td>Key 的授权范围可按资源组配置；按模型单独限额，与整体预算叠加。</td></tr>
+<tr><td>阿里云百炼</td><td>以业务空间的授权为上限，API Key 可进一步收窄可调用的模型，并可限定 IP。</td><td>Key 的授权不得超过所属系统或应用的能力上限。</td></tr>
+<tr><td>One API / new-api</td><td>令牌（Key）限定模型范围、额度、过期时间与 IP；账户余额与令牌额度是两种约束。</td><td>额度约束与资源授权分开；Key 有效期与来源 IP 作为通用约束。</td></tr>
+</tbody></table></div>
+<p>Apigee、Kong、LiteLLM 的做法已对照官方文档核实；百炼、One API、new-api 沿用此前调研结论。</p>
+
+<h2>三、对象模型</h2>
+<div class="scroll"><table><thead><tr><th>对象</th><th>含义</th><th>登记位置</th></tr></thead><tbody>
+<tr><td>模型别名</td><td>应用侧看到的稳定模型名，指向候选链；按 Token 计价</td><td>模型管理</td></tr>
+<tr><td>API</td><td>对外提供的接口，含 MCP 工具、查询接口、托管技能；按次计价</td><td>API 管理</td></tr>
+<tr><td>访问分组</td><td>一组模型与 API 的集合，供 Key 批量订阅；变更分组后，订阅 Key 的权限随之变化，并记审计</td><td>API Key 管理</td></tr>
+<tr><td>Key</td><td>调用凭据，归属一个主体（对接系统或外部客户），授权按资源类型分块</td><td>API Key 管理</td></tr>
+<tr><td>对接系统 / 模块 / 人员</td><td>调用来源字段，由 SDK 上报（见 req9）；绑定系统的 Key 强制校验</td><td>系统对接；路由策略按日志选择</td></tr>
+<tr><td>路由策略</td><td>频率、调用次数、费用上限与熔断、关停；分资源层与调用方层</td><td>路由策略</td></tr>
+</tbody></table></div>
+
+<h2>四、授权设计</h2>
+<div class="scroll"><table><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>
+<tr><td>授权粒度</td><td>可按单个资源勾选，也可订阅访问分组。同一资源可同时出现在多个分组，Key 的有效授权为并集。</td></tr>
+<tr><td>分块</td><td>Key 按类型分为模型 Key 与对外服务 Key。模型 Key 授权模型别名；对外服务 Key 授权 API、MCP 工具与托管技能。技能依赖的模型与 API 仍须逐项授权，不因授权技能而自动放开。</td></tr>
+<tr><td>上限</td><td>Key 的授权不得超过其所属对接系统或外部客户的能力上限；超出部分不可勾选。</td></tr>
+<tr><td>未发布资源</td><td>草稿或待发布的 API 可以登记与设置路由策略，但不能被 Key 勾选；停用的资源对所有 Key 立即拒绝。</td></tr>
+<tr><td>默认不放开</td><td>新资源上线后，不自动授权给任何 Key，也不自动加入访问分组，须显式授权。</td></tr>
+<tr><td>系统绑定</td><td>绑定系统的 Key 调用时强制校验来源字段（见 req9）；个人 Key 与未绑定系统的 Key 不校验。</td></tr>
+</tbody></table></div>
+
+<h2>五、路由策略设计</h2>
+<div class="scroll"><table><thead><tr><th>层级</th><th>对象</th><th>可设指标</th><th>超限动作</th><th>说明</th></tr></thead><tbody>
+<tr><td>资源层：模型</td><td>模型别名</td><td>请求频率、调用次数、费用</td><td>拒绝；费用可熔断至窗口重置</td><td>保护模型总量与成本，所有调用方共享</td></tr>
+<tr><td>资源层：API</td><td>API</td><td>请求频率、调用次数、费用</td><td>拒绝或告警</td><td>保护对外服务总量；不做熔断，避免一个调用方拖垮所有调用方</td></tr>
+<tr><td>调用方层：对接系统</td><td>系统</td><td>费用、调用次数、请求频率</td><td>拒绝或告警</td><td>限定某系统在整体资源上的用量</td></tr>
+<tr><td>调用方层：模块、人员</td><td>系统下的模块或使用人</td><td>费用、调用次数</td><td>拒绝或告警</td><td>限定模块或人员的用量</td></tr>
+<tr><td>调用方层：Key</td><td>Key（个人 Key 为人员层）</td><td>请求频率、费用</td><td>拒绝</td><td>在 API Key 管理中设置，与人员层共同取最严</td></tr>
+</tbody></table></div>
+<ul>
+<li>一次请求须通过全部适用规则，同一指标取最严值；调用方层规则不得高于其上层对接系统的同指标同窗口阈值。</li>
+<li>熔断只在模型层使用，且不切换候选。API 层与调用方层只拒绝或告警。</li>
+<li>未设置路由策略的资源，按网关默认限额处理（见系统设置）。</li>
+</ul>
+
+<h2>六、计费口径</h2>
+<div class="scroll"><table><thead><tr><th>资源</th><th>计价</th><th>成功与失败</th><th>内部与外部</th></tr></thead><tbody>
+<tr><td>模型</td><td>按 Token，元 / 百万 Token，输入输出分价，峰谷时段（价格策略）</td><td>失败与超时不计费；流式中断按已产出 Token 计费并标记待核对</td><td>内部记成本分摊，外部记销售额</td></tr>
+<tr><td>API（查询、MCP 工具）</td><td>按次，挂 API 价目；约定事件计费时，仅约定类型计次</td><td>成功事件计一次；失败不计费</td><td>同上</td></tr>
+<tr><td>托管技能</td><td>按次包价：一次父级执行收固定价，子调用的模型与 API 费用分别记录，包价下不重复计费</td><td>执行结果未知时进入核对，不重复收费</td><td>同上</td></tr>
+</tbody></table></div>
+
+<h2>七、一把 Key 还是两把</h2>
+<p><strong>结论（已调整）：一把 Key 只属于一类——模型 Key 或对外服务 Key。同一主体需要两类时签两把 Key，各自的访问分组、倍率、限额与账单独立。</strong></p><p>调整原因：列表按两类分开查看；模型与对外服务的计费口径不同；对外提供的 API 不应让伙伴持有模型 Key。模型本身对内对接系统与外部客户都可用，内外之分体现在计费（成本分摊或销售额），不体现在 Key 类型上。</p>
+<div class="scroll"><table><thead><tr><th>方案</th><th>优点</th><th>缺点</th></tr></thead><tbody>
+<tr><td>一把 Key，多块授权</td><td>调用方只维护一个凭据；SDK 配置简单；与 Apigee、LiteLLM 的做法一致；同一系统的模型与 API 用量在一处可见</td><td>一把 Key 泄露影响面大，需依靠分块授权与轮换限制</td></tr>
+<tr><td>两把 Key（模型一把、API 一把）</td><td>泄露影响面小；可分别轮换与设置 IP</td><td>调用方要管理两把凭据；同一系统的用量分散在两处；与 Apigee 的产品订阅模式不一致</td></tr>
+</tbody></table></div>
+<p>分开两把 Key 的情形：计费主体不同（内部系统与外部客户必须分开）；对外提供的 API 需要给外部伙伴，而伙伴不应持有模型 Key；两类资源的轮换周期或 IP 白名单要求不同。满足其中任一条件时分开签发，并在对象模型中归属到不同主体。</p>
+
+<h2>八、一次请求的处理顺序</h2>
+<ol>
+<li>鉴权：Key 有效、未过期、未停用、来源 IP 在允许范围内。</li>
+<li>来源校验：绑定系统的 Key 校验系统、模块、使用人（见 req9）。</li>
+<li>资源授权：请求的模型或 API 在 Key 对应分块内，且资源已发布、未停用。</li>
+<li>路由策略：资源层与调用方层各规则逐项判定，取最严。</li>
+<li>计价与执行：模型按价格策略、API 按次计价，成功才计费。</li>
+<li>日志：来源字段、资源、命中策略版本、费用与判定结果一并记录。</li>
+</ol>
+
+<h2>九、异常与边界</h2>
+<ul>
+<li>授权被收回或资源停用：对新请求立即拒绝；已开始的流式响应不中断。生效时限待确认。</li>
+<li>访问分组变更：订阅 Key 的有效授权随之变化，变更记审计，并提示受影响的 Key 数量。</li>
+<li>Key 删除或停用：所有分块的授权同时失效。</li>
+<li>API 改名：名称创建后不可改，改名需新建并迁移规则。</li>
+</ul>
+
+<h2>十、验收要点</h2>
+<ul>
+<li>Key 勾选模型后，不能调用未勾选的 API，即使该 API 在同一系统下已发布。</li>
+<li>API 层设置每分钟 60 次后，超过的请求返回 429，且不因调用方不同而放宽。</li>
+<li>绑定系统的 Key 不传模块时拒绝调用，不产生上游用量与费用。</li>
+<li>模型费用与 API 费用在账单中分行显示，两者不相加为同一单位。</li>
+</ul>
+
+<h2>十一、待确认</h2>
+<ul>
+<li>授权与路由策略变更的生效时限，待运维确认。</li>
+<li>API 按次价目的维护入口：本期在 API 详情中展示，价目页面是否统一到「价格策略」页，待财务确认。</li>
+<li>访问分组的数量上限与嵌套规则，待产品确认。</li>
+</ul>
+
+</main></div><script src="../assets/js/ui.js"></script></html>

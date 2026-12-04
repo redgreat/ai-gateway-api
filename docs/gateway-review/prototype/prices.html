@@ -1,59 +1,55 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>价格管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="crumb">AI 网关 / 客户与计费 / 价格管理</div><h1>价格管理</h1><p class="lead">维护对外销售价目与多套定价策略；供应商成本与差额核对归费用对账，不在此页。</p><div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>价格策略 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　接入管理　/　价格策略</div><h1>价格策略</h1>
+  <p class="lead">维护模型的计价策略（按 Token，支持峰谷时段）。模型在「模型」页选择策略，费用明细按请求发生时段计价。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
-        <div class="ry-crumbs"><span>客户与计费</span><i>›</i><span>销售价目</span></div>
-        <h1 class="ry-title">价格管理<span class="ry-title__note">财务</span>
-          <button type="button" class="pcn-tag" data-pcn-tag="prices-match">01 匹配顺序</button>
+        <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>价格策略</span></div>
+        <h1 class="ry-title">价格策略<span class="ry-title__note">财务 · 平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="prices-peak">01 峰谷时段</button>
         </h1>
-        <p class="ry-subtitle">维护对外销售价目与多套定价策略；供应商成本与差额核对归费用对账，不在此页。</p>
+        <p class="ry-subtitle">策略与模型解耦：一套策略可被多个模型复用，价格不挂在人员或应用上。</p>
       </div>
       <div class="ry-head__actions">
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
-      <div class="ry-card"><div class="ry-card__head">
-        <div><b>定价策略</b></div>
-        <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-policy" data-demo-roles="财务">新增策略</button>
-      </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>策略</th><th>客户等级</th><th>有效期</th><th>操作</th></tr></thead><tbody id="policies"></tbody></table></div>
-      </div></div>
-      <dialog id="policy-editor" aria-label="定价策略"><form id="policy-form"><h3>定价策略</h3><div class="dlg-grid"><label>名称<input name="title" required></label><label>客户等级<select name="tier"><option>全部</option><option>普通</option><option>VIP</option></select></label><label>开始日期<input type="date" name="start"></label><label>结束日期<input type="date" name="end"></label><label>优先级<input name="priority" type="number" min="1" required></label><label class="full">资源与计量维度<select name="dimension"><option>chat-default · 输入 / 千 Token</option><option>chat-default · 输出 / 千 Token</option><option>企业查询 MCP / 次</option><option>拜访摘要技能 / 次</option></select></label><label>单价（元）<input name="rate" type="number" step="any" min="0" required></label></div><div class="dlg-actions full"><button type="submit" class="ry-btn ry-btn--primary">保存</button> <button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></form></dialog>
-      <div class="ry-card"><div class="ry-card__head">
-        <div><b>销售价目</b><p class="ry-hint" style="margin:4px 0 0">模型与工具服务分开定价；外部价目缺失时付费调用被拒绝。</p></div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-price" data-demo-roles="财务">新增价目</button>
-        </div>
-      </div><div class="ry-card__body">
-      <div class="ry-filter__row" style="margin:0 0 10px">
-        <label class="ry-filter__item"><span>能力类型</span><select class="ry-input" id="price-type"><option value="all">全部</option><option value="model">模型</option><option value="service">工具服务</option></select></label>
-        <label class="ry-filter__item"><span>调用主体</span><select class="ry-input" id="price-audience"><option value="all">全部</option><option value="internal">内部</option><option value="external">外部</option></select></label>
-      </div>
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="价目详情"><thead><tr><th>能力 / 计量</th><th>类型</th><th>主体</th><th>销售价
-        <button type="button" class="help" data-help="销售价匹配" data-help-text="匹配顺序：Key 指定策略 → 应用专价 → 客户专价 → 客户等级策略 → 基础价，取第一条有效价格并冻结命中版本。详见定价与成本 B01。">?</button></th><th>结算规则</th><th>状态</th></tr></thead><tbody id="price-rows">
-        <tr data-type="model" data-audience="internal"><td>chat-default / Token</td><td>模型</td><td>内部</td><td>按模型价目</td><td>沿用模型计量与预算</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="model" data-audience="external"><td>chat-default / Token</td><td>模型</td><td>外部</td><td>按模型价目</td><td>按客户合同结算</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="internal"><td>DB 查询 / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="external"><td>DB 查询 / 次</td><td>工具服务</td><td>外部</td><td>¥0.02 / 次</td><td>按成功事件结算</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="internal"><td>企业数据 / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="external"><td>企业数据 / 次</td><td>工具服务</td><td>外部</td><td>¥0.10 / 次</td><td>按约定事件结算</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="internal"><td>库查询 API / 次</td><td>工具服务</td><td>内部</td><td>¥0.00 · 免费</td><td>不预占、不扣费</td><td><span class="ry-tag ry-tag--ok">已发布</span></td></tr>
-        <tr data-type="service" data-audience="external"><td>库查询 API / 次</td><td>工具服务</td><td>外部</td><td>待定</td><td>按成功事件结算</td><td><span class="ry-tag ry-tag--warn">待发布价目</span></td></tr>
-      </tbody></table></div>
-      <p id="price-empty" hidden class="ry-hint">没有匹配的示例记录。</p>
-      <p class="ry-hint">筛选仅作用于本页示例，不修改价格或账务数据。</p>
-      </div></div>
-      <dialog id="price-dialog" aria-label="新增价目"><div class="dlg-head"><div><small>价格管理 / 销售价目</small><h3>新增价目</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div><form id="price-form" class="dlg-grid"><label>能力与计量<select name="cap"><option>chat-default / 千 Token（输入）</option><option>chat-default / 千 Token（输出）</option><option>DB 查询 / 次</option><option>企业查询 / 次</option><option>拜访摘要技能 / 次</option></select></label><label>类型<select name="ptype"><option value="service">工具服务</option><option value="model">模型</option></select></label><label>适用主体<select name="paudience"><option value="external">外部</option><option value="internal">内部</option></select></label><label>单价（元）<input name="rate" type="number" step="any" min="0" required></label><label>计费事件<select name="event"><option>按成功事件结算</option><option>按约定事件结算</option><option>不预占、不扣费</option></select></label><label>生效日期<input name="start" type="date"></label><div class="dlg-actions full"><button type="submit">保存价目</button></div><output>价目与策略由财务发布；外部付费调用缺少有效价目时拒绝。</output></form></dialog>
-  </div></div></div><aside><b>调研参考</b><p>百炼以业务空间授权为上限，Key 可配置模型范围及 IP；新版 Key 创建时显示一次。<a href="https://help.aliyun.com/zh/model-studio/get-api-key">百炼 API Key 文档</a> · <a href="https://help.aliyun.com/zh/model-studio/permission-management-overview">空间权限</a></p><p>One API 支持令牌过期时间、额度、IP、模型范围及分组；令牌额度与账户余额是不同约束。<a href="https://github.com/songquanpeng/one-api">One API</a> · <a href="https://docs.newapi.pro/zh/llms.mdx/guide/feature-guide/user/quick-start">New API 使用说明</a>。本页对 MCP、技能及内部免费策略的设计是网关需求，不代表上述产品原生具备。</p></aside><h2>需求与计费规则</h2><div class="scroll"><table><thead><tr><th>规则</th><th>需求与验收</th></tr></thead><tbody><tr><td>费用分类</td><td>能力类型至少区分模型和工具服务：模型按 Token、音频等模型计量项计费；服务包括 MCP、未来库查询 API 等及可计量托管技能，按服务自身规则计量。按类型筛选和汇总收入、用量、成本，不把模型子成本重复算为销售收入。</td></tr><tr><td>可信主体</td><td>内部/外部由服务端依据已审核的组织、应用与 Key 绑定判定，禁止信任请求自报的标记。归属缺失、冲突或已停用时拒绝调用；同一组织的不同应用可有不同归属。归属变更需审批、审计并明确生效时间。</td></tr><tr><td>内部服务免费</td><td>内部主体调用工具服务时标记免费、销售金额为零，不要求客户钱包余额、不预占、不扣费，也不生成客户销售扣费流水；仍鉴权、限流、记录用量、实际上游成本及成本来源，成本缺失为待核对。</td></tr><tr><td>外部服务收费</td><td>外部按服务、工具或查询能力的已发布价目结算，免费价目亦可配置；付费请求按规则预占与幂等结算。失败、断流、结果未知和上游积分差额按约定核对，不得默认为零成本。</td></tr><tr><td>模型费用独立</td><td>内部免费规则仅覆盖工具服务销售费用，不自动豁免模型的计量、预算或既有分摊；模型按原有模型策略处理。技能包价下模型和 MCP 子调用仍记录成本，按互斥规则避免向外部客户重复收费。</td></tr><tr><td>匹配顺序</td><td>Key 指定策略 → 应用专价 → 客户专价 → 客户等级策略 → 网关基础价，取第一条有效价格并记录命中版本；同一层内相同优先级的重叠区间禁止发布。详见 <a href="../spec/req3.html">B01</a>。</td></tr><tr><td>计费事件</td><td>每个价目明确成功、失败、超时和缓存命中是否计费，可配置封顶或套餐。供应商的封顶、积分折算只作为成本参考，不自动成为销售规则。</td></tr><tr><td>价格版本</td><td>展示能力类型、单位、客户或应用专价、计费事件、币种、生效时间与审批记录；请求冻结生效价目、成本来源和免费政策。历史差异通过冲正/调整处理，不覆盖原流水。价目与策略由财务发布，平台管理员只读。供应商账单核对见 <a href="billing.html">费用对账</a>。</td></tr></tbody></table></div><h2>多套定价策略</h2><p>模型、MCP 工具及托管技能均可按资源和计量维度维护多套售价。每套策略指定客户等级、生效区间及优先级。匹配顺序见 B01。Key 默认继承；指定策略只能由平台管理员从财务已发布的策略中选择，应用负责人和客户不能自选。客户等级在客户管理中维护，同一层有多套策略时优先级最高者生效。同一资源、维度、客群和时段存在同优先级冲突时禁止发布。调用记录保存命中策略版本、计量单位及单价快照，后续调价不重算历史账单。内部服务免费和成本核算规则继续适用。</p><p><a href="billing.html">查看费用对账 →</a>　<a href="wallet.html">查看充值与退款 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p><script>
+
+    <div class="ry-card"><div class="ry-card__head"><b>计价与预扣</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>计量单位</td><td>元 / 百万 Token</td><td>输入、输出分别定价；内部记成本分摊，外部记销售额</td></tr><tr><td>输入预扣倍率</td><td>1.0</td><td>外部付费模型调用：按预计输入费用乘倍率预扣，不预估输出，结算后按实际用量校正</td></tr><tr><td>预扣免门槛余额</td><td>¥10.00</td><td>客户可用余额超过该值时跳过预扣；0 表示始终预扣</td></tr><tr><td>预扣失败处理</td><td>拒绝请求</td><td>余额不足时不发起上游调用</td></tr><tr><td>内部免费调用</td><td>不预扣、不扣费</td><td>内部对接系统仍记录用量与上游成本，成本缺失标记待核对</td></tr><tr><td>未设价模型</td><td>外部拒绝 · 内部记成本</td><td>无有效价格策略的模型，外部付费调用被拒绝</td></tr></tbody></table></div><div class="ry-table__wrap" style="margin-top:10px"><table class="ry-table"><thead><tr><th>未设价模型</th><th>所属渠道</th><th>处理</th></tr></thead><tbody><tr><td class="ry-cellname">qwen-vl-max</td><td>阿里云百炼</td><td><a href="routes.html">去模型页选择策略 →</a></td></tr></tbody></table></div></div></div>
+    <div class="ry-card"><div class="ry-card__head">
+      <b>策略列表</b>
+      <a class="ry-btn ry-btn--primary ry-btn--sm" href="price-policy.html?id=new" data-demo-roles="财务,平台管理员">新增策略</a>
+    </div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>策略</th><th>计价方式</th><th>时段</th><th>输入（元 / 百万 Token）</th><th>输出（元 / 百万 Token）</th><th>绑定模型</th><th>状态</th><th>操作</th></tr></thead><tbody id="policy-rows"></tbody></table></div>
+    </div></div>
+
+  </div></div></div>
+  <h2>计价规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>挂载位置</td><td>价格挂在模型上：模型在「模型」页选择一套策略；同一策略可被多个模型复用。不按人员、应用或 Key 单独定价；人员、应用、模块只参与限额，见「路由策略」。</td></tr>
+    <tr><td>计价方式</td><td>按 Token 计费，输入、输出分别定价；峰谷时段只改变单价，不改变计量口径。</td></tr>
+    <tr><td>时段划分</td><td>时段按北京时间、按日类型划分；节假日按公司节假日日历归入「周末及节假日」。每个日类型须无重叠、无空档地覆盖 24 小时，否则不可保存。</td></tr>
+    <tr><td>生效与冻结</td><td>发布后只影响之后的请求；每次请求记录命中的策略版本、时段与单价，后续调价不改写历史费用。</td></tr>
+    <tr><td>内部与外部</td><td>同一策略对内部应用记成本分摊、对外部客户记销售额，两者在费用明细中分开统计。</td></tr>
+    <tr><td>对外服务</td><td>MCP 工具、托管技能等对外服务按次计价，不在本页维护，后续单独建设。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并提示未覆盖时段。</p></aside>
+  <p><a href="routes.html">查看模型 →</a>　<a href="cost.html">查看费用明细 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
+<script>
 window.PCN_PAGE = {
-  id: 'GW-PRICES-01', scope: 'PC', ref: '《定价与成本》',
-  coverage: '维护对外销售价目与多套定价策略；供应商成本与差额核对归费用对账，不在此页。',
+  id: 'GW-PRICES-02', scope: 'PC', ref: '《定价与成本》',
+  coverage: '模型计价策略：按 Token 的峰谷时段单价，供模型选择复用；不含对外服务按次价目。',
   sections: [
-    { title: '页面介绍', body: '本页管理销售价目和多套定价策略，模型与工具服务分开定价；外部价目缺失时付费调用会被拒绝。' },
-    { title: '【顶部】新增策略 / 新增价目', body: '位置：定价策略、销售价目两个卡片右上角。作用与结果：新建策略或价目，发布后才对新请求生效。可用条件/权限：仅财务可见该按钮。' },
-    { title: '【筛选】能力类型 / 调用主体', body: '位置：销售价目卡片内。作用与结果：按类型和主体筛选价目行，仅作用于本页展示，不修改数据。可用条件/权限：所有可见本页的角色均可使用。' }
+    { title: '页面介绍', body: '本页只维护价格策略，不维护模型本身。模型在「模型」页选择策略，费用明细据此计价；策略变更只影响之后的请求。' },
+    { title: '【顶部】新增策略 / 详情', body: '位置：策略列表卡片右上角与每行操作。新增与查看、编辑均为独立页面，页面展开全部填写项与说明。可用条件/权限：财务与平台管理员可新增和编辑，审计员只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前页面内存，不影响真实计费。' }
   ]
 };
 window.PCN_TAGS = {
-  'prices-match': { title: '匹配顺序', body: 'Key 指定策略 → 应用专价 → 客户专价 → 客户等级策略 → 网关基础价，取第一条有效价格并冻结命中版本；同一层内相同优先级的重叠区间禁止发布。' }
+  'prices-peak': { title: '峰谷时段', body: '峰、谷、平是策略内的单价分档，不是系统固定时段。同一请求按发生时刻所在时段计价；DeepSeek 等上游也采用按 Token 的峰谷单价，本页与之同口径。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/prices.js"></script><script src="../assets/js/page-notes.js"></script></html>

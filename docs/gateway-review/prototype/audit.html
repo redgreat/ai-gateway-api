@@ -11,11 +11,11 @@
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
-    <div class="ry-card"><div class="ry-card__head"><b>筛选</b></div><div class="ry-card__body">
+    <div data-audit><div class="ry-card"><div class="ry-card__head"><b>筛选</b></div><div class="ry-card__body">
     <div class="ry-filter__row" style="margin:0">
-      <label class="ry-filter__item"><span>应用系统</span><select class="ry-input" data-col="1"><option>全部</option><option>CRM</option><option>报表服务</option><option>示例科技应用</option></select></label>
-      <label class="ry-filter__item"><span>模块</span><select class="ry-input" data-col="2"><option>全部</option><option>visit_summary</option><option>lead_extract</option><option>nightly_report</option><option>default</option></select></label>
-      <label class="ry-filter__item"><span>人员</span><select class="ry-input" data-col="3"><option>全部</option><option>U001</option><option>U002</option><option>服务身份</option></select></label>
+      <label class="ry-filter__item"><span>应用系统</span><select class="ry-input" data-col="1"><option>全部</option><option>CRM</option><option>报表服务</option><option>示例科技应用</option><option>个人助手（未上报）</option></select></label>
+      <label class="ry-filter__item"><span>模块</span><select class="ry-input" data-col="2"><option>全部</option><option>visit_summary</option><option>lead_extract</option><option>nightly_report</option><option>default</option><option>—</option></select></label>
+      <label class="ry-filter__item"><span>人员</span><select class="ry-input" data-col="3"><option>全部</option><option>U001</option><option>U002</option><option>服务身份</option><option>张三（Key 绑定）</option></select></label>
     </div>
     </div></div>
     <div class="ry-table__wrap"><table class="ry-table" data-detail="调用审计"><thead><tr><th>时间</th><th>应用系统</th><th>模块</th><th>人员</th><th>资源 / 动作</th><th>结果</th><th>请求</th><th>操作</th></tr></thead><tbody>
@@ -26,16 +26,18 @@
       <tr data-demo-roles="平台管理员,审计员"><td>11-27 11:48</td><td>示例科技应用</td><td>default</td><td>服务身份</td><td>企业数据 · 企业查询</td><td><span class="ry-tag ry-tag--ok">允许</span></td><td>REQ-1039</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-demo-roles="平台管理员,审计员" data-denied><td>11-27 11:47</td><td>示例科技应用</td><td>default</td><td>服务身份</td><td>DB MCP · 报表库查询</td><td><span class="ry-tag ry-tag--bad">拒绝</span> · 超出应用上限</td><td>REQ-1037</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-demo-roles="平台管理员,审计员"><td>11-27 02:00</td><td>报表服务</td><td>nightly_report</td><td>服务身份</td><td>DB MCP · 报表库查询</td><td><span class="ry-tag ry-tag--ok">允许</span></td><td>REQ-1038</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="个人 Key 经 WorkBuddy 自定义模型接入，未传系统/模块字段；归属按签发绑定的员工计入人员维度。"><td>11-27 10:05</td><td>个人助手（未上报）</td><td>—</td><td>张三（Key 绑定）</td><td>模型 · chat-default</td><td><span class="ry-tag ry-tag--ok">允许</span></td><td><a href="usage.html">REQ-1036</a></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
     </tbody></table></div>
     <output aria-live="polite"></output>
-    <p class="ry-hint">筛选仅作用于本页示例；应用负责人只能看到本应用的调用和本人的操作。</p>
-  </div></div></div><h2>审计范围与规则</h2><div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody><tr><td>应用系统调用</td><td>各业务系统经网关发起的模型、MCP 工具、查询 API 和技能调用都留审计，包括被拒绝的请求。每条记录应用系统、模块、人员、资源与动作、判定结果及拒绝原因、请求 ID、时间和来源 IP。</td></tr><tr><td>模块与人员</td><td>模块编码和人员来自调用契约：应用传模块编码及公司用户凭据，网关校验后写入，不采信未验证的自报字段。后台任务没有自然人，记录为服务身份并标明任务名称。模块或人员缺失的请求按契约拒绝，不产生无主记录。</td></tr><tr><td>与后台管理操作的分工</td><td>本页仅记录应用系统经网关发起的调用；登录、授权和 Key 变更、路由与价格发布、充值退款、网关设置修改等后台管理操作见 <a href="audit-admin.html">后台操作日志 →</a> 。</td></tr><tr><td>与调用明细的分工</td><td><a href="usage.html">调用明细</a> 用于排查用量、费用和上游尝试，按请求展开；操作审计用于追责和合规，按系统、模块和人汇总并可下钻到请求。两者以请求 ID 关联，不重复存放正文。</td></tr><tr><td>查询与导出</td><td>按时间、应用系统、模块、人员、资源、结果筛选，可按模块和人员汇总调用次数与拒绝次数。导出沿用当前账号的数据范围，导出动作本身记入审计。</td></tr><tr><td>完整性与保留</td><td>审计记录只追加、不可修改或删除，后台不提供编辑入口；不记录提示词正文、密钥明文和敏感参数。保留期在 <a href="settings.html">网关设置</a> 维护，具体时长待安全负责人确认。</td></tr></tbody></table></div><aside><b>验收重点</b><p>同一用户在 CRM 两个模块的调用能分别查出；被拒绝的写入有拒绝原因且可下钻到请求；应用负责人修改查询条件也查不到其他应用的记录；任何角色都无法修改或删除审计记录。</p></aside><p><a href="audit-admin.html">查看后台管理操作 →</a>　<a href="usage.html">查看调用明细 →</a>　<a href="../spec/req2.html">查看身份与用量 →</a>　<a href="access.html">查看账号与权限 →</a></p><script>
+    </div>
+  </div></div></div><h2>审计范围与规则</h2><div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody><tr><td>应用系统调用</td><td>各业务系统经网关发起的模型、MCP 工具、查询 API 和技能调用都留审计，包括被拒绝的请求。每条记录应用系统、模块、人员、资源与动作、判定结果及拒绝原因、请求 ID、时间和来源 IP。</td></tr><tr><td>模块与人员</td><td>模块编码和人员来自调用契约：应用传模块编码及公司用户凭据，网关校验后写入，不采信未验证的自报字段。后台任务没有自然人，记录为服务身份并标明任务名称。应用 Key 的系统/模块须与应用登记一致；个人 Key 不校验来源字段，归属按绑定员工计入人员维度。</td></tr><tr><td>附件与扩展信息</td><td>请求随带的附件清单（名称、类型、大小、引用）和调用方扩展字段全量记入调用日志；附件内容与提示词正文不入日志，仅保留元数据。</td></tr><tr><td>与后台管理操作的分工</td><td>本页仅记录应用系统经网关发起的调用；登录、授权和 Key 变更、路由与价格发布、充值退款、系统设置修改等后台管理操作见 <a href="audit-admin.html">后台操作日志 →</a> 。</td></tr><tr><td>与调用明细的分工</td><td><a href="usage.html">调用明细</a> 用于排查用量、费用和上游尝试，按请求展开；操作审计用于追责和合规，按系统、模块和人汇总并可下钻到请求。两者以请求 ID 关联，不重复存放正文。</td></tr><tr><td>查询与导出</td><td>按时间、应用系统、模块、人员、资源、结果筛选，可按模块和人员汇总调用次数与拒绝次数。导出沿用当前账号的数据范围，导出动作本身记入审计。</td></tr><tr><td>完整性与保留</td><td>审计记录只追加、不可修改或删除，后台不提供编辑入口；不记录提示词正文、密钥明文和敏感参数。保留期在 <a href="settings.html">系统设置</a> 维护，具体时长待安全负责人确认。</td></tr></tbody></table></div><aside><b>验收重点</b><p>同一用户在 CRM 两个模块的调用能分别查出；被拒绝的写入有拒绝原因且可下钻到请求；应用负责人修改查询条件也查不到其他应用的记录；任何角色都无法修改或删除审计记录。</p></aside><p><a href="audit-admin.html">查看后台管理操作 →</a>　<a href="usage.html">查看调用明细 →</a>　<a href="../spec/req2.html">查看身份与用量 →</a>　<a href="accounts.html">查看账号与权限 →</a></p><script>
 window.PCN_PAGE = {
   id: 'GW-AUDIT-CALLS-01', scope: 'PC', ref: '《权限与验收》',
   coverage: '记录应用系统经网关发起的模型、MCP 工具、查询 API 和技能调用，包括被拒绝的请求。',
   sections: [
     { title: '页面介绍', body: '本页仅展示应用系统的调用审计；后台管理操作的审计已拆分到左侧菜单的「后台管理操作」。' },
-    { title: '【表格】详情', body: '位置：每行记录。作用与结果：展开完整请求快照和拒绝原因。可用条件/权限：应用负责人只能看到本应用和本人的记录。' }
+    { title: '【表格】详情', body: '位置：每行记录。作用与结果：展开完整请求快照和拒绝原因。可用条件/权限：应用负责人只能看到本应用和本人的记录。' },
+    { title: '原型边界', body: '筛选仅作用于本页示例数据；导出动作本身须记入审计。' }
   ]
 };
 window.PCN_TAGS = {

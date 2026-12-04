@@ -1,5 +1,5 @@
 (() => {
-  const tbody = document.querySelector('.scroll tbody');
+  const tbody = document.querySelector('table[data-detail="客户详情"] tbody');
   const form = document.getElementById('customer-form');
   const dlg = document.getElementById('approve-dialog');
   let target = null;

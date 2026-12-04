@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>费用明细 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　监控与审计　/　费用明细</div><h1>费用明细</h1>
+  <p class="lead">按 API、调用系统、系统模块、使用人四个维度汇总模型调用费用，费用按请求发生时段的峰谷单价计算。对外服务按次费用不在本页。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>费用明细</span></div>
+        <h1 class="ry-title">费用明细<span class="ry-title__note">财务 · 应用负责人（本应用）</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="cost-basis">01 计价口径</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head">
+      <div class="ry-filter__row" style="margin:0">
+        <label class="ry-filter__item"><span>时间范围</span><select class="ry-input"><option>本月</option><option>近 7 天</option><option>上个月</option></select></label>
+        <label class="ry-filter__item"><span>模型别名</span><select class="ry-input"><option>全部</option><option>chat-default</option><option>vision-default</option></select></label>
+        <label class="ry-filter__item"><span>调用系统</span><select class="ry-input"><option>全部</option><option>CRM</option><option>示例科技</option><option>个人助手（张三）</option></select></label>
+        <label class="ry-filter__item"><span>系统模块</span><select class="ry-input"><option>全部</option><option>visit_summary</option><option>lead_extract</option><option>未传模块</option></select></label>
+        <label class="ry-filter__item"><span>使用人</span><select class="ry-input"><option>全部</option><option>U001</option><option>U002</option><option>张三（个人 Key）</option></select></label>
+      </div>
+      <button type="button" class="ry-btn ry-btn--primary ry-btn--sm">导出</button>
+    </div><div class="ry-card__body">
+      <div class="ry-kpi-row" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px">
+        <div class="ry-kpi-card"><span class="ry-kpi-card__label">合计费用</span><b class="ry-kpi-card__value">¥2,309.20</b></div>
+        <div class="ry-kpi-card"><span class="ry-kpi-card__label">峰时</span><b class="ry-kpi-card__value">¥1,286.40</b></div>
+        <div class="ry-kpi-card"><span class="ry-kpi-card__label">谷时</span><b class="ry-kpi-card__value">¥512.80</b></div>
+        <div class="ry-kpi-card"><span class="ry-kpi-card__label">平段（统一单价）</span><b class="ry-kpi-card__value">¥510.00</b></div>
+      </div>
+
+      <div class="mcp-tabs" role="tablist" aria-label="汇总维度">
+        <button type="button" role="tab" id="t-api" aria-controls="p-api" aria-selected="true">按 API</button>
+        <button type="button" role="tab" id="t-sys" aria-controls="p-sys" aria-selected="false" tabindex="-1">按调用系统</button>
+        <button type="button" role="tab" id="t-mod" aria-controls="p-mod" aria-selected="false" tabindex="-1">按系统模块</button>
+        <button type="button" role="tab" id="t-user" aria-controls="p-user" aria-selected="false" tabindex="-1">按使用人</button>
+      </div>
+
+      <section id="p-api" role="tabpanel" class="ry-table__wrap" style="margin-top:10px">
+        <table class="ry-table" data-detail="费用明细"><thead><tr><th>模型别名</th><th>调用次数</th><th>输入 Token</th><th>输出 Token</th><th>峰时（元）</th><th>谷时（元）</th><th>平段（元）</th><th>合计（元）</th><th>占比</th><th>操作</th></tr></thead><tbody>
+          <tr data-note="chat-default 绑定策略1 · 波峰波谷；峰时 09–12、14–18 点（工作日），其余为谷。"><td class="ry-cellname">chat-default</td><td>10,600</td><td>18,250,000</td><td>3,120,000</td><td>1,286.40</td><td>512.80</td><td>0.00</td><td>1,799.20</td><td>77.9%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="vision-default 绑定策略2 · 统一单价，全天按平段计价。"><td class="ry-cellname">vision-default</td><td>1,240</td><td>4,600,000</td><td>610,000</td><td>0.00</td><td>0.00</td><td>510.00</td><td>510.00</td><td>22.1%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+        </tbody><tfoot><tr><th>合计</th><th>11,840</th><th>22,850,000</th><th>3,730,000</th><th>1,286.40</th><th>512.80</th><th>510.00</th><th>2,309.20</th><th>100.0%</th><th></th></tr></tfoot></table>
+      </section>
+
+      <section id="p-sys" role="tabpanel" class="ry-table__wrap" style="margin-top:10px" hidden>
+        <table class="ry-table" data-detail="费用明细"><thead><tr><th>调用系统</th><th>调用次数</th><th>输入 Token</th><th>输出 Token</th><th>峰时（元）</th><th>谷时（元）</th><th>平段（元）</th><th>合计（元）</th><th>占比</th><th>操作</th></tr></thead><tbody>
+          <tr data-note="CRM 应用为内部系统，费用按成本分摊口径记录，不出销售应收单。"><td class="ry-cellname">CRM 应用（内部）</td><td>10,420</td><td>20,100,000</td><td>3,320,000</td><td>1,090.00</td><td>418.20</td><td>410.00</td><td>1,918.20</td><td>83.1%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="示例科技为外部应用，费用按销售额口径计入其账单。"><td class="ry-cellname">示例科技（外部）</td><td>1,020</td><td>2,150,000</td><td>300,000</td><td>150.00</td><td>60.00</td><td>40.00</td><td>250.00</td><td>10.8%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="个人 Key 经 WorkBuddy 接入，调用系统未上报；费用归绑定员工张三。"><td class="ry-cellname">个人助手（未上报）· 张三</td><td>400</td><td>600,000</td><td>110,000</td><td>46.40</td><td>34.60</td><td>60.00</td><td>141.00</td><td>6.1%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+        </tbody><tfoot><tr><th>合计</th><th>11,840</th><th>22,850,000</th><th>3,730,000</th><th>1,286.40</th><th>512.80</th><th>510.00</th><th>2,309.20</th><th>100.0%</th><th></th></tr></tfoot></table>
+      </section>
+
+      <section id="p-mod" role="tabpanel" class="ry-table__wrap" style="margin-top:10px" hidden>
+        <table class="ry-table" data-detail="费用明细"><thead><tr><th>调用系统 · 模块</th><th>调用次数</th><th>输入 Token</th><th>输出 Token</th><th>峰时（元）</th><th>谷时（元）</th><th>平段（元）</th><th>合计（元）</th><th>占比</th><th>操作</th></tr></thead><tbody>
+          <tr data-note="CRM · visit_summary：摘要类调用，多在工作日峰时。"><td class="ry-cellname">CRM · visit_summary</td><td>6,210</td><td>12,400,000</td><td>2,050,000</td><td>620.00</td><td>210.00</td><td>150.00</td><td>980.00</td><td>42.4%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="CRM · lead_extract：线索抽取，本月已超过模块月度上限，新请求被拒绝（见路由策略）。"><td class="ry-cellname">CRM · lead_extract</td><td>4,210</td><td>7,700,000</td><td>1,270,000</td><td>470.00</td><td>208.20</td><td>260.00</td><td>938.20</td><td>40.6%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="外部应用未传模块字段：归属按 Key 绑定判定，模块维度记为未传。"><td class="ry-cellname">示例科技 · 未传模块</td><td>1,020</td><td>2,150,000</td><td>300,000</td><td>150.00</td><td>60.00</td><td>40.00</td><td>250.00</td><td>10.8%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="个人 Key 未传模块字段，计入人员维度。"><td class="ry-cellname">个人助手 · 未传模块</td><td>400</td><td>600,000</td><td>110,000</td><td>46.40</td><td>34.60</td><td>60.00</td><td>141.00</td><td>6.1%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+        </tbody><tfoot><tr><th>合计</th><th>11,840</th><th>22,850,000</th><th>3,730,000</th><th>1,286.40</th><th>512.80</th><th>510.00</th><th>2,309.20</th><th>100.0%</th><th></th></tr></tfoot></table>
+      </section>
+
+      <section id="p-user" role="tabpanel" class="ry-table__wrap" style="margin-top:10px" hidden>
+        <table class="ry-table" data-detail="费用明细"><thead><tr><th>使用人</th><th>调用次数</th><th>输入 Token</th><th>输出 Token</th><th>峰时（元）</th><th>谷时（元）</th><th>平段（元）</th><th>合计（元）</th><th>占比</th><th>操作</th></tr></thead><tbody>
+          <tr data-note="U001 · CRM · visit_summary。"><td class="ry-cellname">U001 · 销售用户</td><td>6,210</td><td>12,400,000</td><td>2,050,000</td><td>620.00</td><td>210.00</td><td>150.00</td><td>980.00</td><td>42.4%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="U002 · CRM · lead_extract；本月已触发模块月度上限，人员维度仍按实际计费。"><td class="ry-cellname">U002 · 销售用户</td><td>4,210</td><td>7,700,000</td><td>1,270,000</td><td>470.00</td><td>208.20</td><td>260.00</td><td>938.20</td><td>40.6%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="个人 Key 绑定员工 U0009 张三，调用系统未上报，按绑定人归属。"><td class="ry-cellname">张三（个人 Key）</td><td>400</td><td>600,000</td><td>110,000</td><td>46.40</td><td>34.60</td><td>60.00</td><td>141.00</td><td>6.1%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+          <tr data-note="示例科技外部应用未传使用人字段，按 Key 绑定的客户归属。"><td class="ry-cellname">示例科技 · 未传人员</td><td>1,020</td><td>2,150,000</td><td>300,000</td><td>150.00</td><td>60.00</td><td>40.00</td><td>250.00</td><td>10.8%</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+        </tbody><tfoot><tr><th>合计</th><th>11,840</th><th>22,850,000</th><th>3,730,000</th><th>1,286.40</th><th>512.80</th><th>510.00</th><th>2,309.20</th><th>100.0%</th><th></th></tr></tfoot></table>
+      </section>
+    </div></div>
+  </div></div></div>
+  <h2>费用口径</h2>
+  <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>计价</td><td>每条调用按发生时刻落入的时段（峰 / 谷 / 平）和该模型策略的输入、输出单价计算；费用冻结在请求上，之后调价不改写。</td></tr>
+    <tr><td>模型与对外服务分开</td><td>本页只汇总模型 Token 费用。MCP 工具、托管技能等对外服务按次费用不计入，后续在对外服务计费页单独统计。</td></tr>
+    <tr><td>内部与外部</td><td>内部应用费用记成本分摊；外部应用费用记销售额。两者在汇总中分列，不互相抵扣。</td></tr>
+    <tr><td>数据范围</td><td>平台管理员、财务、审计员看全部；应用负责人只看本应用的各维度。使用人维度仅显示有权查看的人员。</td></tr>
+    <tr><td>待核对</td><td>流中断或成本缺失的请求单独标记待核对，不计入合计；核对结果经费用对账处理。</td></tr>
+  </tbody></table></div>
+  <p><a href="usage.html">查看调用明细（请求级）→</a>　<a href="prices.html">查看价格策略 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-COST-01', scope: 'PC', ref: '《定价与成本》《身份与用量》',
+  coverage: '模型调用费用按 API、调用系统、系统模块、使用人四个维度的汇总查看；请求级明细在调用明细页。',
+  sections: [
+    { title: '页面介绍', body: '费用明细是汇总视图，回答「钱花在哪个模型、哪个系统、哪个模块、哪个人身上」。每个维度的合计相等，可以互相核对。' },
+    { title: '【页签】四个维度', body: '位置：汇总表上方。作用与结果：切换汇总维度；每行可展开详情，查看峰、谷、平的组成。可用条件/权限：应用负责人仅可见本应用的行。' },
+    { title: '【顶部】筛选与导出', body: '位置：筛选条带。作用与结果：按时间、模型、系统、模块、使用人组合筛选；导出沿用当前筛选与数据范围。' },
+    { title: '原型边界', body: '示例数据，数字彼此一致但不代表真实账单。' }
+  ]
+};
+window.PCN_TAGS = {
+  'cost-basis': { title: '计价口径', body: '费用 = Σ（输入 Token ÷ 1,000,000 × 输入单价 + 输出 Token ÷ 1,000,000 × 输出单价），单价取请求时段所在档位。峰、谷、平分列展示，便于对照策略。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tabs.js"></script><script src="../assets/js/page-notes.js"></script></html>

@@ -1,0 +1,198 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>渠道详情 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><a href="vendors.html">渠道</a><i>›</i><span id="vd-crumb">渠道详情</span></div>
+        <h1 class="ry-title"><span id="vd-title">渠道详情</span><span class="ry-title__note" id="vd-mode-note"></span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="vendors.html" class="ry-btn">← 返回列表</a></div>
+    </div>
+
+    <div class="vd-grid">
+      <form id="basic-form" class="ry-card"><div class="ry-card__head"><b>连接信息</b></div><div class="ry-card__body">
+        <div class="ry-grid2">
+          <label class="ry-field"><span class="ry-field__label">渠道名称</span><input class="ry-input" name="name" id="vd-name-input"></label>
+          <label class="ry-field"><span class="ry-field__label">协议</span><select class="ry-input" name="proto" id="vd-proto-input"><option>OpenAI Compatible</option><option>私有协议</option><option>待适配</option></select></label>
+          <label class="ry-field full"><span class="ry-field__label">Base URL</span><input class="ry-input" name="endpoint" id="vd-endpoint-input"></label>
+          <label class="ry-field full" id="vd-apikey-field"><span class="ry-field__label">API KEY</span></label>
+        </div>
+        <div class="ry-actions-row" id="vd-save-row"><button type="submit" class="ry-btn ry-btn--primary">保存</button></div>
+      </div></form>
+
+      <div class="ry-card"><div class="ry-card__head"><b>健康度</b><button type="button" class="pcn-tag" data-pcn-tag="vd-health">01 健康度与熔断</button><button type="button" class="ry-btn ry-btn--sm" id="vd-test" data-demo-roles="平台管理员">测试连接</button></div><div class="ry-card__body">
+        <div class="vd-score"><b id="vd-score">--</b><span id="vd-score-tag" class="ry-tag"></span></div>
+        <ul class="ry-kv" id="vd-health"></ul>
+        <output id="vd-test-result" class="ry-hint"></output>
+      </div></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>用量与余额</b><button type="button" class="pcn-tag" data-pcn-tag="vd-usage">02 后期接入</button></div><div class="ry-card__body">
+      <ul class="ry-kv" id="vd-usage"></ul>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>协议与价格同步</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>协议适配</td><td>OpenAI Compatible</td><td>Gemini、Claude 等协议转换在本渠道设置</td></tr><tr><td>请求透传</td><td>关闭</td><td>开启后原始请求体直接发送上游，仅本渠道可单独开启，需安全审批</td></tr><tr><td>上游采购价同步</td><td>最近 11-26 09:00 · 2 个模型变更</td><td>同步只更新采购成本参考，不改变销售价（销售价在价格策略）</td></tr></tbody></table></div></div></div>
+    <div class="ry-card"><div class="ry-card__head">
+      <b>上游模型清单</b><button type="button" class="pcn-tag" data-pcn-tag="vd-upstream">03 引用关系</button>
+      <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="add-upstream" data-demo-roles="平台管理员">新增上游模型</button>
+    </div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table" id="vd-upstream-table"><thead><tr><th>上游模型名称</th><th>能力标签</th><th>状态</th><th>被引用别名</th><th id="vd-upstream-op-head">操作</th></tr></thead><tbody id="vd-upstream-body"></tbody></table></div>
+    </div></div>
+
+    <dialog id="upstream-dialog" aria-label="新增上游模型"><div class="dlg-head"><div><small>渠道详情 / 上游模型清单</small><h3>新增上游模型</h3></div><div><button type="button" class="help" data-help="新增上游模型" data-help-text="&lt;p&gt;作用：登记本渠道可调用的上游模型，供模型别名的候选链引用。&lt;/p&gt;&lt;dl&gt;&lt;dt&gt;上游模型名称（必填）&lt;/dt&gt;&lt;dd&gt;上游 API 接受的模型 ID，如 qwen-max；须与渠道协议匹配。&lt;/dd&gt;&lt;dt&gt;能力标签（必填）&lt;/dt&gt;&lt;dd&gt;用于别名能力校验，如 对话 / 流式 / 工具调用。&lt;/dd&gt;&lt;dt&gt;启用&lt;/dt&gt;&lt;dd&gt;默认开；停用后不能被新增引用，已引用别名进入降级处理。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;保存仅写入渠道清单，别名引用在「模型详情 · 调用候选链」中配置。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
+    <form id="upstream-form" class="dlg-grid">
+      <label><span>上游模型名称</span><input name="model" required placeholder="如：qwen-max"></label>
+      <label><span>能力标签</span><input name="caps" required placeholder="如：对话 / 流式 / 工具调用"></label>
+      <label class="full ry-switch-field"><input type="checkbox" name="enabled" checked><span>启用并允许被模型别名引用</span></label>
+      <div class="dlg-actions full"><button type="submit" class="ry-btn ry-btn--primary">保存</button></div>
+    </form>
+  </dialog>
+    <dialog id="secret-dialog" aria-label="身份验证"><div class="dlg-head"><div><h3>验证身份后查看</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+    <form id="secret-form" class="dlg-grid">
+      <label class="full">登录密码<input type="password" name="pwd" required placeholder="请输入登录密码"></label>
+      <div class="dlg-actions full"><button type="submit" class="ry-btn ry-btn--primary">验证并查看</button></div>
+      <output class="full ry-hint">验证通过后明文仅在本次会话内展示一次；本次查看记入操作审计日志。</output>
+    </form>
+  </dialog>
+  </div>
+<style>.vd-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}.vd-grid>.ry-card{margin:0}.vd-score{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}.vd-score b{font-size:30px;line-height:1}@media(max-width:900px){.vd-grid{grid-template-columns:1fr}}</style>
+</main><script>
+function maskedKeyHtml(demoCipher) {
+  return '••••••••<button type="button" class="ry-btn ry-btn--sm ry-btn--ghost secret-reveal" data-secret-ref="' + demoCipher + '">显示</button>' +
+    '<button type="button" class="help" data-help="凭据查看" data-help-text="默认隐藏。点击「显示」需先输入登录密码验证，通过后仅本次显示一次并记入操作审计日志。">?</button>';
+}
+window.VENDOR_DATA = {
+  'vendor-01': {
+    name: '阿里云百炼', proto: 'OpenAI Compatible', endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1', secretRef: 'ref-01',
+    health: { score: 98, status: '健康', tagCls: 'ry-tag--ok', window: '近 60 分钟 60 次探测，成功 59 次', latency: '182 ms', lastProbe: '11-27 10:42', lastFail: '11-27 09:18 · 超时' },
+    usage: { billing: 'TokenPlan 预付套餐', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
+    upstream: [
+      { model: 'qwen-max', caps: '对话 / 流式 / 工具调用', enabled: true, refBy: 'chat-default · P1' },
+      { model: 'qwen-vl-max', caps: '视觉理解 / 流式', enabled: true, refBy: '未被引用' }
+    ]
+  },
+  'vendor-02': {
+    name: 'DeepSeek 开放平台', proto: 'OpenAI Compatible', endpoint: 'https://api.deepseek.com/v1', secretRef: 'ref-02',
+    health: { score: 95, status: '健康', tagCls: 'ry-tag--ok', window: '近 60 分钟 60 次探测，成功 57 次', latency: '410 ms', lastProbe: '11-27 10:42', lastFail: '11-26 22:04 · 超时' },
+    usage: { billing: '按 Token 结算（充值余额）', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
+    upstream: [
+      { model: 'deepseek-chat', caps: '对话 / 流式 / 工具调用', enabled: true, refBy: 'chat-default · P2（兜底）' }
+    ]
+  },
+  'vendor-03': {
+    name: '小米 TokenPlan', proto: '私有协议', endpoint: 'https://api.xiaomi-tokenplan.cn/v1', secretRef: 'ref-03',
+    health: { score: 83, status: '降级', tagCls: 'ry-tag--warn', window: '近 60 分钟 60 次探测，成功 50 次', latency: '630 ms', lastProbe: '11-27 10:42', lastFail: '11-27 10:31 · 5xx' },
+    usage: { billing: '包月套餐', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
+    upstream: [
+      { model: '语音转写', caps: '语音转写', enabled: true, refBy: '未被引用' }
+    ]
+  }
+};
+function vendorDetailInit() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id') || 'vendor-01';
+  const mode = params.get('mode') === 'edit' ? 'edit' : 'view';
+  const readOnly = mode !== 'edit';
+  const data = window.VENDOR_DATA[id] || window.VENDOR_DATA['vendor-01'];
+
+  document.getElementById('vd-crumb').textContent = data.name;
+  document.getElementById('vd-title').textContent = data.name;
+  document.getElementById('vd-mode-note').textContent = readOnly ? '只读' : '编辑';
+
+  const form = document.getElementById('basic-form');
+  form.name.value = data.name;
+  form.proto.value = data.proto;
+  form.endpoint.value = data.endpoint;
+  if (readOnly) {
+    form.name.disabled = true;
+    form.proto.disabled = true;
+    form.endpoint.disabled = true;
+    document.getElementById('vd-save-row').hidden = true;
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); });
+
+  document.getElementById('vd-apikey-field').innerHTML =
+    '<span class="ry-field__label">API KEY</span>' + maskedKeyHtml(data.secretRef);
+
+  const h = data.health;
+  document.getElementById('vd-score').textContent = h.score;
+  const tag = document.getElementById('vd-score-tag');
+  tag.className = 'ry-tag ' + h.tagCls;
+  tag.textContent = h.status;
+  document.getElementById('vd-health').innerHTML = [
+    ['探测统计', h.window], ['平均延迟', h.latency], ['最近探测', h.lastProbe], ['最近失败', h.lastFail],
+    ['熔断规则', '连续失败 5 次暂停调度，30 秒后探测，成功即恢复']
+  ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+  document.getElementById('vd-usage').innerHTML = [
+    ['计费口径', data.usage.billing], ['剩余量 / 余额', data.usage.left], ['本月已用', data.usage.used], ['数据来源', data.usage.source]
+  ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+  document.getElementById('vd-test').addEventListener('click', () => {
+    document.getElementById('vd-test-result').textContent = '连通性测试：成功 · 延迟 182 ms · 上游模型清单已同步（示例结果，不发起真实请求）。';
+  });
+
+  const addUpstreamBtn = document.getElementById('add-upstream');
+  if (readOnly) {
+    addUpstreamBtn.hidden = true;
+    document.getElementById('vd-upstream-op-head').hidden = true;
+  }
+
+  const tbody = document.getElementById('vd-upstream-body');
+  function renderUpstream() {
+    tbody.innerHTML = data.upstream.map((u) =>
+      '<tr><td class="ry-cellname">' + u.model + '</td><td>' + u.caps + '</td><td>' +
+      (u.enabled ? '<span class="ry-tag ry-tag--ok">已启用</span>' : '<span class="ry-tag ry-tag--warn">已停用</span>') +
+      '</td><td>' + u.refBy + '</td>' +
+      (readOnly ? '' : '<td><button type="button" class="ry-btn ry-btn--sm ry-btn--ghost">停用</button></td>') + '</tr>'
+    ).join('');
+  }
+  renderUpstream();
+
+  if (!readOnly) {
+    const upstreamForm = document.getElementById('upstream-form');
+    const upstreamDialog = document.getElementById('upstream-dialog');
+    addUpstreamBtn.addEventListener('click', () => { upstreamDialog.showModal(); });
+    upstreamForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(upstreamForm);
+      data.upstream.push({ model: fd.get('model'), caps: fd.get('caps'), enabled: !!fd.get('enabled'), refBy: '未被引用' });
+      renderUpstream();
+      upstreamDialog.close();
+      upstreamForm.reset();
+    });
+  }
+
+  const dlg = document.getElementById('secret-dialog');
+  let pendingRef = null;
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.secret-reveal');
+    if (!btn) return;
+    pendingRef = btn;
+    if (!dlg.open) dlg.showModal();
+  });
+  document.getElementById('secret-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (pendingRef) {
+      pendingRef.outerHTML = '<code>已通过验证（演示不回显真实密钥）</code>';
+      pendingRef = null;
+    }
+    e.target.reset();
+    dlg.close();
+  });
+  dlg.addEventListener('close', () => { pendingRef = null; });
+}
+</script><script>
+window.PCN_PAGE = {
+  id: 'GW-VENDOR-02', scope: 'PC', ref: '《模型接入》',
+  coverage: '单个渠道的连接信息、单个端点与单个 API KEY、健康度、用量与余额（预留）及上游模型清单。',
+  sections: [
+    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。本页维护连接参数与凭据（默认加密隐藏），展示健康度，并登记可被模型别名引用的上游模型。' },
+    { title: '【卡片】健康度', body: '位置：右上卡片。作用与结果：健康度为近 60 分钟探测成功率；状态分健康、降级、异常与熔断中。「测试连接」立即发起一次探测。可用条件/权限：测试连接仅平台管理员。' },
+    { title: '【卡片】用量与余额（预留）', body: '位置：健康度下方。作用与结果：本期只占位，剩余量、本月已用由后台任务定时拉取后再接入，本次不开发。' },
+    { title: '【卡片】上游模型清单', body: '位置：页面底部，新增上游模型为弹窗操作。作用与结果：登记可被模型别名引用的上游模型。可用条件/权限：仅平台管理员编辑模式。' },
+    { title: '原型边界', body: '示例数据与示例交互，不发起真实请求，不回显真实密钥。' }
+  ]
+};
+window.PCN_TAGS = {
+  'vd-health': { title: '健康度与熔断', body: '渠道只有一个端点和一个 Key，故不做多组凭据轮换。连续失败 5 次时暂停调度并进入 30 秒冷却，冷却后探测一次，成功即恢复调度；健康度反映近 60 分钟探测成功率。' },
+  'vd-usage': { title: '后期接入', body: '剩余量与本月已用依赖各供应商的查询接口（套餐剩余量、按量账单或充值余额），由后台定时任务拉取并缓存；接入前显示「待接入」，不展示估算值。' },
+  'vd-upstream': { title: '引用关系', body: '清单中的上游模型可被多个模型别名候选引用；「被引用别名」列展示当前引用，停用前须确认无在用引用或接受降级。' }
+};
+</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script><script>vendorDetailInit();</script></html>

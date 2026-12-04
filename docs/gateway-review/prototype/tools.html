@@ -20,7 +20,7 @@
       </div>
     </div>
       <div class="ry-card"><div class="ry-card__head">
-        <div><b>应用登记与能力上限</b><p class="ry-hint" style="margin:4px 0 0">应用、模块和负责人在此登记；应用级授权是名下所有 Key 的权限天花板，新能力上线默认不放开。</p></div>
+        <div><b>应用登记与能力上限</b><button type="button" class="pcn-tag" data-pcn-tag="tools-cap">02 上限含义</button></div>
         <div style="display:flex;gap:8px;align-items:center">
           <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-app" data-demo-roles="平台管理员">新增应用</button>
           <span class="ry-tag">示例数据</span>
@@ -32,7 +32,7 @@
         <tr data-demo-roles="平台管理员,审计员" data-note="外部应用；未授权 DB 查询，其 Key 无法通过自身授权绕过。"><td class="ry-cellname">示例科技应用</td><td>外部</td><td>客户管理员 · default</td><td>模型 chat / vision · 企业查询</td><td>未授权 DB 查询，Key 层无法绕过</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button> <button type="button" class="ry-btn ry-btn--sm ry-btn--ghost app-edit" data-demo-roles="平台管理员">编辑</button></td></tr>
       </tbody></table></div>
       </div></div>
-      <div class="ry-card"><div class="ry-card__head"><b>资源与数据授权</b><p class="ry-hint" style="margin:4px 0 0">最终用户或服务身份在具体连接、仓库、动作上的权限；与应用/Key 授权互相独立、取交集。</p></div>
+      <div class="ry-card"><div class="ry-card__head"><b>资源与数据授权</b></div>
         <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-grant" data-demo-roles="平台管理员" style="margin:0 16px 12px">新增授权</button>
       <div class="ry-card__body ry-card__body--flush">
       <div class="ry-table__wrap"><table class="ry-table" id="grant-table" data-detail="授权详情"><thead><tr><th>主体</th><th>资源</th><th>动作与范围</th><th>操作</th></tr></thead><tbody>
@@ -41,11 +41,12 @@
         <tr data-note="计划任务限定 schema 与夜间执行窗口。"><td class="ry-cellname">报表服务 / 计划任务</td><td>报表连接 / 指定 schema</td><td>只读 · 夜间窗口</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       </tbody></table></div>
       </div></div>
-      <dialog id="app-dialog" aria-label="应用登记"><div class="dlg-head"><div><small>应用与资源授权 / 应用登记</small><h3 id="app-dialog-title">新增应用</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
-        <form id="app-form" class="dlg-grid"><label>应用名称<input name="name" required></label><label>归属<select name="owner"><option>内部</option><option>外部</option></select></label><label>负责人<input name="lead" required placeholder="角色或姓名"></label><label>模块<input name="modules" placeholder="逗号分隔，如 default"></label><fieldset class="full"><legend>能力上限（勾选即放开）</legend><label><input type="checkbox" name="caps" value="模型 chat">模型 chat</label><label><input type="checkbox" name="caps" value="模型 vision">模型 vision</label><label><input type="checkbox" name="caps" value="DB 查询">DB 查询</label><label><input type="checkbox" name="caps" value="企业查询">企业查询</label><label><input type="checkbox" name="caps" value="拜访摘要">拜访摘要</label></fieldset><div class="dlg-actions full"><button type="submit">保存</button></div><output>能力上限是 Key 授权的天花板；收紧上限后名下 Key 的对应授权随之失效。</output></form></dialog>
-      <dialog id="grant-dialog" aria-label="新增授权"><div class="dlg-head"><div><small>应用与资源授权 / 资源授权</small><h3>新增授权</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
-        <form id="grant-form" class="dlg-grid"><label>主体<select name="subject"><option value="sales">销售用户</option><option value="svc">报表服务身份</option></select></label><label>资源<select name="resource"><option value="db-report">DB MCP / 报表连接</option><option value="db-crm">DB MCP / 客户库连接</option></select></label><label>动作<select name="action"><option value="read">只读查询</option><option value="write">写入</option><option value="ddl">DDL</option></select></label><label>生效范围<input name="scope" placeholder="如：指定 schema、夜间窗口"></label><div class="dlg-actions full"><button type="submit">保存</button></div><output>保存后可在下方试算中验证该授权对各层判定的影响。</output></form></dialog>
-      <div class="ry-card"><div class="ry-card__head"><b>权限试算</b><p class="ry-hint" style="margin:4px 0 0">选凭据、身份和目标动作，展示各层判定；API Key 页的试算只验 Key 一层。</p></div><div class="ry-card__body">
+      <dialog id="app-dialog" aria-label="应用登记"><div class="dlg-head"><div><small>应用与资源授权 / 应用登记</small><h3 id="app-dialog-title">新增应用</h3></div><div><button type="button" class="help" data-help="应用登记" data-help-text="&lt;dl&gt;&lt;dt&gt;应用名称 / 负责人（必填）&lt;/dt&gt;&lt;dd&gt;登记的内部或外部应用及其负责人。&lt;/dd&gt;&lt;dt&gt;归属（下拉单选）&lt;/dt&gt;&lt;dd&gt;内部应用不建客户账户、按成本分摊；外部应用归属客户并计费。&lt;/dd&gt;&lt;dt&gt;模块（文本，逗号分隔）&lt;/dt&gt;&lt;dd&gt;来源字段「使用模块」的合法取值，调用按此校验。&lt;/dd&gt;&lt;dt&gt;能力上限（多选）&lt;/dt&gt;&lt;dd&gt;勾选即放开；是名下所有 Key 授权的天花板，新能力默认不放开，收紧后名下 Key 的对应授权随之失效。&lt;/dd&gt;&lt;/dl&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
+        <form id="app-form" class="dlg-grid"><label>应用名称<input name="name" required></label><label>归属<select name="owner"><option>内部</option><option>外部</option></select></label><label>负责人<input name="lead" required placeholder="角色或姓名"></label><label>模块<input name="modules" placeholder="逗号分隔，如 default"></label><fieldset class="full"><legend>能力上限（勾选即放开）</legend><label><input type="checkbox" name="caps" value="模型 chat">模型 chat</label><label><input type="checkbox" name="caps" value="模型 vision">模型 vision</label><label><input type="checkbox" name="caps" value="DB 查询">DB 查询</label><label><input type="checkbox" name="caps" value="企业查询">企业查询</label><label><input type="checkbox" name="caps" value="拜访摘要">拜访摘要</label></fieldset><div class="dlg-actions full"><button type="submit">保存</button></div></form></dialog>
+      <dialog id="grant-dialog" aria-label="新增授权"><div class="dlg-head"><div><small>应用与资源授权 / 资源授权</small><h3>新增授权</h3></div><div><button type="button" class="help" data-help="新增授权" data-help-text="给最终用户或服务身份在具体资源（连接、仓库、动作）上授权；与应用 / Key 授权相互独立、取交集。生效范围可限定 schema、时间窗口等。保存后可在下方试算中验证各层判定。仅平台管理员可操作。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
+        <form id="grant-form" class="dlg-grid"><label>主体<select name="subject"><option value="sales">销售用户</option><option value="svc">报表服务身份</option></select></label><label>资源<select name="resource"><option value="db-report">DB MCP / 报表连接</option><option value="db-crm">DB MCP / 客户库连接</option></select></label><label>动作<select name="action"><option value="read">只读查询</option><option value="write">写入</option><option value="ddl">DDL</option></select></label><label>生效范围<input name="scope" placeholder="如：指定 schema、夜间窗口"></label><div class="dlg-actions full"><button type="submit">保存</button></div></form></dialog>
+      <div class="ry-card"><div class="ry-card__head"><div><b>用量与熔断规则</b></div><a class="ry-btn ry-btn--sm" href="routing.html">在路由策略中维护 →</a></div></div>
+      <div class="ry-card"><div class="ry-card__head"><b>权限试算</b></div><div class="ry-card__body">
         <div class="ry-filter__row" style="margin:0 0 10px">
           <label class="ry-filter__item"><span>调用凭据</span><select class="ry-input" id="t-key"><option value="crm-key">CRM 应用 · gw_••••A12</option><option value="ext-key">示例科技 · gw_••••B34</option></select></label>
           <label class="ry-filter__item"><span>最终身份</span><select class="ry-input" id="t-identity"><option value="sales">销售用户</option><option value="svc">报表服务身份</option></select></label>
@@ -54,7 +55,6 @@
         <button id="check" class="ry-btn ry-btn--primary">执行试算</button>
         <div class="ry-table__wrap" style="margin-top:10px"><table class="ry-table"><thead><tr><th>判定层</th><th>结果</th><th>说明</th></tr></thead><tbody id="layers"><tr><td colspan="3" class="ry-hint">执行试算后展示各层判定。</td></tr></tbody></table></div>
         <output id="decision" aria-live="polite" class="ry-hint">请选择调用凭据、最终身份和目标动作后执行试算。</output>
-        <p class="ry-hint">试算只解释策略，不构成授权变更；执行端仍按实际参数二次校验。</p>
       </div></div>
   </div></div></div>
   <aside><b>交互规则</b><p>应用、Key、最终用户和执行端均须允许实际动作。通过试算后，执行端仍需校验连接和 SQL。</p><a href="../spec/req4.html">查看需求依据 →</a></aside>
@@ -76,6 +76,8 @@ window.PCN_PAGE = {
   ]
 };
 window.PCN_TAGS = {
-  'tools-priority': { title: '五层交集', body: '最终可执行权限 = 平台发布 ∩ 应用授权 ∩ Key 授权 ∩ 最终用户/服务身份资源授权 ∩ 执行端策略；任一层显式拒绝即拒绝，不存在互相覆盖。' }
+  'tools-priority': { title: '五层交集', body: '最终可执行权限 = 平台发布 ∩ 应用授权 ∩ Key 授权 ∩ 最终用户/服务身份资源授权 ∩ 执行端策略；任一层显式拒绝即拒绝，不存在互相覆盖。' },
+  'tools-cap': { title: '上限含义', body: '应用、模块和负责人在此登记；应用级授权是名下所有 Key 的权限天花板，新能力上线默认不放开，须显式加入。' },
+  'tools-limit': { title: '用量规则位置', body: '模块、人员、模型、应用的用量限额与熔断规则统一在「路由策略」页按层级维护，本页只维护应用能力上限与资源授权。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tools.js"></script><script src="../assets/js/page-notes.js"></script></html>

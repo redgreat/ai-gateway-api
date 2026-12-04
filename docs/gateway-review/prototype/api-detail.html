@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API 详情 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　API 管理　/　API</div><h1 id="ad-h1">新增 API</h1>
+  <p class="lead">登记一个对外 API 的身份、归属与计价口径。保存后可在 API Key 中授权，并在路由策略中设置频率、调用次数与费用上限。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><a href="api-services.html">API 管理</a><i>›</i><span id="ad-crumb">新增 API</span></div>
+        <h1 class="ry-title"><span id="ad-title">新增 API</span><span class="ry-title__note" id="ad-mode">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="api-services.html" class="ry-btn">← 返回 API 管理</a></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>基本信息</b></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">API 名称<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="a-name" placeholder="如：DB MCP · 报表库查询"></td><td>调用方与路由规则中显示的名称，全局唯一；创建后不可修改。</td></tr>
+        <tr><td class="ry-cellname">类型<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="a-kind"><option>MCP 工具</option><option>查询 API</option><option>托管技能</option></select></td><td>决定计量事件的口径：MCP 工具与查询 API 按成功事件计次；托管技能按一次父级执行计次，子调用的模型与工具费用分别记录。</td></tr>
+        <tr><td class="ry-cellname">所属服务<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="a-service" placeholder="如：DB MCP"></td><td>自建服务或外部供应商的服务名，用于按服务汇总成本与对账。</td></tr>
+        <tr><td class="ry-cellname">负责人<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="a-owner" placeholder="部门或员工"></td><td>接收该 API 的告警、熔断与关停通知。</td></tr>
+        <tr><td class="ry-cellname">计费口径<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="a-billing"><option>按次</option><option>按次（约定事件）</option><option>按次包价</option><option>内部免费（记成本）</option></select></td><td>按次：每次成功调用计一次。约定事件：仅约定的成功类型计费。按次包价：托管技能一次执行收固定价。内部免费：不扣费，但记录调用量与上游成本。</td></tr>
+        <tr><td class="ry-cellname">销售价</td><td><input class="ry-input" id="a-price" placeholder="如：¥0.02 / 次"></td><td>对外服务按次价目将在「对外服务价目」中维护，本页仅作展示；价格未发布时，外部调用被拒绝。</td></tr>
+        <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="a-status"><option>草稿</option><option>待发布</option><option>已发布</option><option>停用</option></select></td><td>只有已发布的 API 可被 Key 授权；停用后所有调用被拒绝，等同于对该 API 立即关停。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card" data-existing><div class="ry-card__head"><b>路由规则（API 层）</b><a class="ry-btn ry-btn--primary ry-btn--sm" id="a-add-rule" href="#" data-demo-roles="平台管理员">新增规则</a></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>指标</th><th>窗口</th><th>阈值</th><th>超限动作</th><th>当前用量</th><th>状态</th></tr></thead><tbody id="a-rules"></tbody></table></div>
+    </div></div>
+
+    <div class="ry-card" data-existing><div class="ry-card__head"><b>授权</b></div><div class="ry-card__body">
+      <p class="ry-hint" style="margin:0">该 API 在 <a href="keys.html">API Key 管理</a> 的 Key 授权中勾选，不在本页授权。已授权 Key 数：<output id="a-keys"></output>。</p>
+    </div></div>
+
+    <div class="ry-actions-row"><button type="button" class="ry-btn ry-btn--primary" id="a-save" data-demo-roles="平台管理员">保存</button><a href="api-services.html" class="ry-btn">取消</a><output id="a-output" aria-live="polite" class="ry-hint"></output></div>
+  </div></div></div>
+  <h2>保存校验</h2>
+  <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
+    <tr><td>名称唯一</td><td>与已有 API 重名时保存被拒绝；名称创建后不可改。</td></tr>
+    <tr><td>必填项</td><td>名称、类型、所属服务、负责人、计费口径、状态为必填。</td></tr>
+    <tr><td>未发布不授权</td><td>草稿与待发布的 API 不能在 Key 中勾选，但可以先设置路由规则。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>新增 API「库查询 API」后，在 Key 授权中可勾选，但在状态改为已发布前，外部 Key 调用该 API 被拒绝；为其设置每分钟 60 次的频率规则后，超过的请求返回 429。</p></aside>
+  <p><a href="api-services.html">返回 API 管理 →</a>　<a href="../spec/req10.html">查看 API 与模型权限分配 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-API-02', scope: 'PC', ref: '《工具与技能》《定价与成本》',
+  coverage: '单个对外 API 的登记：名称、类型、所属服务、负责人、计费口径、状态；授权与路由规则从对应页面关联展示。',
+  sections: [
+    { title: '页面介绍', body: 'API 登记后才能授权与限流。计价按次，不挂模型的 Token 价格策略。授权在 API Key 中完成，路由规则在路由策略中完成，本页只展示关联。' },
+    { title: '字段要求', body: '名称、类型、所属服务、负责人、计费口径、状态为必填；销售价由价目维护，本页只展示。' },
+    { title: '角色与权限', body: '仅平台管理员可新增和编辑；其他角色只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不影响真实服务。' }
+  ]
+};
+window.PCN_TAGS = {};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/api-detail.js"></script><script src="../assets/js/page-notes.js"></script></html>

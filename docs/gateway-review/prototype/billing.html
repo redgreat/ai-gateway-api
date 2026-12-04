@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>费用对账 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="crumb">AI 网关 / 客户与计费 / 费用对账</div><h1>费用对账</h1><p class="lead">应收客户账单与应付供应商账单分开核对；内部免费服务的实际成本同样入账，不默认归零。</p><div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>费用对账 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="crumb">AI 网关 / 对外服务 / 费用对账</div><h1>费用对账</h1><p class="lead">应收客户账单与应付供应商账单分开核对；内部免费服务的实际成本同样入账，不默认归零。</p><div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
-        <div class="ry-crumbs"><span>客户与计费</span><i>›</i><span>对账工作台</span></div>
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>对账工作台</span></div>
         <h1 class="ry-title">费用对账<span class="ry-title__note">财务</span>
           <button type="button" class="pcn-tag" data-pcn-tag="billing-diff">01 差额计算</button>
         </h1>
@@ -16,13 +16,13 @@
         <div class="ry-kpi-card"><span class="ry-kpi-card__label">本期成本（采购）</span><b class="ry-kpi-card__value">¥78.00</b></div>
         <div class="ry-kpi-card"><span class="ry-kpi-card__label">待确认差额</span><b class="ry-kpi-card__value">2 笔</b></div>
       </div>
-      <div class="ry-card"><div class="ry-card__head"><b>客户消费账单 · 应收</b><p class="ry-hint" style="margin:4px 0 0">按账期和客户汇总销售结算；内部免费调用销售额为零，不出应收单。</p></div></div>
+      <div class="ry-card"><div class="ry-card__head"><b>客户消费账单 · 应收</b><button type="button" class="pcn-tag" data-pcn-tag="billing-ar">02 应收口径</button></div></div>
       <div class="ry-table__wrap"><table class="ry-table" data-detail="应收账单"><thead><tr><th>账期 / 客户</th><th>费用类型</th><th>计量来源</th><th>销售金额</th><th>状态</th><th>操作</th></tr></thead><tbody>
         <tr data-note="按成功事件 24,000 次 × ¥0.02 结算；命中基础价 v3。"><td>2026-11 / 示例科技</td><td>工具服务 · DB 查询</td><td>成功事件 24,000 次</td><td>¥480.00</td><td><span class="ry-tag ry-tag--ok">已出账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
         <tr data-note="约定事件 7,600 次 × ¥0.10；VIP 价 ¥0.08 未生效（起始日未到）。"><td>2026-11 / 集团客户 A</td><td>工具服务 · 企业数据</td><td>约定事件 7,600 次</td><td>¥760.00</td><td><span class="ry-tag ry-tag--ok">已出账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
         <tr data-note="内部主体不出应收单；模型成本按应用和部门分摊。"><td>2026-11 / CRM（内部）</td><td>模型 · chat-default</td><td>Token 计量</td><td>¥0.00 · 成本分摊 ¥78.00</td><td>内部分摊，不出应收单</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       </tbody></table></div>
-      <div class="ry-card"><div class="ry-card__head"><b>供应商账单 · 应付</b><p class="ry-hint" style="margin:4px 0 0">分别核对模型与工具服务的供应商成本；内部免费调用产生的成本同样保留。</p>
+      <div class="ry-card"><div class="ry-card__head"><b>供应商账单 · 应付</b><button type="button" class="pcn-tag" data-pcn-tag="billing-ap">03 应付口径</button>
         <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="import-bill" data-demo-roles="财务">导入账单</button>
       </div></div>
       <div class="ry-table__wrap"><table class="ry-table" data-detail="应付账单"><thead><tr><th>账期 / 账号</th><th>费用类型</th><th>预估消耗</th><th>账单消耗</th><th>差额
@@ -30,23 +30,26 @@
         <tr data-note="线路 A 供应商账单 ¥78.00，预估 ¥80.00；需录入差额依据。"><td>2026-11 / 线路 A</td><td>模型</td><td>¥80.00</td><td>¥78.00</td><td>−¥2.00</td><td><span class="ry-tag ry-tag--warn" id="bill">待确认</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
         <tr data-note="上游积分消耗尚未同步，缺账单标记待核对，不按零成本处理。"><td>2026-11 / 企业数据</td><td>工具服务</td><td>待核对</td><td>待核对</td><td>—</td><td class="ry-hint">待核对</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       </tbody></table></div>
-      <dialog id="import-dialog" aria-label="导入账单"><div class="dlg-head"><div><small>费用对账 / 应付</small><h3>导入供应商账单</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div><form id="import-form" class="dlg-grid"><label>账期<input name="period" type="month" required></label><label>供应商账号<select name="vendor"><option>线路 A</option><option>企业数据</option><option>线路 B</option></select></label><label>费用类型<select name="ftype"><option>模型</option><option>工具服务</option></select></label><label>导入方式<select name="way"><option>消费明细 API</option><option>账单文件（CSV）</option></select></label><div class="dlg-actions full"><button type="submit">开始导入</button></div><output>按供应商行标识去重，重复导入不重复计账。</output></form></dialog>
-      <div class="ry-card"><div class="ry-card__head"><b>差异处理</b></div><div class="ry-card__body">
+      <dialog id="import-dialog" aria-label="导入账单"><div class="dlg-head"><div><small>费用对账 / 应付</small><h3>导入供应商账单</h3></div><div><button type="button" class="help" data-help="导入账单" data-help-text="按账期、供应商账号与费用类型导入；可选消费明细 API 或账单文件（CSV）。按供应商行标识去重，重复导入不重复计账。仅财务可操作。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><form id="import-form" class="dlg-grid"><label>账期<input name="period" type="month" required></label><label>供应商账号<select name="vendor"><option>线路 A</option><option>企业数据</option><option>线路 B</option></select></label><label>费用类型<select name="ftype"><option>模型</option><option>工具服务</option></select></label><label>导入方式<select name="way"><option>消费明细 API</option><option>账单文件（CSV）</option></select></label><div class="dlg-actions full"><button type="submit">开始导入</button></div></form></dialog>
+      <div class="ry-card"><div class="ry-card__head"><b>差异处理</b><button type="button" class="pcn-tag" data-pcn-tag="billing-handle">04 差额处理</button></div><div class="ry-card__body">
         <label class="ry-field"><span class="ry-field__label">确认依据</span><input id="reason" class="ry-input" placeholder="例如：账单列明采购折扣"></label>
-        <div class="ry-actions-row"><button id="confirm" class="ry-btn ry-btn--primary">确认差额</button><output id="feedback" aria-live="polite" class="ry-hint">保留原始账单金额和确认依据。</output></div>
-        <p class="ry-hint">原型仅演示确认流程，不导入真实账单或写入账务数据。</p>
+        <div class="ry-actions-row"><button id="confirm" class="ry-btn ry-btn--primary">确认差额</button><output id="feedback" aria-live="polite" class="ry-hint"></output></div>
       </div></div>
-  </div></div></div><aside><b>交互规则</b><p>确认操作仅针对示例模型账单；服务成本即使来自内部免费调用也应保留并核对。按账号结算的消费要标明分摊口径。</p><a href="../spec/req3.html">查看需求依据 →</a></aside><h2>字段与操作规格</h2><div class="scroll"><table><thead><tr><th scope="col">规则项</th><th scope="col">处理方式</th></tr></thead><tbody><tr><td>应收账单</td><td>按客户、账期、费用类型汇总销售结算，关联计量事件与命中价目版本；外部免费价目出零元账单，内部主体不出销售应收单，模型成本按应用和部门分摊。</td></tr><tr><td>应付账单</td><td>按模型或工具服务类型、供应商账号及币种汇总；差额＝实际账单消耗减请求预估成本。收入与采购成本分开统计，缺失成本标记待核对。</td></tr><tr><td>异常与审计</td><td>保留原始账单、确认依据和确认人，重复导入按行标识去重；历史调整走冲正，不覆盖原流水。</td></tr><tr><td>共同规范</td><td><a href="../docs/design.html">后台 UI 设计规范 →</a></td></tr></tbody></table></div><p><a href="prices.html">查看价格管理 →</a>　<a href="wallet.html">查看充值与退款 →</a></p><script>
+  </div></div></div><aside><b>交互规则</b><p>确认操作仅针对示例模型账单；服务成本即使来自内部免费调用也应保留并核对。按账号结算的消费要标明分摊口径。</p><a href="../spec/req3.html">查看需求依据 →</a></aside><h2>字段与操作规格</h2><div class="scroll"><table><thead><tr><th scope="col">规则项</th><th scope="col">处理方式</th></tr></thead><tbody><tr><td>应收账单</td><td>按客户、账期、费用类型汇总销售结算，关联计量事件与命中价目版本；外部免费价目出零元账单，内部主体不出销售应收单，模型成本按应用和部门分摊。</td></tr><tr><td>应付账单</td><td>按模型或工具服务类型、供应商账号及币种汇总；差额＝实际账单消耗减请求预估成本。收入与采购成本分开统计，缺失成本标记待核对。</td></tr><tr><td>异常与审计</td><td>保留原始账单、确认依据和确认人，重复导入按行标识去重；历史调整走冲正，不覆盖原流水。</td></tr><tr><td>共同规范</td><td><a href="../docs/design.html">后台 UI 设计规范 →</a></td></tr></tbody></table></div><p><a href="prices.html">查看价格策略 →</a>　<a href="wallet.html">查看充值与退款 →</a></p><script>
 window.PCN_PAGE = {
   id: 'GW-BILLING-01', scope: 'PC', ref: '《定价与成本》',
   coverage: '应收客户账单与应付供应商账单分开核对；内部免费服务的实际成本同样入账，不默认归零。',
   sections: [
     { title: '页面介绍', body: '本页分两块：应收账单核对销售结算，应付账单核对供应商成本差额；两条线独立统计，缺失成本标记待核对。' },
     { title: '【顶部】导入账单', body: '位置：应付账单卡片右上角。作用与结果：导入供应商账单，按供应商行标识去重，重复导入不重复计账。可用条件/权限：仅财务可见该按钮。' },
-    { title: '【卡片】确认差额', body: '位置：差异处理卡片。作用与结果：填写确认依据后处理差额，保留原始账单金额，不覆盖历史记录。可用条件/权限：仅财务可操作。' }
+    { title: '【卡片】确认差额', body: '位置：差异处理卡片。作用与结果：填写确认依据后处理差额，保留原始账单金额，不覆盖历史记录。可用条件/权限：仅财务可操作。' },
+    { title: '原型边界', body: '原型仅演示确认流程，不导入真实账单或写入账务数据。' }
   ]
 };
 window.PCN_TAGS = {
-  'billing-diff': { title: '差额计算', body: '差额 = 实际账单消耗 − 网关按事件预估的成本；差额不为零须填写确认依据后处理，历史调整走冲正而非覆盖原始账单。' }
+  'billing-diff': { title: '差额计算', body: '差额 = 实际账单消耗 − 网关按事件预估的成本；差额不为零须填写确认依据后处理，历史调整走冲正而非覆盖原始账单。' },
+  'billing-ar': { title: '应收口径', body: '按账期和客户汇总销售结算；内部免费调用销售额为零，不出应收单，成本按应用和部门分摊。' },
+  'billing-ap': { title: '应付口径', body: '分别核对模型与工具服务的供应商成本；内部免费调用产生的成本同样保留，缺账单标记待核对，不按零成本处理。' },
+  'billing-handle': { title: '差额处理', body: '差额不为零须填写确认依据后处理；保留原始账单金额和确认依据，历史调整走冲正而非覆盖。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/billing.js"></script><script src="../assets/js/page-notes.js"></script></html>

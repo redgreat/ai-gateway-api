@@ -146,10 +146,12 @@ dialog::backdrop {background:rgba(14,28,50,.48)}
 @media(max-width:620px){.screen-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Field help and list dialogs */
-.help{display:inline-grid;place-items:center;width:18px;height:18px;margin:0 4px;padding:0;border-radius:50%;background:#e3edf6;color:#2560a0;font-size:11px;vertical-align:middle}
+.help{display:inline-flex;align-items:center;min-width:18px;min-height:18px;margin:0 4px;padding:2px 6px;border:1px solid #e4c25c;border-radius:6px;background:#ffe08a;color:#5a4200;font:600 11px/1.3 sans-serif;cursor:pointer;vertical-align:middle;white-space:nowrap}
+.help:hover,.help:focus-visible{background:#ffd35c}
 .help:hover{background:#cfe2f5}
 .help-dialog #help-body,.dlg-note{font-size:13px;color:#41597a;line-height:1.7}
 .dlg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:0 0 10px}
+.dlg-head>div:last-child{display:flex;gap:8px;align-items:center;flex:none}
 .dlg-head h3{margin:0;font-size:17px}.dlg-head small{display:block;color:#6784a2;font-size:11px}
 .dlg-kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:5px 12px;margin:6px 0;font-size:13px}
 .dlg-kv dt{color:#7c90a5;font-weight:400}.dlg-kv dd{margin:0}
@@ -168,3 +170,13 @@ header small{margin-left:0}
 
 .ui-jump{margin-left:auto;margin-right:12px;background:#2e7d6b;color:#fff;font-weight:600;font-size:13px;padding:6px 14px;border-radius:6px}
 .ui-jump:hover{background:#246055;text-decoration:none}
+
+/* 系统设置：左侧分区导航 + 右侧分区内容 */
+.sys-layout{display:grid;grid-template-columns:168px minmax(0,1fr);gap:16px;align-items:start}
+.sys-nav{position:sticky;top:12px;display:grid;align-content:start;gap:2px;border-right:1px solid #e3e8ee;padding-right:8px}
+.sys-nav button{display:block;width:100%;margin:0;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:#4d6275;font-size:13px;text-align:left}
+.sys-nav button:hover{background:#f1f5f9}
+.sys-nav button[aria-current="true"]{background:#e6f0fa;color:#1e68b5;font-weight:bold}
+.sys-sec[hidden]{display:none}
+.sys-sec>.ry-card+.ry-card,.sys-sec>.ry-card+.ry-table__wrap,.sys-sec>.ry-table__wrap+.ry-card{margin-top:12px}
+@media(max-width:760px){.sys-layout{grid-template-columns:1fr}.sys-nav{position:static;grid-auto-flow:column;overflow-x:auto;border-right:0;border-bottom:1px solid #e3e8ee;padding:0 0 6px}.sys-nav button{width:auto;white-space:nowrap}}

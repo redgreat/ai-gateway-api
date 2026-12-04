@@ -1,49 +1,37 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>上游供应商 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="console">
-    <div class="ry-head" style="padding:0 0 10px">
-      <div class="ry-head__main">
-        <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>上游供应商</span></div>
-        <h1 class="ry-title">上游供应商<span class="ry-title__note">平台管理员</span>
-          <button type="button" class="pcn-tag" data-pcn-tag="vendors-breaker">01 熔断规则</button>
-        </h1>
-        <p class="ry-subtitle">上游模型服务的接入线路：端点、协议、凭据引用与健康状态；凭据托管见 API Key 管理的上游凭据，不在本页落地明文。</p>
-      </div>
-      <div class="ry-head__actions">
-        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
-      </div>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>渠道 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="console">
+  <div class="ry-head" style="padding:0 0 10px">
+    <div class="ry-head__main">
+      <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>渠道</span></div>
+      <h1 class="ry-title">渠道<span class="ry-title__note">平台管理员</span></h1>
     </div>
-      <div class="ry-card"><div class="ry-card__head">
-        <div><b>线路列表</b></div>
-        <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-vendor" data-demo-roles="平台管理员">新增线路</button>
-      </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="线路详情"><thead><tr><th>线路</th><th>供应商 / 端点</th><th>协议</th><th>凭据引用</th><th>能力</th><th>健康 / 熔断</th><th>计费口径</th><th>操作</th></tr></thead>
-      <tbody>
-        <tr data-note="主线路；连续失败触发熔断，冷却 30 秒后自动恢复探测。"><td class="ry-cellname">线路 A</td><td>上游 X · api.vendor-x.cn</td><td>OpenAI 兼容</td><td>vendor-01</td><td>文本 / 流式 / 工具</td><td><span class="ry-tag ry-tag--ok">● 健康</span> · 冷却 30s</td><td>按 Token 结算</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-note="备用线路，支持文本与流式，不支持工具调用参数透传。"><td class="ry-cellname">线路 B</td><td>上游 Y · api.vendor-y.cn</td><td>OpenAI 兼容</td><td>vendor-02</td><td>文本 / 流式</td><td><span class="ry-tag ry-tag--ok">● 健康</span> · 冷却 30s</td><td>按 Token 结算</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-note="自建语音转写；协议私有，发布包含工具能力的别名时会被能力校验拒绝。"><td class="ry-cellname">转写专线</td><td>自建 · 内网 asr.local</td><td>私有协议</td><td>vendor-03</td><td>语音转写</td><td><span class="ry-tag ry-tag--ok">● 健康</span> · 冷却 30s</td><td>包月</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-      </tbody></table></div>
-      </div></div>
-      <dialog id="vendor-dialog" aria-label="新增线路"><div class="dlg-head"><div><small>上游供应商</small><h3>新增线路</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div><form id="vendor-form" class="dlg-grid"><label>线路名称<input name="name" required placeholder="如：线路 C"></label><label>协议<select name="proto"><option>OpenAI 兼容</option><option>私有协议</option><option>待适配</option></select></label><label class="full">端点<input name="endpoint" required placeholder="https:// 或内网地址"></label><label>凭据引用<input name="cred" placeholder="引用上游凭据，不粘贴明文"></label><label>能力<input name="caps" required placeholder="如：文本 / 流式 / 工具"></label><label>计费口径<select name="billing"><option>按 Token 结算</option><option>按次结算</option><option>包月</option></select></label><div class="dlg-actions full"><button type="submit">保存</button></div><output>新线路为待验证状态，连通性与能力探测通过后才可作为发布目标。</output></form></dialog>
-      <p class="ry-hint">示例数据；本页不连接真实供应商，不执行真实发布。</p>
+    <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
   </div>
-  <details class="ry-review-notes-wrap"><summary>评审说明（页面需求与验收依据，非系统界面内容）</summary>
-  <h2>字段与操作规格</h2><div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>上游供应商</td><td>线路维护端点、协议、凭据引用、能力和计费口径；凭据不落地页面，只引用上游凭据标识；健康与熔断状态由网关探测写入。</td></tr>
-    <tr><td>熔断与恢复</td><td>上游线路连续请求失败触发熔断，熔断期间不再接受新请求；冷却期结束后网关自动探测，确认恢复后才重新纳入可用线路。熔断触发与恢复记入运行事件。</td></tr>
-    <tr><td>与模型管理的关系</td><td>模型别名在 <a href="routes.html">模型与路由</a> 登记并绑定到具体线路；线路本身的接入信息在本页维护，两者通过部署名称关联。</td></tr>
-  </tbody></table></div>
-  <aside><b>验收重点</b><p>转写专线缺少工具调用能力，发布包含工具能力的别名到该线路会被拒绝；兼容线路发布成功后更新模型管理的表格和版本。</p></aside>
-  <p><a href="routes.html">查看模型与路由 →</a>　<a href="../spec/req1.html">查看模型接入依据 →</a></p>
-  </details>
-</main><script>
+    <div class="ry-card"><div class="ry-card__head">
+      <b>渠道列表</b>
+      <a href="vendor-new.html" class="ry-btn ry-btn--primary ry-btn--sm" data-demo-roles="平台管理员">新增渠道</a>
+    </div><div class="ry-card__body ry-card__body--flush">
+    <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>渠道名称</th><th>协议</th><th>健康度<button type="button" class="pcn-tag" data-pcn-tag="v-health">01 健康度</button></th><th>最近探测</th><th>计费口径<button type="button" class="pcn-tag" data-pcn-tag="v-billing">02 计费口径</button></th><th>剩余额度<button type="button" class="pcn-tag" data-pcn-tag="v-quota">03 预留</button></th><th>操作</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">阿里云百炼</td><td>OpenAI 兼容</td><td><b>98</b> <span class="ry-tag ry-tag--ok">健康</span></td><td>10:42</td><td>TokenPlan 预付套餐</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-01&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-01&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
+      <tr><td class="ry-cellname">DeepSeek 开放平台</td><td>OpenAI 兼容</td><td><b>95</b> <span class="ry-tag ry-tag--ok">健康</span></td><td>10:42</td><td>按 Token 结算</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-02&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-02&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
+      <tr><td class="ry-cellname">小米 TokenPlan</td><td>私有协议</td><td><b>83</b> <span class="ry-tag ry-tag--warn">降级</span></td><td>10:42</td><td>包月</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-03&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-03&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
+    </tbody></table></div>
+    </div></div>
+</div>
+<script>
 window.PCN_PAGE = {
-  id: 'GW-VENDORS-01', scope: 'PC', ref: '《模型接入》',
-  coverage: '维护上游模型服务的接入线路：端点、协议、凭据引用和健康状态。',
+  id: 'GW-VENDOR-01', scope: 'PC', ref: '《模型接入》',
+  coverage: '渠道台账：上游端点、协议、健康度、计费口径与剩余额度（预留）；详情页维护连接信息与上游模型清单。',
   sections: [
-    { title: '页面介绍', body: '本页维护具体的上游接入线路，模型别名的发布目标则在「模型与路由」菜单维护。' },
-    { title: '【顶部】新增线路', body: '位置：列表右上角。作用与结果：登记新线路，初始为待验证状态。可用条件/权限：仅平台管理员可见该按钮。' }
+    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。列表用于快速判断哪些渠道可用，健康度和剩余额度是判断依据，不在列表内修改。' },
+    { title: '【顶部】新增渠道', body: '位置：渠道列表卡片右上角，进入独立新增页。作用与结果：登记渠道名称、协议、Base URL 与 API KEY，保存为待验证渠道。可用条件/权限：仅平台管理员。' },
+    { title: '【行内】详情 / 编辑', body: '进入渠道详情页查看健康度、连接信息与上游模型清单。编辑仅平台管理员可用。' },
+    { title: '原型边界', body: '示例数据，不发起真实探测或调用。' }
   ]
 };
 window.PCN_TAGS = {
-  'vendors-breaker': { title: '熔断规则', body: '上游线路连续请求失败会触发熔断，熔断期间该线路不再接受新请求；冷却 30 秒后网关自动发起探测请求，确认恢复后才重新纳入可用线路。' }
+  'v-health': { title: '健康度', body: '近 60 分钟探测成功率，0–100。95 及以上为健康，80–94 为降级，低于 80 为异常；连续失败 5 次时熔断 30 秒。健康度由网关定时探测计算，不需要人工维护。' },
+  'v-billing': { title: '计费口径', body: '登记上游采购的计费方式（预付套餐 / 包月 / 按量），供费用对账匹配；渠道自身不设额度上限，限额在路由策略与 Key 层配置。' },
+  'v-quota': { title: '预留字段', body: '剩余额度为后期功能：由后台定时任务拉取套餐剩余量或充值余额。本期显示「待接入」，不展示估算值。' }
 };
-</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/routes.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script>
+</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>

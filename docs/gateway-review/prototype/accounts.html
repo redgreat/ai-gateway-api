@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>账号 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　系统管理　/　账号</div><h1>账号</h1>
+  <p class="lead">网关不维护账号与密码。员工账号由公司用户中心管理，登录经公司认证中心完成，本页只展示已同步的账号及其登录状态。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>账号</span></div>
+        <h1 class="ry-title">账号<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="acc-source">01 账号来源</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>登录与认证</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>项目</th><th>处理方式</th><th>归属</th></tr></thead><tbody>
+      <tr><td>账号与密码</td><td>员工在用户中心开户、改密、停用；网关不保存口令</td><td>用户中心</td></tr>
+      <tr><td>登录认证</td><td>控制台登录跳转公司认证中心，回调后网关建立本地会话</td><td>认证中心</td></tr>
+      <tr><td>会话有效期</td><td>8 小时无操作失效；续期使用刷新令牌</td><td>网关</td></tr>
+      <tr><td>敏感操作再验证</td><td>查看上游凭据、导出明细前，重新输入登录密码</td><td>网关 + 认证中心</td></tr>
+      <tr><td>用户中心不可用</td><td>有效期内的会话继续可用；新登录与续期失败并提示稍后重试</td><td>网关</td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>已同步账号</b><span class="ry-hint">只读，来自用户中心</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>登录名</th><th>姓名</th><th>部门</th><th>用户中心角色</th><th>账号状态</th><th>最近登录</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">admin01</td><td>王明</td><td>AI 平台组</td><td>平台管理员</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td>11-27 09:12</td></tr>
+      <tr><td class="ry-cellname">U001</td><td>李华</td><td>销售运营组</td><td>应用负责人</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td>11-27 08:40</td></tr>
+      <tr><td class="ry-cellname">U0009</td><td>张三</td><td>销售运营组</td><td>应用负责人</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td>11-26 17:05</td></tr>
+      <tr><td class="ry-cellname">audit01</td><td>赵敏</td><td>信息安全部</td><td>审计员</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td>11-25 10:18</td></tr>
+      <tr><td class="ry-cellname">U0031</td><td>周宁</td><td>财务部</td><td>财务</td><td><span class="ry-tag ry-tag--warn">已停用</span></td><td>10-30 16:44</td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>同步与停用</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>项目</th><th>处理方式</th></tr></thead><tbody>
+      <tr><td>同步方式</td><td>订阅用户中心的账号变更消息，并定时全量对账（每日一次）</td></tr>
+      <tr><td>停用生效</td><td>用户中心停用账号后，网关在令牌失效或续期失败时拒绝访问；个人 Key 同时失效</td></tr>
+      <tr><td>撤权时限</td><td>待安全团队确认</td></tr>
+    </tbody></table></div></div></div>
+  </div></div></div>
+  <h2>与角色的关系</h2>
+  <div class="scroll"><table><thead><tr><th>问题</th><th>答案</th></tr></thead><tbody>
+    <tr><td>账号在哪里管理</td><td>用户中心。网关不新增账号、不改密码。</td></tr>
+    <tr><td>角色在哪里管理</td><td>用户中心。网关只做角色映射，见「角色与菜单」。</td></tr>
+    <tr><td>API 调用权限在哪里管理</td><td>API Key 管理，按 Key 逐项授权，与账号角色无关。</td></tr>
+  </tbody></table></div>
+  <p><a href="roles.html">查看角色与菜单 →</a>　<a href="keys.html">查看 API Key 管理 →</a>　<a href="../spec/req2.html">查看账号与认证接入依据 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-ACCOUNT-01', scope: 'PC', ref: '《身份与用量》',
+  coverage: '网关侧的账号视图：登录方式、会话规则、已同步账号与停用生效。账号本身由公司用户中心维护。',
+  sections: [
+    { title: '页面介绍', body: '本页不提供新增、改密或停用账号的操作；这些在用户中心完成。本页用于确认哪些账号已同步、角色是什么、是否已停用。' },
+    { title: '原型边界', body: '账号数据为示例，不连接真实用户中心或认证中心。' }
+  ]
+};
+window.PCN_TAGS = {
+  'acc-source': { title: '账号来源', body: '账号、密码、角色均在公司用户中心维护；登录由公司认证中心完成。网关只保存会话与同步后的账号标识，不存储口令。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>

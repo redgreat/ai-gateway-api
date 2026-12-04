@@ -6,7 +6,7 @@
       ? '通知已验签，但订单 R2026-1101 已入账；按幂等键忽略，余额不变。'
       : '通知金额与订单 R2026-1120 不一致；不入账，订单转入待核对。';
   });
-  const tbody = document.querySelector('.scroll tbody');
+  const tbody = document.querySelector('table[data-detail="充值订单"] tbody');
   let seq = 1130;
   const form = document.getElementById('order-form');
   document.getElementById('new-order').onclick = () => document.getElementById('order-dialog').showModal();

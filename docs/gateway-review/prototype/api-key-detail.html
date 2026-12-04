@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Key · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　应用与权限　/　API Key 管理　/　Key</div><h1 id="kd-h1">新增 Key</h1>
+  <p class="lead">签发一把 Key，选择它的归属、访问分组和具体资源，并设置 Key 层的额度与约束。Key 只属于模型或对外服务其中一类。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><a href="keys.html">API Key 管理</a><i>›</i><span id="kd-crumb">新增 Key</span></div>
+        <h1 class="ry-title"><span id="kd-title">新增 Key</span><span class="ry-title__note" id="kd-mode">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="keys.html" class="ry-btn">← 返回 Key 列表</a></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>1. 基本信息</b></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">名称<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="k-name" placeholder="如：CRM 模型 Key"></td><td>便于识别用途，不作为凭据的一部分。</td></tr>
+        <tr><td class="ry-cellname">类型<span class="ry-hint"> 必填</span></td><td><output id="k-type"></output></td><td>模型 Key 或对外服务 Key，由入口决定，创建后不可改。</td></tr>
+        <tr><td class="ry-cellname">归属主体<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="k-owner-kind"><option>对接系统</option><option>外部客户</option><option>个人</option></select></td><td>对接系统：内部应用，费用按成本分摊，绑定系统的 Key 强制传来源字段；外部客户：费用按销售额；个人：绑定员工，费用归本人。</td></tr>
+        <tr><td class="ry-cellname">归属对象<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="k-owner-name"></select></td><td>对接系统取自「系统对接」；外部客户取自客户管理；个人填员工工号（来自用户中心）。</td></tr>
+        <tr><td class="ry-cellname">有效期</td><td><input class="ry-input" id="k-expiry" type="date" value="2027-06-30"></td><td>到期自动失效，到期前提醒负责人轮换。最长 365 天。</td></tr>
+        <tr><td class="ry-cellname">来源 IP</td><td><input class="ry-input" id="k-ip" placeholder="如：192.0.2.0/24，留空不限"></td><td>仅允许列出的网段调用，不在范围内的请求直接拒绝。</td></tr>
+        <tr><td class="ry-cellname">状态</td><td><select class="ry-input" id="k-status"><option>启用</option><option>停用</option></select></td><td>停用后 Key 的所有调用立即被拒绝。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>2. 访问分组</b><span class="ry-hint">分组只能选同类型的分组</span></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">访问分组</td><td><select class="ry-input" id="k-group"></select></td><td>关联后继承分组的资源与调用倍率。选「不关联」则只能靠下面的单独授权。</td></tr>
+        <tr><td class="ry-cellname">分组倍率</td><td><output id="k-group-ratio"></output></td><td>来自所选分组。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>3. 资源授权</b><span class="ry-hint" id="k-scope-hint"></span></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>勾选</th><th>资源</th><th>授权来源</th><th>生效倍率</th><th>说明</th></tr></thead><tbody id="k-res"></tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>4. 额度与约束（Key 层）</b></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">月度费用上限</td><td><input class="ry-input" id="k-budget" type="number" min="0" step="1" style="width:160px"> 元</td><td>留空不在 Key 层限制。与路由策略各层规则取最严。</td></tr>
+        <tr><td class="ry-cellname">请求频率</td><td><input class="ry-input" id="k-rpm" type="number" min="1" style="width:160px"> 次 / 分钟</td><td>留空沿用网关默认限额（路由策略页）。</td></tr>
+        <tr><td class="ry-cellname">Token 量</td><td><input class="ry-input" id="k-tpm" type="number" min="1000" step="1000" style="width:160px"> Token / 分钟</td><td>仅模型 Key 使用；留空沿用网关默认。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>5. 凭据</b></div><div class="ry-card__body">
+      <p class="ry-hint" style="margin:0" id="k-secret">保存后生成一次性明文，仅本次展示；之后只显示指纹。</p>
+    </div></div>
+
+    <div class="ry-actions-row"><button type="button" class="ry-btn ry-btn--primary" id="k-save" data-demo-roles="平台管理员,应用负责人">保存 Key</button><a href="keys.html" class="ry-btn">取消</a><output id="k-output" aria-live="polite" class="ry-hint"></output></div>
+  </div></div></div>
+  <h2>权限分配规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>说明</th></tr></thead><tbody>
+    <tr><td>授权来源</td><td>「分组继承」来自所选访问分组；「单独授权」是在分组之外额外勾选的资源。两者取并集，都不生效时调用被拒绝。</td></tr>
+    <tr><td>生效倍率</td><td>资源的特殊倍率优先，其次是分组调用倍率；单独授权的资源按其所在分组的规则计算。</td></tr>
+    <tr><td>层层收紧</td><td>Key 的授权不能超过归属对接系统或外部客户的能力上限。路由策略的各层规则在此之后继续生效，取最严。</td></tr>
+    <tr><td>未授权即拒绝</td><td>未在 Key 中授权的模型或 API，即使在路由策略中有规则，也不能调用。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>用「标准组」新建模型 Key 后，继承 chat-default；单独勾选 vision-default 后生效倍率为 1.0（分组内无特殊倍率时为分组倍率）。切换到「对外服务」类型时，模型资源不再出现在可选项中。</p></aside>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-KEY-02', scope: 'PC', ref: '《身份与用量》《工具与技能》',
+  coverage: '单把 API Key 的签发与详情：类型、归属、访问分组、资源授权与倍率、Key 层额度与约束。',
+  sections: [
+    { title: '页面介绍', body: 'Key 的权限分三层：访问分组（模板）、单独授权（补充）、Key 层约束（额度、频率、有效期、IP）。最终能调用什么，由这三层加上路由策略共同决定。' },
+    { title: '字段要求', body: '名称、归属主体、归属对象、状态为必填。访问分组与资源授权至少有一项。额度与约束可留空。' },
+    { title: '角色与权限', body: '平台管理员可新增和编辑；应用负责人仅可新增和编辑归属本应用的 Key；审计员只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，明文凭据不生成。' }
+  ]
+};
+window.PCN_TAGS = {};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/api-key-detail.js"></script><script src="../assets/js/page-notes.js"></script></html>

@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>技能管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="crumb">AI 网关 / 技能管理</div><h1>技能管理</h1><p class="lead">只管理经网关托管、可可靠识别和计量执行的技能，不建设下载收费或离线使用管控。执行器和沙箱排在四期，最后建设。</p><div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
-        <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>托管技能</span></div>
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>托管技能</span></div>
         <h1 class="ry-title">技能管理<span class="ry-title__note">平台管理员</span>
           <button type="button" class="pcn-tag" data-pcn-tag="skills-billing">01 外部收费方式</button>
         </h1>
@@ -12,7 +12,7 @@
       </div>
     </div>
       <div class="ry-card"><div class="ry-card__head">
-        <div><b>托管技能目录</b><p class="ry-hint" style="margin:4px 0 0">示例技能均需通过网关执行；不代表已实现。</p></div>
+        <div><b>托管技能目录</b></div>
         <div style="display:flex;gap:8px;align-items:center">
           <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-skill" data-demo-roles="平台管理员">新增技能</button>
           <a class="ry-btn ry-btn--sm" href="../spec/skills-research.html">查看市场调研 →</a>
@@ -25,18 +25,18 @@
         <tr data-note="依赖：企业数据服务；按子项透传计费，供应商积分成本在对账页核对。"><td class="ry-cellname">企业查询 / v1</td><td>托管执行 · 企业数据服务</td><td>子项透传</td><td>免费</td><td><span class="ry-tag ry-tag--warn">待审核</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       </tbody></table></div>
       </div></div>
-      <dialog id="skill-dialog" aria-label="新增技能"><div class="dlg-head"><div><small>技能管理 / 登记</small><h3>新增技能</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div><form id="skill-form" class="dlg-grid"><label>技能编码<input name="code" required placeholder="如：visit-summary"></label><label>名称<input name="title" required></label><label>执行方式<select name="exec"><option>托管执行</option><option>外部接入</option></select></label><label>外部收费<select name="charge"><option>按次包价</option><option>子项透传</option><option>暂不收费</option></select></label><label class="full">依赖资源<input name="deps" placeholder="模型别名、MCP 工具，逗号分隔"></label><div class="dlg-actions full"><button type="submit">保存草稿</button></div><output>新技能为草稿，须经执行器与沙箱审核后发布；执行器排在四期建设。</output></form></dialog>
-      <p class="ry-hint">示例数据；本页不执行技能、不连接外部市场。</p>
-  </div></div></div><h2>功能与边界</h2><div class="scroll"><table><thead><tr><th>功能</th><th>规则与验收</th></tr></thead><tbody><tr><td>目录与发布</td><td>记录技能编码、名称、来源、版本、执行入口、输入输出、依赖模型/MCP、负责人、风险、状态和策略版本；支持草稿、审核、发布、停用与回滚。外部技能必须确认许可、执行接口和费用来源。</td></tr><tr><td>执行与安全</td><td>技能须经受控执行器，逐项校验用户、应用、模型及 MCP 权限；脚本限制网络、文件和凭据，写操作按策略确认。执行器与沙箱需单独建设或选型，不因技能注册即视为安全。</td></tr><tr><td>可计量收费</td><td>记录一次父级技能执行及模型、工具子调用；外部按发布规则选择按次包价或子项透传，避免重复收费；内部对服务本身免费，不要求余额，但仍记录成本。模型计费是否单独适用遵循模型策略及包价互斥规则。</td></tr><tr><td>不可计量技能</td><td>仅下载、安装或离线执行的技能不进入本模块收费和下载权限管控，不创建下载订单、订阅或下载次数账单；下载无法证明执行。若其后续调用网关模型或 MCP，仍按对应资源自身的认证、权限和费用策略处理。</td></tr><tr><td>异常和审计</td><td>执行结果未知时按价格规则进入核对，外部重复请求不得重复收费；内部零销售额也要记录请求 ID、使用量、依赖及成本，敏感内容默认不入日志。</td></tr></tbody></table></div><p><a href="prices.html">查看价格管理 →</a>　<a href="../spec/skills-research.html">查看技能收费与管控调研 →</a></p><script>
+      <dialog id="skill-dialog" aria-label="新增技能"><div class="dlg-head"><div><small>技能管理 / 登记</small><h3>新增技能</h3></div><div><button type="button" class="help" data-help="新增技能" data-help-text="&lt;dl&gt;&lt;dt&gt;执行方式（下拉单选）&lt;/dt&gt;&lt;dd&gt;仅「托管执行」纳入计量收费；仅下载或离线执行的技能不登记收费。&lt;/dd&gt;&lt;dt&gt;外部收费（下拉单选）&lt;/dt&gt;&lt;dd&gt;按次包价与子项透传互斥；暂不收费的外部调用销售额记零。&lt;/dd&gt;&lt;dt&gt;依赖资源&lt;/dt&gt;&lt;dd&gt;模型别名、MCP 工具，逗号分隔；依赖逐项校验权限。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;新技能为草稿，须经执行器与沙箱审核后发布；执行器排在四期建设。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><form id="skill-form" class="dlg-grid"><label>技能编码<input name="code" required placeholder="如：visit-summary"></label><label>名称<input name="title" required></label><label>执行方式<select name="exec"><option>托管执行</option><option>外部接入</option></select></label><label>外部收费<select name="charge"><option>按次包价</option><option>子项透传</option><option>暂不收费</option></select></label><label class="full">依赖资源<input name="deps" placeholder="模型别名、MCP 工具，逗号分隔"></label><div class="dlg-actions full"><button type="submit">保存草稿</button></div></form></dialog>
+  </div></div></div><h2>功能与边界</h2><div class="scroll"><table><thead><tr><th>功能</th><th>规则与验收</th></tr></thead><tbody><tr><td>目录与发布</td><td>记录技能编码、名称、来源、版本、执行入口、输入输出、依赖模型/MCP、负责人、风险、状态和策略版本；支持草稿、审核、发布、停用与回滚。外部技能必须确认许可、执行接口和费用来源。</td></tr><tr><td>执行与安全</td><td>技能须经受控执行器，逐项校验用户、应用、模型及 MCP 权限；脚本限制网络、文件和凭据，写操作按策略确认。执行器与沙箱需单独建设或选型，不因技能注册即视为安全。</td></tr><tr><td>可计量收费</td><td>记录一次父级技能执行及模型、工具子调用；外部按发布规则选择按次包价或子项透传，避免重复收费；内部对服务本身免费，不要求余额，但仍记录成本。模型计费是否单独适用遵循模型策略及包价互斥规则。</td></tr><tr><td>不可计量技能</td><td>仅下载、安装或离线执行的技能不进入本模块收费和下载权限管控，不创建下载订单、订阅或下载次数账单；下载无法证明执行。若其后续调用网关模型或 MCP，仍按对应资源自身的认证、权限和费用策略处理。</td></tr><tr><td>异常和审计</td><td>执行结果未知时按价格规则进入核对，外部重复请求不得重复收费；内部零销售额也要记录请求 ID、使用量、依赖及成本，敏感内容默认不入日志。</td></tr></tbody></table></div><p><a href="prices.html">查看价格策略 →</a>　<a href="../spec/skills-research.html">查看技能收费与管控调研 →</a></p><script>
 window.PCN_PAGE = {
   id: 'GW-SKILLS-01', scope: 'PC', ref: '《工具与技能》《技能收费调研》',
   coverage: '只管理经网关托管、可可靠识别和计量执行的技能，不建设下载收费或离线使用管控。',
   sections: [
     { title: '页面介绍', body: '本页登记技能的依赖资源和外部收费方式，技能执行须经执行器与沙箱审核，执行器排在四期建设。' },
-    { title: '【顶部】新增技能', body: '位置：技能目录卡片右上角。作用与结果：登记新技能草稿，须经审核后发布。可用条件/权限：仅平台管理员可见该按钮。' }
+    { title: '【顶部】新增技能', body: '位置：技能目录卡片右上角。作用与结果：登记新技能草稿，须经审核后发布。可用条件/权限：仅平台管理员可见该按钮。' },
+    { title: '原型边界', body: '示例技能均需通过网关执行，不代表已实现；本页不执行技能、不连接外部市场。' }
   ]
 };
 window.PCN_TAGS = {
-  'skills-billing': { title: '外部收费方式', body: '按次包价：一次技能执行收固定价，依赖成本内部核算，与实际用量无关；子项透传：按依赖的模型、工具实际用量逐项计价。两种方式互斥，由价格管理页面维护价目，不能同时生效。' }
+  'skills-billing': { title: '外部收费方式', body: '按次包价：一次技能执行收固定价，依赖成本内部核算，与实际用量无关；子项透传：按依赖的模型、工具实际用量逐项计价。两种方式互斥，由对外服务价目维护（待建），不能同时生效。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/skills.js"></script><script src="../assets/js/page-notes.js"></script></html>

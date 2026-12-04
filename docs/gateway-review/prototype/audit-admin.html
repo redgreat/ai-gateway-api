@@ -3,35 +3,36 @@
       <div class="ry-head__main">
         <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>后台管理操作</span></div>
         <h1 class="ry-title">后台操作日志<span class="ry-title__note">审计员</span></h1>
-        <p class="ry-subtitle">登录、授权和 Key 变更、路由发布、价格发布、充值入账与退款、网关设置修改、导出和敏感内容查看均留审计，记录操作人、角色、菜单模块、对象和前后差异；被拒绝的操作同样记录。</p>
+        <p class="ry-subtitle">登录、授权和 Key 变更、路由发布、价格发布、充值入账与退款、系统设置修改、导出和敏感内容查看均留审计，记录操作人、角色、菜单模块、对象和前后差异；被拒绝的操作同样记录。</p>
       </div>
       <div class="ry-head__actions">
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
-    <div class="ry-card"><div class="ry-card__head"><b>筛选</b></div><div class="ry-card__body">
+    <div data-audit><div class="ry-card"><div class="ry-card__head"><b>筛选</b></div><div class="ry-card__body">
     <div class="ry-filter__row" style="margin:0">
-      <label class="ry-filter__item"><span>菜单模块</span><select class="ry-input" data-col="2"><option>全部</option><option>模型管理</option><option>API Key 管理</option><option>价格管理</option><option>充值与退款</option><option>网关设置</option><option>账号与权限</option></select></label>
+      <label class="ry-filter__item"><span>菜单模块</span><select class="ry-input" data-col="2"><option>全部</option><option>模型管理</option><option>API Key 管理</option><option>价格策略</option><option>充值与退款</option><option>系统设置</option><option>账号与权限</option></select></label>
       <label class="ry-filter__item"><span>操作人</span><select class="ry-input" data-col="1"><option>全部</option><option>admin01</option><option>fin01</option><option>owner01</option></select></label>
     </div>
     </div></div>
     <div class="ry-table__wrap"><table class="ry-table" data-detail="操作审计"><thead><tr><th>时间</th><th>操作人</th><th>菜单模块</th><th>操作</th><th>对象与变更</th><th>结果</th><th>详情</th></tr></thead><tbody>
-      <tr data-demo-roles="平台管理员,审计员"><td>11-27 16:10</td><td>admin01</td><td>网关设置</td><td>修改默认值</td><td>默认 RPM 600 → 800</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-demo-roles="平台管理员,审计员"><td>11-27 16:10</td><td>admin01</td><td>系统设置</td><td>修改默认值</td><td>默认 RPM 600 → 800</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-demo-roles="平台管理员,审计员"><td>11-27 15:02</td><td>admin01</td><td>API Key 管理</td><td>修改授权</td><td>gw_••••A12 增加 DB MCP / 报表库查询</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-denied><td>11-27 14:40</td><td>owner01</td><td>API Key 管理</td><td>查看上游凭据</td><td>vendor-01</td><td><span class="ry-tag ry-tag--bad">拒绝</span> · 无权限</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-demo-roles="平台管理员,审计员"><td>11-27 10:30</td><td>fin01</td><td>充值与退款</td><td>人工入账</td><td>R2026-1101 · ¥500.00 · 复核人 fin02</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-      <tr data-demo-roles="平台管理员,审计员"><td>11-27 10:12</td><td>fin01</td><td>价格管理</td><td>发布策略</td><td>VIP 客户价 · 企业查询 ¥0.08 / 次</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-demo-roles="平台管理员,审计员"><td>11-27 10:12</td><td>fin01</td><td>价格策略</td><td>发布策略</td><td>VIP 客户价 · 企业查询 ¥0.08 / 次</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-demo-roles="平台管理员,审计员"><td>11-27 09:45</td><td>admin01</td><td>模型管理</td><td>校验并发布</td><td>chat-default 线路 A → 线路 B · v2</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr><td>11-27 09:01</td><td>owner01</td><td>账号与权限</td><td>登录</td><td>用户中心认证</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
     </tbody></table></div>
     <output aria-live="polite"></output>
-    <p class="ry-hint">筛选仅作用于本页示例；应用负责人没有本页权限，仅平台管理员和审计员可见。</p>
+
+    </div>
   </div>
   <details class="ry-review-notes-wrap"><summary>评审说明（页面需求与验收依据，非系统界面内容）</summary>
   <h2>审计范围与规则</h2><div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>后台管理操作</td><td>登录、授权和 Key 变更、路由发布、价格发布、充值入账与退款、网关设置修改、导出和敏感内容查看均留审计，记录操作人、角色、菜单模块、对象和前后差异；被拒绝的操作同样记录。</td></tr>
+    <tr><td>后台管理操作</td><td>登录、授权和 Key 变更、路由发布、价格发布、充值入账与退款、系统设置修改、导出和敏感内容查看均留审计，记录操作人、角色、菜单模块、对象和前后差异；被拒绝的操作同样记录。</td></tr>
     <tr><td>与调用明细的分工</td><td><a href="usage.html">调用明细</a> 用于排查用量、费用和上游尝试，按请求展开；操作审计用于追责和合规，按系统、模块和人汇总并可下钻到请求。两者以请求 ID 关联，不重复存放正文。</td></tr>
-    <tr><td>完整性与保留</td><td>审计记录只追加、不可修改或删除，后台不提供编辑入口；不记录提示词正文、密钥明文和敏感参数。保留期在 <a href="settings.html">网关设置</a> 维护，具体时长待安全负责人确认。</td></tr>
+    <tr><td>完整性与保留</td><td>审计记录只追加、不可修改或删除，后台不提供编辑入口；不记录提示词正文、密钥明文和敏感参数。保留期在 <a href="settings.html">系统设置</a> 维护，具体时长待安全负责人确认。</td></tr>
   </tbody></table></div>
   <aside><b>验收重点</b><p>任何角色都无法修改或删除审计记录；菜单模块、操作人、结果筛选仅作用于本页示例。</p></aside>
   <p><a href="audit.html">查看应用调用日志 →</a>　<a href="usage.html">查看调用明细 →</a>　<a href="../spec/accept.html">查看权限与验收依据 →</a></p>
@@ -42,7 +43,8 @@ window.PCN_PAGE = {
   coverage: '记录登录、授权变更、发布、充值退款、设置修改等后台管理操作，含被拒绝的操作。',
   sections: [
     { title: '页面介绍', body: '本页只读展示后台管理类操作的审计轨迹，不提供编辑或删除入口，用于追责和合规核查。' },
-    { title: '【表格】详情', body: '位置：每行操作记录。作用与结果：展开该次操作的完整前后差异。可用条件/权限：平台管理员和审计员可见本页，其余角色无权限。' }
+    { title: '【表格】详情', body: '位置：每行操作记录。作用与结果：展开该次操作的完整前后差异。可用条件/权限：平台管理员和审计员可见本页，其余角色无权限。' },
+    { title: '原型边界', body: '筛选仅作用于本页示例数据；审计记录只追加，不提供修改或删除入口。' }
   ]
 };
-</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/audit.js"></script><script src="../assets/js/page-notes.js"></script></html>

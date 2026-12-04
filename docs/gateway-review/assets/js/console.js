@@ -1,4 +1,6 @@
 (() => {
+  // 防御：页面若被重复执行（预览/刷新机制异常触发重复加载），第二次执行时 .ry-app 外壳已存在，直接跳过，避免重复清空 document.body 导致前一次初始化持有的引用失效。
+  if (document.querySelector('.ry-app.ry-demo-app')) return;
   // 读取原始页面中的业务内容(.console)与评审说明（.console 之外、main 内的其余元素），
   // 整页改造为 ry-app 全屏外壳：侧边栏+顶栏常驻，业务内容与评审说明分层放入 ry-page。
   const mainEl = document.querySelector('main');
@@ -9,7 +11,13 @@
   const existingWrap = mainEl.querySelector(':scope > .ry-review-notes-wrap');
   let reviewNotes = null;
   if (existingWrap) {
-    reviewNotes = existingWrap;
+    // 保护：若手写的 .ry-review-notes-wrap 内部没有实际内容（仅 summary），不展示空壳，直接移除。
+    const hasBody = Array.from(existingWrap.children).some((c) => c.tagName !== 'SUMMARY');
+    if (hasBody) {
+      reviewNotes = existingWrap;
+    } else {
+      existingWrap.remove();
+    }
   } else {
     const inner = document.createElement('div');
     inner.className = 'ry-review-notes';
@@ -28,37 +36,58 @@
   }
 
   const roles = {
-    '平台管理员': ['dashboard.html', 'routes.html', 'vendors.html', 'mcp.html', 'skills.html', 'keys.html', 'usage.html', 'customers.html', 'wallet.html', 'prices.html', 'billing.html', 'tools.html', 'access.html', 'settings.html', 'audit.html', 'audit-admin.html'],
-    '应用负责人': ['dashboard.html', 'keys.html', 'usage.html', 'tools.html', 'access.html', 'audit.html'],
-    '财务': ['dashboard.html', 'customers.html', 'wallet.html', 'prices.html', 'billing.html', 'access.html'],
-    '审计员': ['dashboard.html', 'routes.html', 'vendors.html', 'mcp.html', 'skills.html', 'keys.html', 'usage.html', 'customers.html', 'wallet.html', 'prices.html', 'billing.html', 'tools.html', 'access.html', 'settings.html', 'audit.html', 'audit-admin.html']
+    '平台管理员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'mcp.html', 'skills.html', 'api-services.html', 'api-detail.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'billing.html', 'tools.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html'],
+    '应用负责人': ['dashboard.html', 'keys.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'tools.html', 'audit.html', 'accounts.html'],
+    '财务': ['dashboard.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'cost.html', 'billing.html', 'accounts.html'],
+    '审计员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'mcp.html', 'skills.html', 'api-services.html', 'api-detail.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'billing.html', 'tools.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html']
   };
-  const groupsOrder = ['总览', '接入管理', '应用与权限', '客户与计费', '监控与审计', '系统管理'];
+  const groupsOrder = ['总览', '接入管理', '对外服务', '应用与权限', '监控与审计', '系统管理'];
   const entries = [
     ['dashboard.html', '概览', '总览'],
-    ['vendors.html', '上游供应商', '接入管理'],
-    ['routes.html', '模型与路由', '接入管理'],
-    ['mcp.html', 'MCP 管理', '接入管理'],
-    ['skills.html', '技能管理', '接入管理'],
+    ['vendors.html', '渠道', '接入管理'],
+    ['routes.html', '模型', '接入管理'],
+    ['routing.html', '路由策略', '接入管理'],
+    ['prices.html', '价格策略', '接入管理'],
+    ['mcp.html', 'MCP 管理', '对外服务'],
+    ['skills.html', '技能管理', '对外服务'],
+    ['api-services.html', 'API 管理', '对外服务'],
+    ['systems.html', '系统对接', '应用与权限'],
     ['keys.html', 'API Key 管理', '应用与权限'],
+    ['api-key-groups.html', '访问分组', '应用与权限'],
     ['tools.html', '应用与资源授权', '应用与权限'],
-    ['customers.html', '客户管理', '客户与计费'],
-    ['wallet.html', '充值与退款', '客户与计费'],
-    ['prices.html', '价格管理', '客户与计费'],
-    ['billing.html', '费用对账', '客户与计费'],
+    ['customers.html', '客户管理', '对外服务'],
+    ['wallet.html', '充值与退款', '对外服务'],
+    ['billing.html', '费用对账', '对外服务'],
     ['usage.html', '调用明细', '监控与审计'],
+    ['cost.html', '费用明细', '监控与审计'],
     ['audit.html', '应用调用日志', '监控与审计'],
     ['audit-admin.html', '后台操作日志', '监控与审计'],
-    ['access.html', '账号与权限', '系统管理'],
-    ['settings.html', '网关设置', '系统管理']
+    ['accounts.html', '账号', '系统管理'],
+    ['roles.html', '角色与菜单', '系统管理'],
+    ['settings.html', '系统设置', '系统管理']
   ];
   const pageToSpec = {
     'dashboard.html': ['../spec/req6.html', '运行与部署'],
     'routes.html': ['../spec/req1.html', '模型接入'],
+    'routing.html': ['../spec/req6.html', '运行保护'],
+    'routing-rule.html': ['../spec/req6.html', '运行保护'],
+    'routing-kill.html': ['../spec/req6.html', '运行保护'],
+    'price-policy.html': ['../spec/req3.html', '定价与成本'],
+    'systems.html': ['../spec/req9.html', '业务系统调用包'],
+    'system-detail.html': ['../spec/req9.html', '业务系统调用包'],
+    'cost.html': ['../spec/req3.html', '定价与成本'],
+    'model-detail.html': ['../spec/req1.html', '模型接入'],
     'vendors.html': ['../spec/req1.html', '模型接入'],
+    'vendor-detail.html': ['../spec/req1.html', '模型接入'],
+    'vendor-new.html': ['../spec/req1.html', '模型接入'],
     'mcp.html': ['../spec/req4.html', '工具与技能'],
     'skills.html': ['../spec/req4.html', '工具与技能'],
+    'api-services.html': ['../spec/req10.html', 'API 与模型权限'],
+    'api-detail.html': ['../spec/req10.html', 'API 与模型权限'],
     'keys.html': ['../spec/req2.html', '身份与用量'],
+    'api-key-groups.html': ['../spec/req10.html', 'API 与模型权限'],
+    'api-key-group-detail.html': ['../spec/req10.html', 'API 与模型权限'],
+    'api-key-detail.html': ['../spec/req10.html', 'API 与模型权限'],
     'tools.html': ['../spec/req2.html', '身份与用量'],
     'customers.html': ['../spec/req8.html', '客户门户与用量统计'],
     'wallet.html': ['../spec/req3.html', '定价与成本'],
@@ -67,7 +96,8 @@
     'usage.html': ['../spec/req2.html', '身份与用量'],
     'audit.html': ['../spec/accept.html', '权限与验收'],
     'audit-admin.html': ['../spec/accept.html', '权限与验收'],
-    'access.html': ['../spec/accept.html', '权限与验收'],
+    'accounts.html': ['../spec/req2.html', '身份与用量'],
+    'roles.html': ['../spec/req2.html', '身份与用量'],
     'settings.html': ['../spec/req6.html', '运行与部署']
   };
   const page = location.pathname.split('/').pop() || 'index.html';
@@ -124,12 +154,6 @@
           <button class="ry-btn ry-btn--sm ry-demo-login" type="button" hidden>登录演示</button>
         </div>
       </header>
-      <div class="ry-head">
-        <div class="ry-head__main">
-          <div class="ry-crumbs"><span>工作台</span><i>›</i><span class="ry-demo-crumb-current"></span></div>
-          <h1 class="ry-title ry-demo-title"></h1>
-        </div>
-      </div>
       <main class="ry-page" id="ry-demo-page">
         <div class="ry-state ry-demo-denied" hidden></div>
       </main>
@@ -153,8 +177,6 @@
     roleSelect.append(option);
   });
   const current = entries.find(item => item[0] === page);
-  shell.querySelector('.ry-demo-crumb-current').textContent = current ? current[1] : '后台原型';
-  shell.querySelector('.ry-demo-title').textContent = current ? current[1] : '后台原型';
   const specTarget = pageToSpec[page];
   const backBtn = shell.querySelector('#ry-demo-back-prd');
   if (specTarget) {
@@ -164,7 +186,7 @@
     backBtn.hidden = true;
   }
   const scenario = pageHost.querySelector('.context .tag');
-  if (scenario && page !== 'access.html') scenario.textContent = '示例场景：' + scenario.textContent;
+  if (scenario && page !== 'accounts.html') scenario.textContent = '示例场景：' + scenario.textContent;
 
   function render() {
     const allowed = loggedIn && roles[role].includes(page);

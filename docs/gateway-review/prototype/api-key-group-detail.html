@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>访问分组详情 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　应用与权限　/　访问分组　/　分组</div><h1 id="gd-h1">新增分组</h1>
+  <p class="lead">定义一组可用资源与倍率策略。类型创建后不可改；资源只能选同类型的。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><a href="api-key-groups.html">访问分组</a><i>›</i><span id="gd-crumb">新增分组</span></div>
+        <h1 class="ry-title"><span id="gd-title">新增分组</span><span class="ry-title__note" id="gd-mode">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="api-key-groups.html" class="ry-btn">← 返回分组</a></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>基本信息与倍率</b></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">分组名称<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="g-name" placeholder="如：标准组"></td><td>全局唯一，Key 选择分组时显示。</td></tr>
+        <tr><td class="ry-cellname">类型<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="g-type"><option>模型</option><option>对外服务</option></select></td><td>决定可选资源。创建后不可改，需新建分组。</td></tr>
+        <tr><td class="ry-cellname">调用倍率<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="g-base" type="number" min="0.1" step="0.1" value="1.0" style="width:120px"> ×</td><td>乘在价格上：模型为价格策略的单价，对外服务为 API 价目。1.0 表示原价。</td></tr>
+        <tr><td class="ry-cellname">自动顺序</td><td><input class="ry-input" id="g-order" type="number" min="1" value="1" style="width:120px"></td><td>Key 选择「自动」分组时的匹配顺序，数字小的先匹配。</td></tr>
+        <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="g-status"><option>启用</option><option>停用</option></select></td><td>停用后不能被新 Key 选择；已关联的 Key 继续按原分组生效直到轮换。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>可用资源</b><span class="ry-hint">只列出与分组类型一致的资源</span></div><div class="ry-card__body" id="g-resources"></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>特殊倍率</b><button type="button" class="ry-btn ry-btn--sm" id="g-add-sp" data-demo-roles="平台管理员">+ 添加特殊倍率</button></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>资源</th><th>倍率</th><th>说明</th><th>操作</th></tr></thead><tbody id="g-special"></tbody></table></div></div></div>
+
+    <div class="ry-card" data-existing><div class="ry-card__head"><b>归属 Key</b></div><div class="ry-card__body"><output id="g-keys" class="ry-hint"></output></div></div>
+
+    <div class="ry-actions-row"><button type="button" class="ry-btn ry-btn--primary" id="g-save" data-demo-roles="平台管理员">保存分组</button><a href="api-key-groups.html" class="ry-btn">取消</a><output id="g-output" aria-live="polite" class="ry-hint"></output></div>
+  </div></div></div>
+  <h2>保存校验</h2>
+  <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
+    <tr><td>名称唯一、必填</td><td>重名或为空时保存被拒绝。</td></tr>
+    <tr><td>倍率范围</td><td>调用倍率不小于 0.1；特殊倍率不小于 0.1，且资源必须属于本分组。</td></tr>
+    <tr><td>停用分组</td><td>停用前若有 Key 关联，提示受影响的 Key 数量，并要求确认。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>把高级组的基础倍率从 1.2 改为 1.3：未设特殊倍率的资源按 1.3 计价；vision-default 仍按特殊倍率 1.5 计价。</p></aside>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-KEY-GRP-02', scope: 'PC', ref: '《身份与用量》《定价与成本》',
+  coverage: '单个访问分组的新增、编辑与详情：类型、调用倍率、可用资源、特殊倍率与自动顺序。',
+  sections: [
+    { title: '页面介绍', body: '分组是模板，关联后的 Key 继承资源与倍率。修改分组后，已关联 Key 的生效倍率同步变化。' },
+    { title: '字段要求', body: '分组名称、类型、调用倍率、状态为必填；可用资源至少选一项。' },
+    { title: '角色与权限', body: '仅平台管理员可新增和编辑；其他角色只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话。' }
+  ]
+};
+window.PCN_TAGS = {};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/api-key-group-detail.js"></script><script src="../assets/js/page-notes.js"></script></html>

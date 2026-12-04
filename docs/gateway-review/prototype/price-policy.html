@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>价格策略 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　接入管理　/　价格策略　/　策略</div><h1 id="pp-h1">新增策略</h1>
+  <p class="lead">维护一套按 Token 计价的峰谷策略。保存后，模型在「模型」页即可选择本策略；费用明细按请求发生时段计价。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><a href="prices.html">价格策略</a><i>›</i><span id="pp-crumb">新增策略</span></div>
+        <h1 class="ry-title"><span id="pp-title">新增策略</span><span class="ry-title__note" id="pp-mode">财务</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="prices.html" class="ry-btn">← 返回价格策略</a></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>基本信息</b></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">策略名称<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="pp-name" placeholder="如：策略1 · 波峰波谷"></td><td>模型选择策略时显示的名称，同一名称不可重复。</td></tr>
+        <tr><td class="ry-cellname">计价方式</td><td>按 Token</td><td>固定为按 Token 计价，输入与输出分别定价，单位元 / 百万 Token，与上游价目表口径一致。不支持按次，按次计价用于对外服务，另行维护。</td></tr>
+        <tr><td class="ry-cellname">币种</td><td>人民币（元）</td><td>所有费用按人民币统计，与费用明细口径一致。</td></tr>
+        <tr><td class="ry-cellname">失败与中断<span class="ry-hint"> 固定</span></td><td>不计费 / 按已产出计费</td><td>上游返回失败、超时或未返回用量的请求不计费；流式响应中途中断时，按已产出的输入与输出 Token 计费并标记待核对。</td></tr>
+        <tr><td class="ry-cellname">阶梯<span class="ry-hint"> 待定</span></td><td>本期不做长上下文阶梯</td><td>如需按单次请求输入长度分档（如超过 200K Token 单价更高），在后续版本以新增时段条件的方式扩展，不改变本页结构。</td></tr>
+        <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="pp-status"><option>草稿</option><option>已发布</option></select></td><td>草稿不能被模型选择。已发布的策略修改后只影响之后发生的请求，历史费用按当时单价冻结。</td></tr>
+        <tr><td class="ry-cellname">绑定模型</td><td><output id="pp-models"></output></td><td>由模型决定使用哪套策略，本页不直接绑定。在「模型」页选择策略即可绑定。</td></tr>
+      </tbody></table></div>
+    </div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>时段与单价</b><span class="ry-hint">北京时间；每个日类型须无重叠、无空档地覆盖 0:00–24:00</span></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">列</th><th>说明</th></tr></thead><tbody>
+        <tr><td class="ry-cellname">日类型</td><td>工作日：周一至周五，非法定节假日。周末及节假日：周六、周日与公司节假日日历中的法定节假日。全部日期：所有日期同价，选此项时只能有这一组时段。</td></tr>
+        <tr><td class="ry-cellname">时段</td><td>峰、谷、平为本策略内的单价分档，不是系统固定时段。峰为高价，谷为低价，平为统一价。</td></tr>
+        <tr><td class="ry-cellname">开始 / 结束</td><td>HH:MM 格式，结束可填 24:00 表示当日结束。同一日类型的时段首尾相接，不得重叠或留空。</td></tr>
+        <tr><td class="ry-cellname">输入价 / 输出价</td><td>元 / 百万 Token。请求费用 = 输入 Token ÷ 1,000,000 × 输入价 + 输出 Token ÷ 1,000,000 × 输出价。</td></tr>
+      </tbody></table></div>
+      <div class="ry-table__wrap" style="margin-top:10px"><table class="ry-table"><thead><tr><th>日类型</th><th>时段</th><th>开始</th><th>结束</th><th>输入价（元 / 百万 Token）</th><th>输出价（元 / 百万 Token）</th><th>操作</th></tr></thead><tbody id="pp-bands"></tbody></table></div>
+      <div class="ry-actions-row" style="padding:10px 14px"><button type="button" class="ry-btn ry-btn--sm" id="pp-add" data-demo-roles="财务">+ 添加时段</button><button type="button" class="ry-btn ry-btn--sm" id="pp-check">校验覆盖</button><output id="pp-check-out" class="ry-hint" aria-live="polite"></output></div>
+    </div></div>
+
+    <div class="ry-actions-row"><button type="button" class="ry-btn ry-btn--primary" id="pp-save" data-demo-roles="财务">保存策略</button><a href="prices.html" class="ry-btn">取消</a><output id="pp-output" aria-live="polite" class="ry-hint"></output></div>
+  </div></div></div>
+  <h2>保存校验</h2>
+  <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
+    <tr><td>策略名称必填且不重复</td><td>不满足时保存被拒绝。</td></tr>
+    <tr><td>时段覆盖</td><td>工作日与周末及节假日各自须覆盖 0:00–24:00，无重叠无空档；仅用「全部日期」时只能有一组。未覆盖时指出具体日类型与时间。</td></tr>
+    <tr><td>单价</td><td>输入价与输出价不得为负数。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把工作日的峰时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并指出该时段未覆盖。</p></aside>
+  <p><a href="prices.html">返回价格策略 →</a>　<a href="routes.html">查看模型 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-PRICES-03', scope: 'PC', ref: '《定价与成本》',
+  coverage: '单套计价策略的新增与维护：名称、状态、按 Token 的峰谷时段与单价，保存前校验时段覆盖。',
+  sections: [
+    { title: '页面介绍', body: '本页维护一套计价策略，不维护模型。策略挂在模型上，模型在「模型」页选择策略。策略不按人员、应用或 Key 设置。' },
+    { title: '字段要求', body: '策略名称、状态和时段表为必填；计价方式与币种为固定值。' },
+    { title: '角色与权限', body: '财务与平台管理员可新增和编辑；审计员只读查看。价格口径参照 LiteLLM、new-api 的按百万 Token 计价与时段分档做法。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不影响真实计费。' }
+  ]
+};
+window.PCN_TAGS = {};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/price-policy.js"></script><script src="../assets/js/page-notes.js"></script></html>

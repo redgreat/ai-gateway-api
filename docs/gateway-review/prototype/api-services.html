@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API 管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　API 管理</div><h1>API 管理</h1>
+  <p class="lead">登记对外提供的 API（含 MCP 工具与查询接口）。API 是授权与路由策略的对象，计价按次；模型不在此登记。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>API 管理</span></div>
+        <h1 class="ry-title">API 管理<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="api-unit">01 API 是资源</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head">
+      <b>API 列表</b>
+      <a class="ry-btn ry-btn--primary ry-btn--sm" href="api-detail.html?name=new" data-demo-roles="平台管理员">新增 API</a>
+    </div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>API</th><th>类型</th><th>所属服务</th><th>计费口径</th><th>销售价</th><th>授权 Key 数</th><th>路由规则</th><th>状态</th><th>操作</th></tr></thead><tbody id="api-rows"></tbody></table></div>
+    </div></div>
+  </div></div></div>
+  <h2>与模型的区别</h2>
+  <div class="scroll"><table><thead><tr><th>项目</th><th>模型</th><th>API（对外服务）</th></tr></thead><tbody>
+    <tr><td>登记位置</td><td>模型管理（别名与渠道）</td><td>API 管理（本页）</td></tr>
+    <tr><td>计价</td><td>按 Token，挂价格策略（峰谷）</td><td>按次，挂 API 价目</td></tr>
+    <tr><td>授权</td><td>在 API Key 中按模型授权</td><td>在 API Key 中按 API 授权</td></tr>
+    <tr><td>路由策略</td><td>模型层：频率、调用量、费用熔断</td><td>API 层：频率、调用次数、费用上限</td></tr>
+  </tbody></table></div>
+  <p><a href="api-detail.html?name=new">新增 API →</a>　<a href="routing.html">查看路由策略 →</a>　<a href="keys.html">查看 API Key 管理 →</a>　<a href="../spec/req10.html">查看 API 与模型权限分配 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-API-01', scope: 'PC', ref: '《工具与技能》《定价与成本》',
+  coverage: '对外服务 API 的登记台账：类型、所属服务、计费口径、销售价、授权 Key 数与路由规则数。',
+  sections: [
+    { title: '页面介绍', body: '对外提供的 API（含 MCP 工具、查询接口、托管技能）在此登记后，才能被 API Key 授权，也才能设置路由策略。模型不在本页登记。' },
+    { title: '【行内】详情 / 编辑', body: '进入 API 详情查看登记信息、授权 Key 与路由规则。新增与编辑仅平台管理员可用。' },
+    { title: '原型边界', body: '示例数据；不连接真实服务，不执行 API 调用。' }
+  ]
+};
+window.PCN_TAGS = {
+  'api-unit': { title: 'API 是资源', body: 'API 与模型同样是授权与限流的资源，但计价方式不同：模型按 Token 计价，API 按次计价。两类资源分开登记、分开计费，授权时在同一把 Key 中分别勾选。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/api-services.js"></script><script src="../assets/js/page-notes.js"></script></html>

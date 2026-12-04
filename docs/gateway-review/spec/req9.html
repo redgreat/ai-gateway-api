@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>业务系统调用包 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><header><b>企业 AI 网关</b><span>产品需求与原型</span><a class="back-home" href="../index.html">← 返回评审首页</a><small>V0.9　·　评审稿</small></header><div class="layout"><nav aria-label="页面树"><details open><summary>产品文档</summary><a  href="../index.html">评审首页</a><a  href="../docs/requirements.html">需求条目</a><a  href="../docs/flows.html">业务流程图</a></details><details open><summary>评审依据</summary><a  href="accept.html">权限与验收</a><a  href="req0.html">产品范围</a><a  href="req1.html">模型接入</a><a aria-current="page" href="req2.html">身份与用量</a><a  href="req3.html">定价与成本</a><a  href="req4.html">工具与技能</a><a href="skills-research.html">技能收费调研</a><a  href="req5.html">知识库与智能体</a><a  href="req6.html">运行与部署</a><a  href="req8.html">客户门户与用量统计</a><a  href="req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a></nav><main>
+<div class="crumb">AI 网关　/　业务系统调用包</div><h1>业务系统调用包与来源字段</h1>
+<p>本页定义业务系统通过 Python 包或 Java jar 调用网关时，必须上传的来源字段、校验规则和日志要求。范围仅限这两类 SDK；HTTP 直连与其他语言不在本规范内，仍按 API Key 计量，不做来源字段校验。</p>
+<dl>
+<dt>目标</dt>
+<dd>让每次模型调用都能归属到「系统 → 模块 → 使用人」，并支持按 API、系统、模块、人员查看费用和限额。来源字段由调用方上报，网关对绑定系统的 Key 强制校验。</dd>
+<dt>范围</dt>
+<dd>Python 包（pip 包名 ai-gateway-sdk）与 Java jar（Maven 坐标 com.lunz:ai-gateway-sdk）。两者共用同一套 Header 协议，行为一致。</dd>
+</dl>
+
+<h2>一、来源字段</h2>
+<div class="scroll"><table><thead><tr><th>字段</th><th>Header</th><th>必填条件</th><th>格式与来源</th><th>说明</th></tr></thead><tbody>
+<tr><td>系统</td><td>X-GW-System</td><td>Key 绑定系统时必填</td><td>系统编码，须为「系统对接」中已登记且启用的编码，如 crm</td><td>必须与 Key 绑定的系统一致，不一致即拒绝</td></tr>
+<tr><td>模块</td><td>X-GW-Module</td><td>Key 绑定系统时必填</td><td>1–64 位，小写字母、数字、下划线、点、连字符；由各系统自行命名</td><td>未登记模块不拒绝，记录并在系统详情中标记「未登记」</td></tr>
+<tr><td>使用人</td><td>X-GW-User</td><td>Key 绑定系统时必填</td><td>公司用户中心登录名，1–64 位</td><td>只校验格式，不校验是否存在、是否在职；个人 Key 以绑定员工为准</td></tr>
+<tr><td>调用追踪</td><td>X-GW-Trace-Id</td><td>建议上传</td><td>1–64 位字符串；未上传时 SDK 生成 UUID</td><td>用于关联调用明细、审计与重试去重</td></tr>
+<tr><td>附件清单</td><td>X-GW-Attachments</td><td>可选</td><td>JSON 数组，最多 20 项，每项含 name、type、size、ref；整个 Header 不超过 4 KB</td><td>只传元数据，附件内容不经过 Header，也不写入日志</td></tr>
+<tr><td>扩展字段</td><td>X-GW-Ext-&lt;名&gt;</td><td>可选</td><td>最多 16 项，名称 1–32 位，值不超过 256 字符</td><td>全量入调用日志，供各系统自行统计</td></tr>
+</tbody></table></div>
+
+<h3>承载方式与 OpenAI 兼容协议适配</h3>
+<p>来源字段统一用 Header 承载。调研结论如下：</p>
+<div class="scroll"><table><thead><tr><th>事项</th><th>结论</th><th>依据</th></tr></thead><tbody>
+<tr><td>标准字段能否承载</td><td>OpenAI 官方 Chat Completions 的 <code>metadata</code> 最多 16 对，键不超过 64 字符，值不超过 512 字符；<code>user</code> 已弃用，官方要求只放匿名终端用户标识，用于滥用检测与缓存分桶。二者都会随请求送达上游，不适合放内部系统、登录名。</td><td>OpenAI API 参考（Create chat completion）</td></tr>
+<tr><td>SDK 如何带 Header</td><td>OpenAI 官方 Python、Java 等 SDK 支持默认头与单次请求额外头，业务无需改调用方式。SDK 在初始化时设置默认头，scope 内覆盖模块与使用人。</td><td>OpenAI 官方 SDK 的 default_headers / extra_headers 用法</td></tr>
+<tr><td>网关是否转发到上游</td><td>网关必须剥离全部 <code>X-GW-*</code> 头，只保留协议所需头再转发上游；不因转发而改变来源字段的记录。</td><td>LiteLLM 默认只转发白名单头，x-stainless-* 不转发，避免 SDK 头干扰上游</td></tr>
+<tr><td>自定义 x- 头是否可用</td><td>可用。LiteLLM 将标签与元数据放在 <code>x-litellm-*</code> 头中，说明网关侧用自定义 x- 头承载计量与标签是常见做法。</td><td>LiteLLM Request Headers 文档</td></tr>
+<tr><td>是否同时写入 body metadata</td><td>不作为来源。同时写入会产生两个来源、以谁为准的问题，且 metadata 会随请求进入上游。若需要在不支持自定义头的代理后面调用，由网关侧另行配置，不由 SDK 写 body。</td><td>本规范决定</td></tr>
+<tr><td>头大小</td><td>整体 Header 不超过 4 KB（附件清单为主要占用）；超限返回 400 SOURCE_FORMAT_INVALID，不静默截断。</td><td>本规范决定</td></tr>
+<tr><td>流式与重试</td><td>流式响应不影响 Header；重试沿用同一 X-GW-Trace-Id，网关按 trace_id 去重。</td><td>本规范决定</td></tr>
+</tbody></table></div>
+
+<h2>二、按 Key 类型的校验</h2>
+<div class="scroll"><table><thead><tr><th>Key 类型</th><th>系统绑定</th><th>来源字段</th><th>校验结果</th></tr></thead><tbody>
+<tr><td>系统级应用 Key</td><td>绑定某一已登记系统</td><td>系统、模块、使用人必传</td><td>缺任一字段：400 SOURCE_FIELD_REQUIRED，不调用上游，不计费；系统与 Key 绑定不一致：403 SOURCE_SYSTEM_MISMATCH</td></tr>
+<tr><td>个人 Key</td><td>绑定员工，不绑定系统</td><td>不强制；上传则记录但不校验</td><td>归属记绑定员工；来源字段仅留痕，不影响调用</td></tr>
+<tr><td>未绑定系统的 Key</td><td>不绑定</td><td>不强制；上传则记录但不校验</td><td>未传字段记为「未传」，按 Key 维度计量与限额</td></tr>
+</tbody></table></div>
+<p>系统绑定在「API Key 管理」中设置。一把 Key 最多绑定一个系统；需要多个系统共用的能力，分别签发 Key。</p>
+
+<h2>三、SDK 行为</h2>
+<div class="scroll"><table><thead><tr><th>事项</th><th>Python 包</th><th>Java jar</th></tr></thead><tbody>
+<tr><td>运行环境</td><td>Python 3.9 及以上</td><td>Java 8 及以上</td></tr>
+<tr><td>初始化</td><td>Client(base_url, api_key, system, module, user)</td><td>GatewayClient.builder().baseUrl().apiKey().system().build()</td></tr>
+<tr><td>按次设置模块与人员</td><td>with client.scope(module=..., user=...): 内的调用生效</td><td>try (Scope s = client.scope().module(..).user(..).open()) 内的调用生效</td></tr>
+<tr><td>异步与线程</td><td>上下文随 contextvars 传递</td><td>上下文随 ThreadLocal 传递；提供包装线程池的工具方法</td></tr>
+<tr><td>本地校验</td><td>仅校验格式，不判断是否绑定；缺字段时本地抛出异常并提示</td><td>同左</td></tr>
+<tr><td>重试</td><td>同一 trace_id 的重试视为同一次调用，网关去重</td><td>同左</td></tr>
+<tr><td>错误处理</td><td>抛出 GatewayError，携带 code 与 message</td><td>抛出 GatewayException，携带 code 与 message</td></tr>
+<tr><td>附件</td><td>attachments 参数传元数据列表；内容由业务自行保存</td><td>同左，类型为 Attachment 列表</td></tr>
+</tbody></table></div>
+
+<h2>四、错误码</h2>
+<div class="scroll"><table><thead><tr><th>HTTP</th><th>错误码</th><th>含义与处理</th></tr></thead><tbody>
+<tr><td>400</td><td>SOURCE_FIELD_REQUIRED</td><td>绑定系统的 Key 缺少系统、模块或使用人。SDK 应补齐后重试，不应直接重试原请求。</td></tr>
+<tr><td>400</td><td>SOURCE_FORMAT_INVALID</td><td>字段格式不合法，如模块含空格、附件超限。</td></tr>
+<tr><td>403</td><td>SOURCE_SYSTEM_MISMATCH</td><td>上传的系统与 Key 绑定的系统不一致，或系统未登记、已停用。</td></tr>
+<tr><td>426</td><td>SDK_VERSION_TOO_OLD</td><td>SDK 低于系统要求的最低版本，需升级。</td></tr>
+</tbody></table></div>
+
+<h2>五、日志与隐私</h2>
+<ul>
+<li>每次调用记录系统、模块、使用人、trace_id、附件元数据和扩展字段；这些字段与费用明细、调用明细、审计日志一致。</li>
+<li>附件内容、提示词正文、密钥明文不入日志；使用人只记登录名，不记姓名与联系方式。</li>
+<li>未传字段记为「未传」，不以空值冒充有效归属。</li>
+</ul>
+
+<h2>六、交付与版本</h2>
+<ul>
+<li>SDK 由平台发布到公司制品库，版本号遵循语义化版本；Python 包与 Java jar 同一主版本号同步发布。</li>
+<li>网关对每个 SDK 版本声明最低可用版本，低于该版本的请求返回 426。</li>
+<li>各系统接入前须在「系统对接」中登记系统编码、接入方式与负责人，未登记系统不得上传。</li>
+</ul>
+
+<h2>七、验收要点</h2>
+<ul>
+<li>绑定系统的 Key 不传模块时调用被拒绝，且不产生上游用量与费用。</li>
+<li>个人 Key 不传任何来源字段时调用成功，费用归绑定员工。</li>
+<li>新模块首次上报时调用成功，模块列表出现「未登记」标记，登记后标记更新。</li>
+<li>同一 trace_id 的两次重试只计费一次；附件内容不出现在日志中。</li>
+<li>Python 与 Java 在相同参数下写入的日志字段一致。</li>
+</ul>
+
+<h2>八、待确认</h2>
+<ul>
+<li>SDK 的发布渠道与内网制品库地址、各 SDK 的支持期限，由平台负责人确认。</li>
+</ul>
+
+</main></div><script src="../assets/js/ui.js"></script></html>

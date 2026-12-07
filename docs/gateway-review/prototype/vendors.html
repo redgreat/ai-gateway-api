@@ -2,7 +2,7 @@
   <div class="ry-head" style="padding:0 0 10px">
     <div class="ry-head__main">
       <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>渠道</span></div>
-      <h1 class="ry-title">渠道<span class="ry-title__note">平台管理员</span></h1>
+      <h1 class="ry-title">渠道<span class="ry-title__note">平台管理员</span><button type="button" class="pcn-tag" data-pcn-tag="v-status">01 两种状态</button></h1>
     </div>
     <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
   </div>
@@ -10,28 +10,35 @@
       <b>渠道列表</b>
       <a href="vendor-new.html" class="ry-btn ry-btn--primary ry-btn--sm" data-demo-roles="平台管理员">新增渠道</a>
     </div><div class="ry-card__body ry-card__body--flush">
-    <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>渠道名称</th><th>协议</th><th>健康度<button type="button" class="pcn-tag" data-pcn-tag="v-health">01 健康度</button></th><th>最近探测</th><th>计费口径<button type="button" class="pcn-tag" data-pcn-tag="v-billing">02 计费口径</button></th><th>剩余额度<button type="button" class="pcn-tag" data-pcn-tag="v-quota">03 预留</button></th><th>操作</th></tr></thead><tbody>
-      <tr><td class="ry-cellname">阿里云百炼</td><td>OpenAI 兼容</td><td><b>98</b> <span class="ry-tag ry-tag--ok">健康</span></td><td>10:42</td><td>TokenPlan 预付套餐</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-01&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-01&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
-      <tr><td class="ry-cellname">DeepSeek 开放平台</td><td>OpenAI 兼容</td><td><b>95</b> <span class="ry-tag ry-tag--ok">健康</span></td><td>10:42</td><td>按 Token 结算</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-02&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-02&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
-      <tr><td class="ry-cellname">小米 TokenPlan</td><td>私有协议</td><td><b>83</b> <span class="ry-tag ry-tag--warn">降级</span></td><td>10:42</td><td>包月</td><td class="ry-hint">待接入</td><td><a class="ry-btn ry-btn--sm" href="vendor-detail.html?id=vendor-03&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="vendor-detail.html?id=vendor-03&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
-    </tbody></table></div>
+    <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>渠道名称</th><th>协议</th><th>状态</th><th>健康度<button type="button" class="pcn-tag" data-pcn-tag="v-health">02 健康度</button></th><th>最近探测</th><th>计费口径<button type="button" class="pcn-tag" data-pcn-tag="v-billing">03 计费口径</button></th><th>剩余额度<button type="button" class="pcn-tag" data-pcn-tag="v-quota">04 预留</button></th><th>操作</th></tr></thead><tbody id="vendor-rows"></tbody></table></div>
+    <div class="ry-actions-row" style="padding:10px 14px"><output id="vendor-out" class="ry-hint" aria-live="polite"></output></div>
     </div></div>
 </div>
+  <h2>状态规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>说明</th></tr></thead><tbody>
+    <tr><td>管理状态</td><td>待验证 → 启用 → 已停用 → 可重新启用。详情页只读。新增渠道保存后为待验证，测试连接成功后在本列表点启用；已启用过的渠道不能退回待验证，只能停用。</td></tr>
+    <tr><td>停用前检查</td><td>停用渠道会把它的全部上游模型移出候选调度。若某个已发布的模型别名停用后将没有任何可用候选，拒绝停用并列出别名，须先在「模型」页补充其他渠道的候选。被引用但仍有其他可用候选的别名允许停用，调用自动落到其他候选。</td></tr>
+    <tr><td>运行状态</td><td>健康 / 降级 / 异常 / 熔断中由探测自动得出，不可人工修改；熔断是临时的自动暂停，恢复后自动回到调度，与人工停用无关。已停用的渠道暂停探测。</td></tr>
+    <tr><td>删除</td><td>只有待验证的渠道可以删除；已启用过的渠道因历史调用与成本记录引用，只能停用。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>渠道详情的状态只读，没有「被引用别名」和「协议与价格同步」。对「阿里云百炼」点停用：chat-default 仍有其他候选，停用成功。对「线路 B」点停用：vision-default 将没有可用候选，被拒绝。火山方舟未测试连接时点启用，被拒绝。</p></aside>
 <script>
 window.PCN_PAGE = {
   id: 'GW-VENDOR-01', scope: 'PC', ref: '《模型接入》',
-  coverage: '渠道台账：上游端点、协议、健康度、计费口径与剩余额度（预留）；详情页维护连接信息与上游模型清单。',
+  coverage: '渠道台账：上游端点、协议、管理状态（待验证 / 启用 / 已停用）、健康度、计费口径与剩余额度（预留）。详情页只读展示状态，不展示被引用别名。',
   sections: [
-    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。列表用于快速判断哪些渠道可用，健康度和剩余额度是判断依据，不在列表内修改。' },
+    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。列表用于快速判断哪些渠道可用：管理状态是人工决定，健康度是探测结果，两者独立。连接信息不在列表内修改。' },
     { title: '【顶部】新增渠道', body: '位置：渠道列表卡片右上角，进入独立新增页。作用与结果：登记渠道名称、协议、Base URL 与 API KEY，保存为待验证渠道。可用条件/权限：仅平台管理员。' },
-    { title: '【行内】详情 / 编辑', body: '进入渠道详情页查看健康度、连接信息与上游模型清单。编辑仅平台管理员可用。' },
-    { title: '原型边界', body: '示例数据，不发起真实探测或调用。' }
+    { title: '【行内】详情 / 编辑 / 停用 / 重新启用 / 删除', body: '详情与编辑进入渠道详情页；停用前检查被引用别名是否仍有其他可用候选，不满足时拒绝并列出别名；待验证渠道可删除，已启用过的不可删除。结果显示在列表下方。可用条件/权限：仅平台管理员。' },
+    { title: '待确认', body: '1）渠道停用是否需要生效缓冲期（如 5 分钟内在途请求继续完成），由运维确认。2）熔断中的渠道是否允许人工强制恢复，由运维确认。' },
+    { title: '原型边界', body: '示例数据，不发起真实探测或调用；状态修改只保存在当前浏览器会话。' }
   ]
 };
 window.PCN_TAGS = {
+  'v-status': { title: '两种状态', body: '管理状态（待验证 / 启用 / 已停用）由平台管理员决定，控制渠道是否参与调度；运行状态（健康 / 降级 / 异常 / 熔断中）由探测自动得出。人工停用不会被探测恢复，熔断恢复也不需要人工操作。' },
   'v-health': { title: '健康度', body: '近 60 分钟探测成功率，0–100。95 及以上为健康，80–94 为降级，低于 80 为异常；连续失败 5 次时熔断 30 秒。健康度由网关定时探测计算，不需要人工维护。' },
   'v-billing': { title: '计费口径', body: '登记上游采购的计费方式（预付套餐 / 包月 / 按量），供费用对账匹配；渠道自身不设额度上限，限额在路由策略与 Key 层配置。' },
   'v-quota': { title: '预留字段', body: '剩余额度为后期功能：由后台定时任务拉取套餐剩余量或充值余额。本期显示「待接入」，不展示估算值。' }
 };
 </script>
-</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/vendors-data.js"></script><script src="../assets/js/models-data.js"></script><script src="../assets/js/vendors.js"></script><script src="../assets/js/page-notes.js"></script></html>

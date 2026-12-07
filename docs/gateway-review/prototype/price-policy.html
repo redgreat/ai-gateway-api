@@ -4,7 +4,7 @@
 <title>价格策略 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　接入管理　/　价格策略　/　策略</div><h1 id="pp-h1">新增策略</h1>
-  <p class="lead">维护一套按 Token 计价的峰谷策略。保存后，模型在「模型」页即可选择本策略；费用明细按请求发生时段计价。</p>
+  <p class="lead">维护一套按 Token 计价的峰谷策略。建模型时必须选择一套已发布策略，一个模型只对应一套。同一套策略可以被多个模型选用。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
@@ -21,8 +21,9 @@
         <tr><td class="ry-cellname">币种</td><td>人民币（元）</td><td>所有费用按人民币统计，与费用明细口径一致。</td></tr>
         <tr><td class="ry-cellname">失败与中断<span class="ry-hint"> 固定</span></td><td>不计费 / 按已产出计费</td><td>上游返回失败、超时或未返回用量的请求不计费；流式响应中途中断时，按已产出的输入与输出 Token 计费并标记待核对。</td></tr>
         <tr><td class="ry-cellname">阶梯<span class="ry-hint"> 待定</span></td><td>本期不做长上下文阶梯</td><td>如需按单次请求输入长度分档（如超过 200K Token 单价更高），在后续版本以新增时段条件的方式扩展，不改变本页结构。</td></tr>
-        <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="pp-status"><option>草稿</option><option>已发布</option></select></td><td>草稿不能被模型选择。已发布的策略修改后只影响之后发生的请求，历史费用按当时单价冻结。</td></tr>
-        <tr><td class="ry-cellname">绑定模型</td><td><output id="pp-models"></output></td><td>由模型决定使用哪套策略，本页不直接绑定。在「模型」页选择策略即可绑定。</td></tr>
+        <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="pp-status"></select></td><td>草稿：模型不可选，可改可删。已发布：模型可选，修改只影响之后的请求，历史费用按当时单价冻结；不能退回草稿。已停用：模型不可选，历史费用不变；有模型正在使用时不能停用，须先在「模型」页更换策略。</td></tr>
+        <tr><td class="ry-cellname">绑定模型</td><td><output id="pp-models"></output></td><td>一个模型只选一套。在「模型」页选择，本页不直接绑定。停用前看有没有模型正在用这套策略。</td></tr>
+        <tr data-existing hidden><td class="ry-cellname">版本</td><td><output id="pp-version"></output></td><td>已发布策略每次改价生成新版本，历史费用按命中版本冻结。模型调用日志记录命中的版本。</td></tr>
       </tbody></table></div>
     </div></div>
 
@@ -44,16 +45,18 @@
     <tr><td>策略名称必填且不重复</td><td>不满足时保存被拒绝。</td></tr>
     <tr><td>时段覆盖</td><td>工作日与周末及节假日各自须覆盖 0:00–24:00，无重叠无空档；仅用「全部日期」时只能有一组。未覆盖时指出具体日类型与时间。</td></tr>
     <tr><td>单价</td><td>输入价与输出价不得为负数。</td></tr>
+    <tr><td>状态流转</td><td>已发布不能改回草稿；改为已停用时若有绑定模型，保存被拒绝并列出模型；草稿改停用无意义，提示直接删除。</td></tr>
+    <tr><td>已发布策略改价</td><td>保存成功，版本号加一，记入后台操作日志并提示受影响的模型数；之前的请求按旧版本单价不变。</td></tr>
   </tbody></table></div>
-  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把工作日的峰时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并指出该时段未覆盖。</p></aside>
+  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把工作日的峰时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并指出该时段未覆盖。把绑定 chat-default 的策略1 状态改为已停用并保存，被拒绝并列出 chat-default。</p></aside>
   <p><a href="prices.html">返回价格策略 →</a>　<a href="routes.html">查看模型 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
 <script>
 window.PCN_PAGE = {
   id: 'GW-PRICES-03', scope: 'PC', ref: '《定价与成本》',
-  coverage: '单套计价策略的新增与维护：名称、状态、按 Token 的峰谷时段与单价，保存前校验时段覆盖。',
+  coverage: '单套计价策略的新增与维护：名称、状态（草稿 / 已发布 / 已停用）、按 Token 的峰谷时段与单价，保存前校验时段覆盖与状态流转。',
   sections: [
-    { title: '页面介绍', body: '本页维护一套计价策略，不维护模型。策略挂在模型上，模型在「模型」页选择策略。策略不按人员、应用或 Key 设置。' },
-    { title: '字段要求', body: '策略名称、状态和时段表为必填；计价方式与币种为固定值。' },
+    { title: '页面介绍', body: '本页维护一套计价策略，不维护模型。策略挂在模型上，模型在「模型」页选择策略。策略不按人员、应用或 Key 设置。新增与编辑共用本独立页面。' },
+    { title: '字段要求', body: '策略名称、状态和时段表为必填；计价方式与币种为固定值；版本由系统生成。' },
     { title: '角色与权限', body: '财务与平台管理员可新增和编辑；审计员只读查看。价格口径参照 LiteLLM、new-api 的按百万 Token 计价与时段分档做法。' },
     { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不影响真实计费。' }
   ]

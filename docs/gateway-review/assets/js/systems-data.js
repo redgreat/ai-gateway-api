@@ -1,9 +1,11 @@
 // 系统对接（示例数据）。系统由平台登记；模块与使用人不预先定义，来自 SDK 上报的调用日志（近 30 天）。
 // SDK 仅支持 Python 包与 Java jar；HTTP 直连不做来源字段校验。
+// requiredFields 是系统的接入契约：绑定本系统的 Key 调用时必须携带的来源字段（系统编码始终必传）。不同系统可不同，Key 不单独配置。
+// 系统页不保存 Key 绑定。哪把 Key 被哪个系统调用，在调用日志里看。
 const systemDefaults = [
-  { code: 'crm', name: 'CRM', kind: '内部', owner: '销售运营组', access: 'Python SDK / Java SDK', sdk: 'Python 1.4.2 · Java 1.4.1', minSdk: 'Python 1.4.0 · Java 1.4.0', status: '启用', keyBind: 'CRM 应用 Key（gw_••••A12）' },
-  { code: 'report', name: '报表服务', kind: '内部', owner: '数据组', access: 'Python SDK', sdk: 'Python 1.4.2', minSdk: 'Python 1.4.0', status: '启用', keyBind: '报表服务 Key（gw_••••D07）' },
-  { code: 'sample-tech', name: '示例科技', kind: '外部', owner: '客户经理', access: 'HTTP 直连（不做来源校验）', sdk: '—', minSdk: '—', status: '启用', keyBind: '未绑定系统（外部 Key gw_••••B34）' }
+  { code: 'crm', name: 'CRM', kind: '内部', owner: '销售运营组', access: 'Python SDK / Java SDK', sdk: 'Python 1.4.2 · Java 1.4.1', minSdk: 'Python 1.4.0 · Java 1.4.0', status: '启用', requiredFields: ['模块', '使用人'] },
+  { code: 'report', name: '报表服务', kind: '内部', owner: '数据组', access: 'Python SDK', sdk: 'Python 1.4.2', minSdk: 'Python 1.4.0', status: '启用', requiredFields: ['模块'] },
+  { code: 'sample-tech', name: '示例科技', kind: '外部', owner: '客户经理', access: 'HTTP 直连（不做来源校验）', sdk: '—', minSdk: '—', status: '启用', requiredFields: [] }
 ];
 const moduleDefaults = {
   crm: [
@@ -20,11 +22,11 @@ const moduleDefaults = {
   ]
 };
 const readSysStore = (key, fallback) => JSON.parse(sessionStorage.getItem(key) || 'null') || fallback;
-window.SYSTEMS = readSysStore('gw-systems', systemDefaults);
-window.SYSTEM_MODULES = readSysStore('gw-system-modules', moduleDefaults);
+window.SYSTEMS = readSysStore('gw-systems-v2', systemDefaults);
+window.SYSTEM_MODULES = readSysStore('gw-system-modules-v2', moduleDefaults);
 window.saveSystems = () => {
-  sessionStorage.setItem('gw-systems', JSON.stringify(SYSTEMS));
-  sessionStorage.setItem('gw-system-modules', JSON.stringify(SYSTEM_MODULES));
+  sessionStorage.setItem('gw-systems-v2', JSON.stringify(SYSTEMS));
+  sessionStorage.setItem('gw-system-modules-v2', JSON.stringify(SYSTEM_MODULES));
 };
 window.systemByName = name => SYSTEMS.find(s => s.name === name);
 window.systemByCode = code => SYSTEMS.find(s => s.code === code);
@@ -34,3 +36,5 @@ window.systemUsers = code => {
   (SYSTEM_MODULES[code] || []).forEach(m => m.users.forEach(u => { map[u] ||= { user: u, modules: [], calls: 0 }; map[u].modules.push(m.module); map[u].calls += Math.round(m.calls / m.users.length); }));
   return Object.values(map);
 };
+// 系统契约的简短描述
+window.systemContract = s => (s.access.startsWith('HTTP') ? '不校验' : (s.requiredFields && s.requiredFields.length ? '必传 ' + s.requiredFields.join('、') : '仅系统编码'));

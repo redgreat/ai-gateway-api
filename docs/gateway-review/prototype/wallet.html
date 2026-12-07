@@ -1,61 +1,82 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>充值与退款 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="crumb">AI 网关 / 对外服务 / 充值与退款</div><h1>充值与退款</h1><p class="lead">客户钱包的资金入口：充值订单核对、退款与人工调账；每笔流水可追溯，不覆盖原始记录。</p><div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
-    <div class="ry-head" style="padding:0 0 10px">
-      <div class="ry-head__main">
-        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>钱包与流水</span></div>
-        <h1 class="ry-title">充值与退款<span class="ry-title__note">财务</span>
-          <button type="button" class="pcn-tag" data-pcn-tag="wallet-idempotent">01 幂等入账</button>
-        </h1>
-        <p class="ry-subtitle">客户钱包的资金入口：充值订单核对、退款与人工调账；每笔流水可追溯，不覆盖原始记录。</p>
-      </div>
-      <div class="ry-head__actions">
-        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
-      </div>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>费用管理 · 企业 AI 网关</title>
+<link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/ui-v2-common.css">
+<link rel="stylesheet" href="../assets/ui-v2-pc-common.css">
+<link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header>
+<main>
+<div class="console">
+  <div class="ry-head" style="padding:0 0 10px">
+    <div class="ry-head__main">
+      <div class="ry-crumbs"><span>费用</span><i>›</i><span>费用管理</span></div>
+      <h1 class="ry-title">费用管理<span class="ry-title__note">财务</span></h1>
+      <p class="ry-subtitle">客户资金只有一张流水。类型分为充值、退款、模型购买、服务扣费。点详情看归属客户和对应的费用明细。</p>
     </div>
-      <div class="ry-kpi-grid" style="grid-template-columns:repeat(3,1fr)">
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">本月到账</span><b class="ry-kpi-card__value">¥8,300.00</b></div>
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">待核对订单</span><b class="ry-kpi-card__value">1 笔</b></div>
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">待审批退款</span><b class="ry-kpi-card__value">1 笔</b></div>
-      </div>
-      <div class="ry-card"><div class="ry-card__head">
-        <div><b>充值订单</b><button type="button" class="pcn-tag" data-pcn-tag="wallet-verify">02 验签入账</button></div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-order" data-demo-roles="财务">新增充值单</button>
-          <span class="ry-tag">示例数据</span>
-        </div>
-      </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="充值订单"><thead><tr><th>订单号</th><th>客户</th><th>渠道</th><th>金额</th><th>支付通知</th><th>状态</th><th>操作</th></tr></thead><tbody>
-        <tr><td>R2026-1101</td><td>示例科技</td><td>对公转账</td><td>¥500.00</td><td>已验签</td><td><span class="ry-tag ry-tag--ok">已到账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr><td>R2026-1105</td><td>集团客户 A</td><td>在线支付</td><td>¥7,800.00</td><td>已验签</td><td><span class="ry-tag ry-tag--ok">已到账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-note="通知金额 ¥800 与订单 ¥1,000 不一致；不入账，可核对后人工补单。"><td>R2026-1120</td><td>示例工作室</td><td>在线支付</td><td>¥1,000.00</td><td>金额不符</td><td><span class="ry-tag ry-tag--warn">待核对</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button> <button type="button" class="ry-btn ry-btn--sm ry-btn--primary" data-check data-demo-roles="财务">核对</button></td></tr>
-      </tbody></table></div>
-      </div></div>
-      <div class="ry-card"><div class="ry-card__head"><b>退款与调账</b><button type="button" class="pcn-tag" data-pcn-tag="wallet-refund">03 退款规则</button></div></div>
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="退款 / 调账"><thead><tr><th>单号</th><th>关联原单</th><th>类型</th><th>金额</th><th>审批</th><th>状态</th><th>操作</th></tr></thead><tbody>
-        <tr><td>T2026-0088</td><td>R2026-0992</td><td>退款</td><td>−¥200.00</td><td><span class="ry-tag ry-tag--warn">待审批</span></td><td>待渠道确认</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button> <button type="button" class="ry-btn ry-btn--sm ry-btn--primary" data-refund data-demo-roles="财务">审批</button></td></tr>
-        <tr><td>A2026-0012</td><td>—</td><td>赠送调账</td><td>+¥100.00</td><td><span class="ry-tag ry-tag--ok">已审批</span> · 活动赠送</td><td>已入账</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-      </tbody></table></div>
-      <dialog id="order-dialog" aria-label="新增充值单"><div class="dlg-head"><div><small>充值与退款 / 人工补单</small><h3>新增充值单</h3></div><div><button type="button" class="help" data-help="新增充值单" data-help-text="人工补单：选择客户、渠道并填写金额与银行流水等备注；复核人必填且不可与经手人相同，双人审批后才入账，不覆盖渠道流水。仅财务可操作。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><form id="order-form" class="dlg-grid"><label>客户<select name="customer"><option>示例科技</option><option>集团客户 A</option><option>示例工作室</option></select></label><label>渠道<select name="channel"><option>对公转账</option><option>在线支付</option><option>赠送</option></select></label><label>金额（元）<input name="amount" type="number" min="0.01" step="0.01" required></label><label>复核人<input name="reviewer" required placeholder="双人审批，不可与经手人相同"></label><label class="full">备注<input name="note" placeholder="银行流水号等"></label><div class="dlg-actions full"><button type="submit">提交复核</button></div></form></dialog>
-      <dialog id="order-check" aria-label="订单核对"><div class="dlg-head"><div><small>充值与退款 / 订单核对</small><h3>核对 R2026-1120</h3></div><div><button type="button" class="help" data-help="订单核对" data-help-text="金额不一致的订单不入账：可保持待核对继续观察，或转人工补单（须双人审批）。仅财务可操作。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><dl class="ry-kv"><li><span>订单金额</span><b>¥1,000.00</b></li><li><span>通知金额</span><b>¥800.00</b></li><li><span>验签</span><b>签名有效，金额不一致</b></li></dl><div class="dlg-actions"><button type="button" data-check-result="keep" class="key-secondary">保持待核对</button><button type="button" data-check-result="manual" class="ry-btn ry-btn--primary">转人工补单</button></div></dialog>
-      <dialog id="refund-dialog" aria-label="退款审批"><div class="dlg-head"><div><small>充值与退款 / 退款审批</small><h3>审批 T2026-0088</h3></div><div><button type="button" class="help" data-help="退款审批" data-help-text="核对关联原单、可退余额与申请金额后给出结论；审批意见必填。通过后走冲正流水，不覆盖原单；驳回不动余额。仅财务可操作。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><dl class="ry-kv"><li><span>关联原单</span><b>R2026-0992 · ¥800.00</b></li><li><span>可退余额</span><b>¥600.00 · 无在途预占</b></li><li><span>申请金额</span><b>−¥200.00</b></li></dl><label class="ry-field"><span class="ry-field__label">审批意见</span><input id="refund-reason" class="ry-input" placeholder="示例：合同终止按约退款"></label><div class="dlg-actions"><button type="button" data-refund-verdict="reject" class="key-secondary">驳回</button><button type="button" data-refund-verdict="pass" class="ry-btn ry-btn--primary">通过并发起退款</button></div></dialog>
-      <div class="ry-card"><div class="ry-card__head"><b>入账幂等演示</b><button type="button" class="pcn-tag" data-pcn-tag="wallet-demo">04 幂等演示</button></div><div class="ry-card__body">
-        <label class="ry-field"><span class="ry-field__label">订单</span><select class="ry-input" id="order" style="max-width:260px"><option value="paid">R2026-1101 · 已到账</option><option value="check">R2026-1120 · 金额不符</option></select></label>
-        <div class="ry-actions-row"><button id="notify" class="ry-btn ry-btn--primary">重放支付通知</button><output id="wallet-result" aria-live="polite" class="ry-hint"></output></div>
-      </div></div>
-  </div></div></div><h2>入账与退款需求</h2><div class="scroll"><table><thead><tr><th>场景</th><th>字段与处理</th></tr></thead><tbody><tr><td>充值入账</td><td>记录客户、订单号、渠道、金额、币种、交易号及状态；服务端验证支付通知、商户、金额与币种后幂等入账，不能以前端跳转作为支付成功依据。异常订单进入对账，不自动丢弃。</td></tr><tr><td>退款与调账</td><td>退款关联原单和可退余额，校验在途预占，渠道确认后通过冲正流水处理；人工补单、赠送和调账需审批及原因，不覆盖原始流水。</td></tr><tr><td>订单状态</td><td>订单创建 → 待支付 → 支付确认 → 到账；关闭、失败、退款另有状态。回调与流水按渠道交易号幂等。发票状态随订单展示，开票流程待财务确认。</td></tr><tr><td>入账方式分期</td><td>建议二期只支持对公转账：财务核对银行流水后人工入账，须双人审批。在线支付涉及商户资质、渠道合同和退款通道，建议三期并经法务、财务评审后接入。</td></tr><tr><td>赠送与积分</td><td>充值金额、赠送额度和消费分别记账；赠送记录来源、有效期及审批。是否使用积分及消耗顺序待定。退款前检查已消费及预占，禁止重复退。</td></tr><tr><td>余额与预占</td><td>钱包余额只服务外部付费调用；付费请求按规则原子预占，结算或释放按请求和结算事件幂等。内部免费服务不检查钱包。</td></tr></tbody></table></div><aside><b>验收重点</b><p>重复及乱序支付通知只入账一次，金额不一致不入账；审批未通过的退款不动余额，所有人工调整可追溯冲正记录。</p></aside><p><a href="customers.html">查看客户管理 →</a>　<a href="billing.html">查看费用对账 →</a></p><script>
+    <div class="ry-head__actions">
+      <button type="button" class="ry-btn ry-btn--primary" id="new-order" data-demo-roles="财务">新增充值</button>
+      <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
+    </div>
+  </div>
+  <div class="ry-filter"><div class="ry-filter__row">
+    <label class="ry-filter__item"><span>类型</span><select class="ry-input" id="fee-type"><option value="">全部类型</option><option>充值</option><option>退款</option><option>模型购买</option><option>服务扣费</option></select></label>
+    <label class="ry-filter__item"><span>客户</span><select class="ry-input" id="fee-cust"><option value="">全部客户</option><option>示例科技</option><option>集团客户 A</option><option>嘉兴市禾众汽车服务有限公司</option></select></label>
+  </div></div>
+  <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+    <div class="ry-table__wrap"><table class="ry-table" data-detail="费用流水"><thead><tr>
+      <th>时间</th><th>单号</th><th>类型</th><th>客户</th><th>金额</th><th>状态</th><th>操作</th>
+    </tr></thead><tbody>
+      <tr data-note="充值。客户示例科技，预付。渠道对公转账，支付通知已验签。入账后余额增加，不覆盖原通知。"><td>12/01 10:12</td><td>R2026-1101</td><td>充值</td><td>示例科技</td><td>+¥500.00</td><td><span class="ry-tag ry-tag--ok">已到账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="充值。客户集团客户 A。在线支付已验签。"><td>12/02 09:40</td><td>R2026-1105</td><td>充值</td><td>集团客户 A</td><td>+¥7,800.00</td><td><span class="ry-tag ry-tag--ok">已到账</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="充值待核对。通知金额 ¥800 与订单 ¥1,000 不一致，不入账。"><td>12/03 15:02</td><td>R2026-1120</td><td>充值</td><td>嘉兴市禾众汽车服务有限公司</td><td>+¥1,000.00</td><td><span class="ry-tag ry-tag--warn">待核对</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button> <button type="button" class="ry-btn ry-btn--sm" data-check data-demo-roles="财务">核对</button></td></tr>
+      <tr data-note="退款。关联充值 R2026-0992。客户示例科技。通过后冲正，不覆盖原单。"><td>12/04 11:20</td><td>T2026-0088</td><td>退款</td><td>示例科技</td><td>−¥200.00</td><td><span class="ry-tag ry-tag--warn">待审批</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button> <button type="button" class="ry-btn ry-btn--sm" data-refund data-demo-roles="财务">审批</button></td></tr>
+      <tr data-note="模型购买。来自费用明细 F-2026-12-018，模型 chat-default，预付客户示例科技。按价格策略算出 ¥186.40 后写入本流水，用于和充值对账。"><td>12/05 00:10</td><td>B2026-018</td><td>模型购买</td><td>示例科技</td><td>−¥186.40</td><td><span class="ry-tag ry-tag--ok">已扣费</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="服务扣费。DBMCP 查询满 1000 次，按服务计价 ¥20.00。客户示例科技。对应费用明细 F-2026-12-044。"><td>12/06 00:10</td><td>B2026-044</td><td>服务扣费</td><td>示例科技</td><td>−¥20.00</td><td><span class="ry-tag ry-tag--ok">已扣费</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+    </tbody></table></div>
+  </div></div>
+  <dialog id="order-dialog" aria-label="新增充值">
+    <div class="dlg-head"><div><h3>新增充值</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+    <form id="order-form" class="dlg-grid">
+      <label>客户<select name="customer"><option>示例科技</option><option>集团客户 A</option><option>嘉兴市禾众汽车服务有限公司</option></select></label>
+      <label>渠道<select name="channel"><option>对公转账</option><option>在线支付</option></select></label>
+      <label>金额（元）<input name="amount" type="number" min="0.01" step="0.01" required></label>
+      <label>复核人<input name="reviewer" required placeholder="不可与经手人相同"></label>
+      <div class="dlg-actions full"><button type="submit">提交复核</button></div>
+    </form>
+  </dialog>
+  <dialog id="order-check" aria-label="核对充值">
+    <div class="dlg-head"><div><h3>核对 R2026-1120</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+    <dl class="ry-kv"><li><span>客户</span><b>嘉兴市禾众汽车服务有限公司</b></li><li><span>订单金额</span><b>¥1,000.00</b></li><li><span>通知金额</span><b>¥800.00</b></li></dl>
+    <div class="dlg-actions"><button type="button" data-check-result="keep" class="key-secondary">保持待核对</button><button type="button" data-check-result="manual" class="ry-btn ry-btn--primary">转人工补单</button></div>
+  </dialog>
+  <dialog id="refund-dialog" aria-label="退款审批">
+    <div class="dlg-head"><div><h3>审批 T2026-0088</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+    <dl class="ry-kv"><li><span>客户</span><b>示例科技</b></li><li><span>关联充值</span><b>R2026-0992</b></li><li><span>申请金额</span><b>−¥200.00</b></li></dl>
+    <div class="dlg-actions"><button type="button" data-refund-verdict="reject" class="key-secondary">驳回</button><button type="button" data-refund-verdict="pass" class="ry-btn ry-btn--primary">通过</button></div>
+  </dialog>
+</div>
+<h2>流水规则</h2>
+<div class="scroll"><table><thead><tr><th>类型</th><th>怎么来</th></tr></thead><tbody>
+  <tr><td>充值 / 退款</td><td>客户钱包的进出。重复支付通知只入账一次。退款走冲正，不改原充值。</td></tr>
+  <tr><td>模型购买 / 服务扣费</td><td>费用明细按策略生成扣费后，预付客户写一条到本页，才能和充值放在一起对账。月结客户不在这里逐笔记扣费，月底一条在费用明细，对账看费用对账的上游渠道。</td></tr>
+</tbody></table></div>
+<script>
 window.PCN_PAGE = {
   id: 'GW-WALLET-01', scope: 'PC', ref: '《定价与成本》',
-  coverage: '客户钱包的资金入口：充值订单核对、退款与人工调账；每笔流水可追溯，不覆盖原始记录。',
+  coverage: '一张费用流水：充值、退款、模型购买、服务扣费。详情里看客户和对应费用明细。',
   sections: [
-    { title: '页面介绍', body: '本页处理客户钱包的入账和退款，订单、支付通知和账本三条线独立核对，服务端验签后幂等入账。' },
-    { title: '【顶部】新增充值单', body: '位置：充值订单卡片右上角。作用与结果：人工补单，须双人审批后入账，不覆盖渠道流水。可用条件/权限：仅财务可见该按钮。' },
-    { title: '【表格】核对 / 审批', body: '位置：待核对订单、待审批退款所在行。作用与结果：核对金额差异或审批退款申请，通过后走冲正流水。可用条件/权限：仅财务可操作。' },
-    { title: '原型边界', body: '原型不连接支付渠道或真实账户；入账幂等演示仅说明入账规则。' }
+    { title: '页面介绍', body: '不再分充值卡片和退款卡片。新增充值在右上角。' },
+    { title: '详情', body: '点详情看类型、客户、金额来源。模型购买能回到费用明细。' }
   ]
 };
-window.PCN_TAGS = {
-  'wallet-idempotent': { title: '幂等入账', body: '服务端验签后按订单号幂等入账，前端跳转不作为支付成功依据；重复或乱序的支付通知只入账一次，金额不符的订单进入待核对，不自动丢弃。' },
-  'wallet-verify': { title: '验签入账', body: '按订单验签入账；重复或乱序通知不重复入账，金额不符进入核对，不自动丢弃。' },
-  'wallet-refund': { title: '退款规则', body: '退款关联原单和可退余额并校验在途预占；人工补单、赠送和调账需审批，统一通过冲正流水处理。' },
-  'wallet-demo': { title: '幂等演示', body: '选择订单后「重放支付通知」模拟支付渠道重复推送同一笔通知：已到账订单不重复入账，金额不符的订单保持待核对。' }
-};
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/wallet.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script>
+</main>
+<script src="../assets/js/ui.js"></script>
+<script src="../assets/js/console.js"></script>
+<script src="../assets/js/wallet.js"></script>
+<script src="../assets/js/page-notes.js"></script>
+</html>

@@ -17,16 +17,20 @@
     </div>
 
     <div class="ry-card"><div class="ry-card__head"><b>分组列表</b><a class="ry-btn ry-btn--primary ry-btn--sm" href="api-key-group-detail.html?id=new" data-demo-roles="平台管理员">新增分组</a></div>
-    <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>分组名称</th><th>类型</th><th>可用资源</th><th>调用倍率</th><th>特殊倍率</th><th>自动顺序</th><th>归属 Key 数</th><th>状态</th><th>操作</th></tr></thead><tbody id="grp-rows"></tbody></table></div></div></div>
+    <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>分组名称</th><th>类型</th><th>可用资源</th><th>调用倍率</th><th>特殊倍率</th><th>自动顺序</th><th>归属 Key 数</th><th>状态</th><th>操作</th></tr></thead><tbody id="grp-rows"></tbody></table></div>
+    <div class="ry-actions-row" style="padding:10px 14px"><output id="grp-out" class="ry-hint" aria-live="polite"></output></div></div></div>
   </div></div></div>
-  <h2>倍率规则</h2>
+  <h2>状态与倍率规则</h2>
   <div class="scroll"><table><thead><tr><th>规则</th><th>说明</th></tr></thead><tbody>
     <tr><td>单次调用的价格</td><td>模型：价格策略按时段算出的单价；对外服务：API 价目。两者都是销售价或成本价的基础。</td></tr>
     <tr><td>分组调用倍率</td><td>基础倍率乘在价格上，例如标准组 1.0×、高级组 1.2×。Key 所在分组决定它的倍率。</td></tr>
     <tr><td>特殊倍率</td><td>对分组内某个资源单独指定倍率，覆盖分组倍率。例如高级组里 vision-default 为 1.5×。</td></tr>
     <tr><td>最终单价</td><td>价格 × 生效倍率。内部对接系统的 Key 同样计算，用于成本分摊口径；外部 Key 用于销售额。</td></tr>
     <tr><td>自动分组顺序</td><td>Key 选择「自动」分组时，按顺序取第一个有可用资源的分组。</td></tr>
+    <tr><td>分组状态</td><td>启用 / 停用。停用前检查关联的 Key：有 Key 关联时拒绝停用并列出 Key，须先为这些 Key 更换分组；停用后新 Key 不能选择该分组。已停用且无 Key 关联的分组可删除。</td></tr>
+    <tr><td>可用资源来源</td><td>模型分组只能选「模型」页已发布的别名；别名停用前会反查分组引用。对外服务分组选 API、MCP 工具与托管技能。</td></tr>
   </tbody></table></div>
+  <aside><b>验收重点</b><p>对「标准组」点停用：被 CRM 模型 Key、张三 个人 Key 等关联，拒绝并列出 Key 名；「试用组（已停用）」无 Key 关联，可启用或删除。</p></aside>
   <p><a href="api-key-group-detail.html?id=g1&mode=view">查看标准组 →</a>　<a href="keys.html">返回 API Key 管理 →</a></p>
 <script>
 window.PCN_PAGE = {
@@ -34,11 +38,11 @@ window.PCN_PAGE = {
   coverage: '访问分组台账：类型、可用资源、调用倍率、特殊倍率、自动顺序与归属 Key 数。',
   sections: [
     { title: '页面介绍', body: '分组是 Key 的权限与倍率模板。模型分组只包含模型，对外服务分组只包含 API、MCP 工具与托管技能。' },
-    { title: '【行内】详情 / 编辑', body: '进入分组详情查看倍率与资源；新增与编辑在独立页面完成。仅平台管理员可编辑。' },
+    { title: '【行内】详情 / 编辑 / 停用 / 启用 / 删除', body: '进入分组详情查看倍率与资源；新增与编辑在独立页面完成。停用前检查关联 Key，有关联时拒绝并列出；已停用且无关联的可删除。结果显示在列表下方。仅平台管理员可操作。' },
     { title: '原型边界', body: '示例数据；不改变已发放 Key 的实际权限。' }
   ]
 };
 window.PCN_TAGS = {
   'grp-ratio': { title: '倍率怎么算', body: '最终单价 = 价格（模型价格策略或 API 价目）× 生效倍率。生效倍率先看资源的特殊倍率，没有则用分组基础倍率。' }
 };
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/api-key-groups.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/models-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/api-key-groups.js"></script><script src="../assets/js/page-notes.js"></script></html>

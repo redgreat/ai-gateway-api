@@ -9,10 +9,10 @@
       const unreg = mods.length - reg;
       const tr = body.insertRow();
       tr.insertCell().innerHTML = `<a class="ry-cellname" href="system-detail.html?code=${s.code}&mode=view">${s.name}</a><br><small class="ry-hint">${s.code}</small>`;
-      tr.insertCell().textContent = s.kind + ' · ' + s.owner;
+      tr.insertCell().textContent = s.owner;
       tr.insertCell().textContent = s.access;
       tr.insertCell().textContent = s.sdk;
-      tr.insertCell().textContent = s.keyBind;
+      tr.insertCell().textContent = systemContract(s);
       tr.insertCell().textContent = reg;
       tr.insertCell().innerHTML = unreg ? `<span class="ry-tag ry-tag--warn">${unreg} 个未登记</span>` : '0';
       tr.insertCell().innerHTML = s.status === '启用' ? '<span class="ry-tag ry-tag--ok">启用</span>' : '<span class="ry-tag ry-tag--muted">停用</span>';

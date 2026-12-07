@@ -7,9 +7,14 @@
   const canEdit = (by('ry-demo-role') || {}).value === '平台管理员' && mode === 'edit';
   const $ = x => document.getElementById(x);
   const MODEL_ALIASES = ['chat-default', 'vision-default'];
+  // 人员层可选「个人 Key」：对象为已签发个人 Key 的绑定员工，个人 Key 的费用额度在此设置
+  const PERSONAL = '__personal__';
+  const PERSONAL_SUFFIX = '（个人 Key）';
+  const personalOwners = () => [...new Set(API_KEYS.filter(k => k.owner.kind === '个人').map(k => k.owner.name))];
 
   function parseTarget(lv, target) {
     if (lv === '模型' || lv === '对接系统' || lv === 'API' || !target) return { sys: target || '', rest: '' };
+    if (lv === '人员' && target.endsWith(PERSONAL_SUFFIX)) return { sys: PERSONAL, rest: target.slice(0, -PERSONAL_SUFFIX.length) };
     const [sysName, ...tail] = target.split(' · ');
     return { sys: sysName, rest: tail.join(' · ') };
   }
@@ -22,7 +27,10 @@
   MODEL_ALIASES.forEach(a => $('f-model').add(new Option(a, a)));
   APIS.forEach(a => $('f-api').add(new Option(a.name, a.name)));
   SYSTEMS.filter(s => s.status === '启用').forEach(s => $('f-system').add(new Option(`${s.name}（${s.code}）`, s.name)));
+  const personalOpt = new Option('个人 Key（绑定员工）', PERSONAL);
+  $('f-system').add(personalOpt);
 
+  const isPersonal = () => $('f-system').value === PERSONAL;
   function sysCode() {
     const s = systemByName($('f-system').value);
     return s ? s.code : '';
@@ -34,7 +42,8 @@
   }
   function refillUsers(keep) {
     $('f-user').replaceChildren();
-    systemUsers(sysCode()).forEach(u => $('f-user').add(new Option(u.user, u.user)));
+    if (isPersonal()) personalOwners().forEach(u => $('f-user').add(new Option(u, u)));
+    else systemUsers(sysCode()).forEach(u => $('f-user').add(new Option(u.user, u.user)));
     if (keep) $('f-user').value = keep;
   }
 
@@ -48,7 +57,7 @@
   $('f-note').value = rule ? rule.note || '' : '';
   $('f-model').value = level === '模型' && rule ? rule.target : 'chat-default';
   $('f-api').value = level === 'API' && rule ? rule.target : APIS[0].name;
-  if (init.sys && systemByName(init.sys)) $('f-system').value = init.sys;
+  if (init.sys === PERSONAL || (init.sys && systemByName(init.sys))) $('f-system').value = init.sys;
   refillModules(level === '模块' ? init.rest : '');
   refillUsers(level === '人员' ? init.rest : '');
 
@@ -62,13 +71,16 @@
     if (lv === '模型') return $('f-model').value;
     if (lv === 'API') return $('f-api').value;
     const sys = $('f-system').value;
-    if (lv === '对接系统') return sys;
-    if (lv === '模块') return sys && $('f-module').value ? `${sys} · ${$('f-module').value}` : '';
+    if (lv === '对接系统') return sys === PERSONAL ? '' : sys;
+    if (lv === '模块') return sys && sys !== PERSONAL && $('f-module').value ? `${sys} · ${$('f-module').value}` : '';
+    if (sys === PERSONAL) return $('f-user').value ? `${$('f-user').value}${PERSONAL_SUFFIX}` : '';
     return sys && $('f-user').value ? `${sys} · ${$('f-user').value}` : '';
   }
-  function findParent(lv, sys, metric, window) {
-    if (lv !== '模块' && lv !== '人员') return null;
-    return ROUTE_RULES.find(r => r.level === '对接系统' && r.target === sys && r.metric === metric && r.window === window) || null;
+  // 仅供参考：同一调用方在其他层的同指标同窗口规则。不做高低校验，运行时取最严。
+  function relatedRules(lv, sys, metric, window) {
+    if (lv === '模型' || lv === 'API' || !sys || sys === PERSONAL) return [];
+    return ROUTE_RULES.filter(r => r.id !== (rule ? rule.id : '') && r.level !== lv && r.metric === metric && r.window === window
+      && (r.level === '对接系统' ? r.target === sys : r.target.startsWith(sys + ' · ')));
   }
   function refreshLevel() {
     const lv = $('f-level').value;
@@ -77,15 +89,18 @@
     $('f-status').closest('tr').hidden = isNew || !rule;
     $('f-unit').textContent = ruleUnit($('f-metric').value);
     [...$('f-action').options].forEach(o => { o.disabled = lv !== '模型' && o.value.startsWith('熔断'); });
+    personalOpt.hidden = lv !== '人员';
+    if (lv !== '人员' && isPersonal()) { $('f-system').value = SYSTEMS.find(s => s.status === '启用').name; refillModules(''); refillUsers(''); }
     refreshParent();
   }
   function refreshParent() {
     const lv = $('f-level').value;
-    const p = findParent(lv, $('f-system').value, $('f-metric').value, $('f-window').value);
-    $('f-parent').textContent = lv === '模型' ? '模型层没有上层'
-      : lv === 'API' ? 'API 层没有上层，与调用方规则取最严'
-      : lv === '对接系统' ? '对接系统层没有上层（模型层单独限制）'
-      : p ? `对接系统「${p.target}」· ${ruleThreshold(p)}` : '无同指标同窗口的上层规则';
+    const related = relatedRules(lv, $('f-system').value, $('f-metric').value, $('f-window').value);
+    $('f-parent').textContent = lv === '模型' ? '资源层规则，对所有调用方生效'
+      : lv === 'API' ? '资源层规则，对所有调用方生效，与调用方规则取最严'
+      : isPersonal() ? '个人 Key 只受本层与资源层规则约束'
+      : related.length ? related.map(r => `${r.level}「${r.target}」· ${ruleThreshold(r)}`).join('；')
+      : '其他层没有同指标同窗口的规则';
   }
   function setEditable(on) {
     ['f-level', 'f-model', 'f-api', 'f-system', 'f-module', 'f-user', 'f-metric', 'f-window', 'f-threshold', 'f-action', 'f-note'].forEach(x => { $(x).disabled = !on; });
@@ -115,8 +130,6 @@
     if (data.action.startsWith('熔断') && lv !== '模型') { out.textContent = '保存被拒绝：熔断只能设置在模型层，请改为拒绝请求或仅告警。'; return; }
     const dup = ROUTE_RULES.find(r => r.id !== (rule ? rule.id : '') && r.level === lv && r.target === data.target && r.metric === data.metric && r.window === data.window);
     if (dup) { out.textContent = '保存被拒绝：同层级、同对象、同指标、同窗口已有规则，请编辑原规则。'; return; }
-    const p = findParent(lv, $('f-system').value, data.metric, data.window);
-    if (p && data.threshold > p.threshold) { out.textContent = `保存被拒绝：阈值超过对接系统「${p.target}」的 ${ruleThreshold(p)}。`; return; }
     if (isNew) {
       const n = Math.max(0, ...ROUTE_RULES.map(r => Number(r.id.slice(1)))) + 1;
       ROUTE_RULES.push({ id: 'r' + n, ...data, used: '—', status: '运行中' });

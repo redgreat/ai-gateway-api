@@ -6,8 +6,7 @@
   const mode = isNew ? 'edit' : (q.get('mode') || 'view');
   const $ = x => document.getElementById(x);
   const canEdit = (by('ry-demo-role') || {}).value === '平台管理员' && mode === 'edit';
-  const accessMap = { 'Python SDK': 'Python SDK', 'Java SDK': 'Java SDK', 'HTTP 直连（不做来源校验）': 'HTTP 直连' };
-  const kindOf = v => (v === '内部' ? '内部' : '外部');
+  const accessMap = { 'Python SDK': 'Python SDK', 'Java SDK': 'Java SDK', 'Python SDK / Java SDK': 'Python SDK / Java SDK', 'HTTP 直连（不做来源校验）': 'HTTP 直连' };
 
   $('sd-h1').textContent = isNew ? '新增系统' : '系统详情';
   $('sd-title').textContent = isNew ? '新增系统' : sys.name;
@@ -18,14 +17,22 @@
   if (sys) {
     $('s-code').value = sys.code;
     $('s-name').value = sys.name;
-    $('s-kind').value = sys.kind;
     $('s-owner').value = sys.owner;
     $('s-access').value = accessMap[sys.access] || 'HTTP 直连';
     $('s-min').value = sys.minSdk === '—' ? '' : sys.minSdk;
     $('s-status').value = sys.status;
-    $('s-keys').textContent = sys.keyBind;
+    const req = sys.requiredFields || [];
+    $('s-req-module').checked = req.includes('模块');
+    $('s-req-user').checked = req.includes('使用人');
   }
-  ['s-code', 's-name', 's-kind', 's-owner', 's-access', 's-min', 's-status'].forEach(x => { $(x).disabled = !canEdit || (x === 's-code' && !isNew); });
+  // 必传来源字段：HTTP 直连不做来源校验，契约勾选无效
+  function refreshContract() {
+    const http = $('s-access').value === 'HTTP 直连';
+    ['s-req-module', 's-req-user'].forEach(x => { $(x).disabled = http || !canEdit; });
+  }
+  $('s-access').addEventListener('change', refreshContract);
+  ['s-code', 's-name', 's-owner', 's-access', 's-min', 's-status'].forEach(x => { $(x).disabled = !canEdit || (x === 's-code' && !isNew); });
+  refreshContract();
   $('s-save').hidden = !canEdit;
 
   // 模块：来自日志，可补充登记名称与负责人
@@ -51,18 +58,18 @@
     const data = {
       code: $('s-code').value.trim(),
       name: $('s-name').value.trim(),
-      kind: $('s-kind').value,
       owner: $('s-owner').value.trim(),
       access: $('s-access').value === 'HTTP 直连' ? 'HTTP 直连（不做来源校验）' : $('s-access').value,
       minSdk: $('s-min').value.trim() || '—',
-      status: $('s-status').value
+      status: $('s-status').value,
+      requiredFields: $('s-access').value === 'HTTP 直连' ? [] : [$('s-req-module').checked && '模块', $('s-req-user').checked && '使用人'].filter(Boolean)
     };
     if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(data.code)) { out.textContent = '保存被拒绝：系统编码须为 2–32 位小写字母、数字或连字符。'; return; }
     if (!data.name || !data.owner) { out.textContent = '保存被拒绝：系统名称与负责人必填。'; return; }
     if (isNew && SYSTEMS.some(s => s.code === data.code)) { out.textContent = '保存被拒绝：系统编码已存在。'; return; }
     if (isNew && SYSTEMS.some(s => s.name === data.name)) { out.textContent = '保存被拒绝：系统名称已存在，规则按名称引用系统。'; return; }
     if (isNew) {
-      SYSTEMS.push({ ...data, sdk: data.access.startsWith('HTTP') ? '—' : '待上报', keyBind: '未绑定系统' });
+      SYSTEMS.push({ ...data, sdk: data.access.startsWith('HTTP') ? '—' : '待上报' });
       SYSTEM_MODULES[data.code] = [];
     } else {
       Object.assign(sys, data);

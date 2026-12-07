@@ -4,7 +4,7 @@
 <title>系统对接 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　应用与权限　/　系统对接</div><h1>系统对接</h1>
-  <p class="lead">登记已通过 Python 包或 Java jar 接入网关的业务系统。模块与使用人不在此预先定义，由 SDK 上报后出现在各系统的日志中。</p>
+  <p class="lead">登记已接入网关的业务系统及其接入契约（接入方式、SDK 版本、必传来源字段）。模块与使用人不在此预先定义，由 SDK 上报后出现在各系统的日志中。本页不绑定 Key，哪把 Key 被哪个系统调用，到调用日志里看。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
@@ -20,12 +20,14 @@
       <b>系统列表</b>
       <a class="ry-btn ry-btn--primary ry-btn--sm" href="system-detail.html?code=new" data-demo-roles="平台管理员">新增系统</a>
     </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>系统</th><th>归属</th><th>接入方式</th><th>SDK 版本</th><th>绑定 Key</th><th>已登记模块</th><th>日志未登记模块</th><th>状态</th><th>操作</th></tr></thead><tbody id="sys-rows"></tbody></table></div>
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>系统</th><th>负责人</th><th>接入方式</th><th>SDK 版本</th><th>必传来源字段</th><th>已登记模块</th><th>日志未登记模块</th><th>状态</th><th>操作</th></tr></thead><tbody id="sys-rows"></tbody></table></div>
     </div></div>
   </div></div></div>
   <h2>登记规则</h2>
   <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>系统登记</td><td>系统编码由平台登记，与 SDK 上报的系统标识一致；未登记的系统即使上报也不能绑定 Key，相关规则也无法设置。</td></tr>
+    <tr><td>系统登记</td><td>系统编码由平台登记，与 SDK 上报的系统标识一致。未登记的系统不能设置路由规则。本页不填归属。</td></tr>
+    <tr><td>接入契约</td><td>每个系统自行声明必传来源字段（模块、使用人），系统编码始终必传。调用上报的系统编码对上本系统时，按该契约校验。不在本页绑定 Key。</td></tr>
+    <tr><td>与 API Key 管理的分工</td><td>本页只维护系统信息和必传字段。Key 在「API Key 管理」签发。哪把 Key 被哪个系统调用，在调用日志里看。频率和费用在「路由策略」。</td></tr>
     <tr><td>模块与使用人</td><td>不预先定义，来自调用日志（近 30 天）。日志中新出现的模块显示为「未登记」，可在系统详情中补充名称与负责人。</td></tr>
     <tr><td>接入方式</td><td>Python 包、Java jar 使用 SDK 上报来源字段；HTTP 直连不做来源校验。详见 <a href="../spec/req9.html">业务系统调用包规范</a>。</td></tr>
   </tbody></table></div>
@@ -33,14 +35,14 @@
 <script>
 window.PCN_PAGE = {
   id: 'GW-SYS-01', scope: 'PC', ref: '《身份与用量》《运行与部署》',
-  coverage: '已对接业务系统的登记台账：系统编码、归属、接入方式、SDK 版本、绑定的 Key，以及日志中发现的模块与使用人概况。',
+  coverage: '已对接业务系统的登记台账：系统编码、负责人、接入方式、SDK 版本、必传来源字段，以及日志中发现的模块与使用人概况。本页不填归属，不绑定 Key。',
   sections: [
-    { title: '页面介绍', body: '系统是一套业务系统在网关侧的身份，由平台登记。系统下的模块和使用人来自 SDK 上报的调用日志，不需要人工逐个定义，避免与各系统自行命名不一致。' },
-    { title: '【行内】详情', body: '查看系统的基本信息、模块（来自日志）、使用人（来自日志）与绑定的 Key。平台管理员可编辑登记信息。' },
+    { title: '页面介绍', body: '系统是一套业务系统在网关侧的身份，由平台登记，并声明接入契约。系统下的模块和使用人来自 SDK 上报的调用日志。哪把 Key 被本系统用过，到调用日志里看，不在本页绑定。' },
+    { title: '【行内】详情', body: '查看系统的基本信息、接入契约、模块（来自日志）与使用人（来自日志）。平台管理员可编辑登记信息与契约。' },
     { title: '原型边界', body: '示例数据；不连接真实 SDK 上报与日志。' }
   ]
 };
 window.PCN_TAGS = {
-  'sys-register': { title: '登记与日志', body: '系统由平台登记，因为系统要绑定 Key 并做来源校验；模块与人员由日志得出，因为各系统的命名差异大、数量多。新模块出现时只标记「未登记」，不阻断调用。' }
+  'sys-register': { title: '登记与日志', body: '系统由平台登记并声明契约。调用上报了该系统编码时，按契约校验必传字段。模块与人员由日志得出。Key 与系统的对应关系也在日志里看，不在本页绑定。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/systems.js"></script><script src="../assets/js/page-notes.js"></script></html>

@@ -16,8 +16,8 @@
 
     <div class="ry-card"><div class="ry-card__head"><b>关停内容</b></div><div class="ry-card__body ry-card__body--flush">
       <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
-        <tr><td class="ry-cellname">层级<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="k-level"></select></td><td>应用、模块或人员。模型层不做关停，模型超限请使用路由规则中的熔断。</td></tr>
-        <tr><td class="ry-cellname">对象<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="k-target" required></td><td>填写「应用」「应用 · 模块」或「应用 · 模块 · 员工」，与路由规则中的对象写法一致。</td></tr>
+        <tr><td class="ry-cellname">层级<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="k-level"></select></td><td>对接系统、模块或人员。模型与 API 层不做关停，资源超限请使用路由规则中的熔断或拒绝；停用某把 Key 在「API Key 管理」操作。</td></tr>
+        <tr><td class="ry-cellname">对象<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="k-target" required></td><td>填写「系统」「系统 · 模块」「系统 · 使用人」或「员工（个人 Key）」，与路由规则中的对象写法一致；正式实现按结构化标识保存。</td></tr>
         <tr><td class="ry-cellname">关停原因<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="k-reason" required placeholder="如：离岗、疑似泄露、超出授权"></td><td>记入后台操作日志，并在路由策略列表中显示。</td></tr>
         <tr><td class="ry-cellname">生效方式</td><td>立即（秒级）</td><td>关停后该对象的新请求立即被拒绝；已开始的流式响应不中断，等待其自然结束。</td></tr>
         <tr><td class="ry-cellname">解除方式</td><td>由平台管理员恢复</td><td>恢复后，该对象按各层规则重新计数；不会因窗口重置而自动恢复。</td></tr>
@@ -31,7 +31,7 @@
 <script>
 window.PCN_PAGE = {
   id: 'GW-ROUTE-03', scope: 'PC', ref: '《运行与部署》',
-  coverage: '对应用、模块、人员立即关停与恢复；关停原因必填并记入后台操作日志。',
+  coverage: '对对接系统、模块、人员立即关停与恢复；关停原因必填并记入后台操作日志。',
   sections: [
     { title: '页面介绍', body: '立即关停是应急手段，用于离岗、疑似泄露等场景。它不是规则，不随窗口重置，只能由平台管理员解除。' },
     { title: '字段要求', body: '层级、对象、关停原因为必填；生效方式与解除方式为固定说明。' },

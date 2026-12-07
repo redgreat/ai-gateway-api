@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBMCP · 连接管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　DBMCP　/　连接管理</div><h1>连接管理</h1>
+  <p class="lead">DBMCP 的数据库连接。字段、测试和删除确认与现有 DBMCP 连接管理一致。密码只加密保存。哪把 Key 能连哪个库，在「权限分配」里设置。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>DBMCP</span><i>›</i><span>连接管理</span></div>
+        <h1 class="ry-title">连接管理<span class="ry-title__note">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn ry-btn--primary" id="conn-add" data-demo-roles="平台管理员">添加连接</button><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+    <div class="ry-filter"><div class="ry-filter__row">
+      <label class="ry-filter__item ry-filter__item--wide"><span>搜索</span><input class="ry-input" id="q" placeholder="按 ID / 名称 / 主机 / 库名搜索"></label>
+      <span class="ry-hint" id="conn-count"></span>
+      <output id="list-out" class="ry-hint"></output>
+    </div></div>
+    <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th><button type="button" class="ry-btn ry-btn--ghost ry-btn--sm" id="id-sort">ID ↑</button></th><th>名称</th><th>类型</th><th>主机</th><th>端口</th><th>数据库</th><th>用户名</th><th>密码</th><th>描述</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="conn-rows"></tbody></table></div>
+    </div></div>
+    <dialog id="conn-dialog"><div class="dlg-head"><div><h3 id="dlg-title">添加数据库连接</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div class="dlg-grid">
+        <label class="full">名称<input id="f-name" placeholder="如：生产 MySQL"></label>
+        <label>主机<input id="f-host" placeholder="127.0.0.1"></label>
+        <label>端口<input id="f-port" type="number" value="3306"></label>
+        <label>类型<select id="f-type"><option value="mysql">MySQL</option><option value="postgresql">PostgreSQL</option><option value="mssql">SQL Server</option></select></label>
+        <label>数据库名<input id="f-db"></label>
+        <label>用户名<input id="f-user"></label>
+        <label>密码<input id="f-pass" type="password" autocomplete="new-password"></label>
+        <label class="full">描述（可选）<input id="f-desc" placeholder="连接用途说明"></label>
+        <output id="test-out" class="full"></output>
+        <output id="conn-out" class="full"></output>
+        <div class="dlg-actions full"><button type="button" id="conn-test">测试连接</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="conn-save">保存</button></div>
+      </div>
+    </dialog>
+    <dialog id="conn-delete"><div class="dlg-head"><div><h3>确认删除数据库连接</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div id="del-body"></div>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="conn-del-ok">确认删除</button></div>
+    </dialog>
+  </div></div></div>
+  <h2>页面规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>连接字段</td><td>名称、主机、端口、类型（MySQL / PostgreSQL / SQL Server）、数据库名、用户名、密码、描述。换类型时端口改成该类型默认端口：3306、5432、1433。</td></tr>
+    <tr><td>密码</td><td>列表固定显示「已加密」。编辑时留空表示不改密码。新建必须填写。</td></tr>
+    <tr><td>测试</td><td>表单里可先测试再保存。列表行上的测试用已保存的连接信息，不要求再输入密码。</td></tr>
+    <tr><td>删除</td><td>先给出影响：删除连接本身，并删除 Key 上指向它的授权。应用调用日志里的历史记录保留，只解除关联。</td></tr>
+  </tbody></table></div>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-DB-CONN', scope: 'PC', ref: '《工具与技能》',
+  coverage: 'DBMCP 连接管理：搜索、按 ID 排序、测试、新增、编辑、删除确认。类型为 MySQL、PostgreSQL、SQL Server。',
+  sections: [
+    { title: '页面介绍', body: '照现有 DBMCP 连接管理页面。权限不放在本页，放到同服务的权限分配，对象是网关 API Key。' }
+  ]
+};
+</script></main>
+<script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/db-mcp-data.js"></script><script src="../assets/js/db-connections.js"></script><script src="../assets/js/page-notes.js"></script></html>

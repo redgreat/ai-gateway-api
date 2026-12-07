@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBMCP · 权限分配 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　DBMCP　/　权限分配</div><h1>权限分配</h1>
+  <p class="lead">给已经签发的 API Key 分配数据库连接。级别只有只读、读写、DDL。没授权的库不能访问。来源 IP 白名单也在本页设置。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>DBMCP</span><i>›</i><span>权限分配</span></div>
+        <h1 class="ry-title">权限分配<span class="ry-title__note">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn ry-btn--primary" id="perm-add" data-demo-roles="平台管理员">授权连接</button><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+    <div class="ry-filter"><div class="ry-filter__row">
+      <label class="ry-filter__item ry-filter__item--wide"><span>搜索</span><input class="ry-input" id="q" placeholder="按 Key 名称 / 指纹 / 连接名搜索"></label>
+      <label class="ry-filter__item"><span>级别</span><select class="ry-input" id="lv"><option value="all">全部级别</option><option value="readonly">只读</option><option value="readwrite">读写</option><option value="ddl">DDL</option></select></label>
+      <span class="ry-hint" id="perm-count"></span>
+    </div></div>
+    <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>API Key</th><th>类型</th><th>Key 状态</th><th>授权连接</th><th>来源 IP 白名单</th><th>操作</th></tr></thead><tbody id="perm-rows"></tbody></table></div>
+    </div></div>
+    <dialog id="grant-dialog"><div class="dlg-head"><div><h3>为 Key 分配数据库权限</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div class="dlg-grid">
+        <label class="full">API Key<select id="grant-key"></select></label>
+        <label class="full">搜索连接<input id="conn-q" placeholder="按 ID 或名称搜索连接"></label>
+        <div class="full" id="grant-conns"></div>
+        <output id="grant-out" class="full"></output>
+        <div class="dlg-actions full"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="grant-save">确认授权</button></div>
+      </div>
+    </dialog>
+    <dialog id="detail-dialog"><div class="dlg-head"><div><h3>Key 的连接授权</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <p id="detail-key"></p>
+      <div id="detail-list"></div>
+      <h3 style="font-size:14px;margin:14px 0 6px">来源 IP 白名单</h3>
+      <p class="ry-hint">不添加表示本服务不额外限制。添加后只有命中的地址能调用本服务，并且还要满足这把 Key 在「API Key 管理」里的来源 IP。不要填 0.0.0.0/0。</p>
+      <div class="dlg-grid">
+        <label>网段<input id="wl-cidr" placeholder="10.20.0.0/16 或 10.0.0.8"></label>
+        <label>说明<input id="wl-desc" placeholder="如办公网"></label>
+      </div>
+      <button type="button" class="ry-btn ry-btn--sm" id="wl-add" data-demo-roles="平台管理员">添加白名单</button>
+      <output id="wl-out"></output>
+      <div id="wl-list"></div>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button><button type="button" id="detail-grant" data-demo-roles="平台管理员">继续授权</button></div>
+    </dialog>
+  </div></div></div>
+  <h2>页面规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>默认拒绝</td><td>没授过的连接不能访问，没有默认库。搜索连接名称、主机或库名后再勾选。</td></tr>
+    <tr><td>只读</td><td>只允许 SELECT、SHOW、DESCRIBE、EXPLAIN、WITH。INSERT、UPDATE、DELETE 以及任何 DDL 都拒绝。先去掉注释再判断，避免用注释把写语句伪装成查询。</td></tr>
+    <tr><td>读写</td><td>允许改数据，仍拒绝 CREATE、DROP、ALTER、TRUNCATE、RENAME。不允许 GRANT、REVOKE。</td></tr>
+    <tr><td>DDL</td><td>在读写之上允许改表结构。仍然不允许 GRANT、REVOKE。同一连接只保留一条级别，在管理里直接改。</td></tr>
+    <tr><td>来源 IP 白名单</td><td>按这把 Key 在本服务再限一层来源。不填则只看 API Key 上的来源 IP；填了则两边都要命中。0.0.0.0/0 不接受。</td></tr>
+    <tr><td>日志</td><td>SQL 调用记在「应用调用日志」。授权的新增、修改、删除记在「后台操作日志」。这里不单开日志页。</td></tr>
+  </tbody></table></div>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-DB-PERM', scope: 'PC', ref: '《工具与技能》',
+  coverage: '按 API Key 分配数据库连接。级别只有只读、读写、DDL。可搜索连接，并按 Key 设置来源 IP 白名单。未授权连接默认拒绝。',
+  sections: [
+    { title: '页面介绍', body: '搜索并勾选连接，选只读、读写或 DDL。只读不能改数据和结构，读写不能改结构。来源 IP 白名单写在本页，不填则只看 API Key 上的来源 IP。' }
+  ]
+};
+</script></main>
+<script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/db-mcp-data.js"></script><script src="../assets/js/db-permissions.js"></script><script src="../assets/js/page-notes.js"></script></html>

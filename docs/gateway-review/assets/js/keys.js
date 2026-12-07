@@ -1,24 +1,23 @@
 (() => {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ownerText = o => `${o.kind} · ${o.name}`;
+  const typeText = t => (t === '模型' ? '模型' : '内部服务');
   function render() {
-    document.querySelectorAll('[data-type]').forEach(section => {
-      const body = section.querySelector('.key-rows');
-      body.replaceChildren();
-      API_KEYS.filter(k => k.type === section.dataset.type).forEach(k => {
-        const g = keyGroupByName(k.group);
-        const ratio = g ? g.base.toFixed(1) + '×' + (g.special.length ? '（含 ' + g.special.length + ' 条特殊倍率）' : '') : '—';
-        const tr = body.insertRow();
-        tr.innerHTML =
-          `<td class="ry-cellname">${esc(k.name)}<br><small class="ry-hint">${esc(k.fp)}</small></td>` +
-          `<td>${esc(ownerText(k.owner))}</td><td>${esc(k.group)}</td><td>${esc(ratio)}</td>` +
-          `<td>${k.budget ? '¥' + Number(k.budget).toLocaleString('en-US') : '不设'} / ${esc(k.used)}</td>` +
-          `<td>${esc(k.expiry)}</td><td><span class="ry-tag ry-tag--ok">${esc(k.status)}</span></td>` +
-          `<td><a class="ry-btn ry-btn--sm ry-btn--ghost" href="api-key-detail.html?id=${k.id}&mode=view">详情</a> ` +
-          `<a class="ry-btn ry-btn--sm ry-btn--ghost" href="api-key-detail.html?id=${k.id}&mode=edit" data-demo-roles="平台管理员,应用负责人">编辑</a></td>`;
-      });
-      if (!body.rows.length) body.innerHTML = '<tr><td colspan="8" class="ry-hint">暂无该类型的 Key。</td></tr>';
+    const body = document.getElementById('key-rows');
+    body.replaceChildren();
+    API_KEYS.forEach(k => {
+      const tr = body.insertRow();
+      tr.innerHTML =
+        `<td class="ry-cellname">${esc(k.name)}<br><small class="ry-hint">${esc(k.fp)}</small></td>` +
+        `<td>${esc(typeText(k.type))}</td>` +
+        `<td>${esc(k.customer || (k.owner && k.owner.kind === '外部客户' ? k.owner.name : '') || '不绑定')}</td>` +
+        `<td>${esc(k.used)}</td>` +
+        `<td>${k.expiry === '无限期' || !k.expiry ? '<span class="ry-tag ry-tag--warn">无限期</span>' : esc(k.expiry)}</td>` +
+        `<td><span class="ry-tag ${k.status === '启用' ? 'ry-tag--ok' : 'ry-tag--muted'}">${esc(k.status)}</span></td>` +
+        `<td><a class="ry-btn ry-btn--sm ry-btn--ghost" href="api-key-detail.html?id=${k.id}&mode=view">详情</a> ` +
+        `<a class="ry-btn ry-btn--sm ry-btn--ghost" href="api-key-detail.html?id=${k.id}&mode=edit" data-demo-roles="平台管理员,应用负责人">编辑</a></td>`;
     });
+    if (!body.rows.length) body.innerHTML = '<tr><td colspan="7" class="ry-hint">暂无 Key。</td></tr>';
+    document.dispatchEvent(new CustomEvent('gw-list-changed'));
   }
   document.addEventListener('demo-role-changed', render);
   render();

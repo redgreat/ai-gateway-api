@@ -12,7 +12,8 @@
         <label class="ry-field"><span class="ry-field__label">协议</span><select class="ry-input" name="proto"><option>OpenAI Compatible</option><option>私有协议</option><option>待适配</option></select></label>
         <label class="ry-field full"><span class="ry-field__label">Base URL</span><input class="ry-input" name="endpoint" required placeholder="https://"></label>
         <label class="ry-field full" id="apikey-field"><span class="ry-field__label">API KEY</span><input class="ry-input" type="password" name="apikey" required placeholder="输入后始终隐藏并加密保存"></label>
-        <label class="ry-field full ry-switch-field"><input type="checkbox" name="enabled" checked><span>启用此渠道</span></label>
+        <label class="ry-field"><span class="ry-field__label">计费口径</span><select class="ry-input" name="billing"><option>按 Token 结算</option><option>预付套餐</option><option>包月</option><option>按量付费</option></select></label>
+        <div class="ry-field"><span class="ry-field__label">管理状态</span><output class="ry-hint">保存后为「待验证」，在详情页测试连接成功后再启用</output></div>
         <div class="ry-actions-row full">
           <button type="submit" class="ry-btn ry-btn--primary">保存</button>
           <a href="vendors.html" class="ry-btn">取消</a>
@@ -33,14 +34,25 @@ window.VENDOR_NEW_SECRET_DEMO = { current: 'demo cipher text, not a real credent
 document.getElementById('vendor-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
-  const out = form.querySelector('output');
+  const out = form.querySelector('.ry-actions-row + output');
+  const name = form.name.value.trim();
+  if (VENDORS.some(v => v.name === name)) { out.textContent = '保存被拒绝：渠道名称已存在。'; return; }
+  const id = 'vendor-' + String(Math.max(0, ...VENDORS.map(v => Number(v.id.split('-')[1]) || 0)) + 1).padStart(2, '0');
+  VENDORS.push({
+    id, name, proto: form.proto.value, endpoint: form.endpoint.value.trim(), secretRef: 'ref-' + id, status: '待验证', tested: false,
+    health: { score: null, status: '未探测', tagCls: 'ry-tag--muted', window: '尚未通过连通性测试', latency: '—', lastProbe: '—', lastFail: '—' },
+    usage: { billing: form.billing.value, left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
+    upstream: []
+  });
+  saveVendors();
+  form.querySelector('button[type=submit]').disabled = true;
   const field = document.getElementById('apikey-field');
   field.innerHTML = '<span class="ry-field__label">API KEY</span>' +
     '<div class="ry-kv-inline"><code>\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022</code>' +
     '<button type="button" class="ry-btn ry-btn--sm ry-btn--ghost secret-reveal" data-secret-ref="current">\u663e\u793a</button>' +
     '<span class="ry-tag ry-tag--ok" style="margin-left:4px">\u5df2\u52a0\u5bc6\u4fdd\u5b58</span></div>' +
     '<p class="ry-hint" style="margin:6px 0 0">\u9ed8\u8ba4\u9690\u85cf\u3002\u70b9\u51fb\u201c\u663e\u793a\u201d\u9700\u5148\u8f93\u5165\u767b\u5f55\u5bc6\u7801\u9a8c\u8bc1\uff0c\u9a8c\u8bc1\u901a\u8fc7\u540e\u4ec5\u672c\u6b21\u663e\u793a\u4e00\u6b21\uff0c\u8be5\u64cd\u4f5c\u8bb0\u5165\u5ba1\u8ba1\u65e5\u5fd7\u3002</p>';
-  out.textContent = '\u5df2\u4fdd\u5b58\u4e3a\u5f85\u9a8c\u8bc1\u6e20\u9053\uff0cAPI KEY \u5df2\u52a0\u5bc6\u5165\u5e93\uff0c\u9875\u9762\u4e0d\u518d\u56de\u663e\u660e\u6587\u3002';
+  out.innerHTML = '已保存为待验证渠道，API KEY 已加密入库，页面不再回显明文。 <a href="vendor-detail.html?id=' + id + '&mode=edit">去详情页测试连接并启用 →</a>　<a href="vendors.html">返回渠道列表 →</a>';
 });
 const dlg = document.getElementById('secret-dialog');
 let pendingBtn = null;
@@ -65,9 +77,9 @@ window.PCN_PAGE = {
   id: 'GW-VENDOR-03', scope: 'PC', ref: '《模型接入》',
   coverage: '登记新渠道的端点与 API KEY；保存后为待验证渠道，进入渠道列表。',
   sections: [
-    { title: '字段要求', body: '渠道名称（必填，文本）；协议（下拉单选：OpenAI Compatible / 私有协议 / 待适配，决定请求转换方式）；Base URL（必填，上游端点）；API KEY（必填，输入后加密保存、页面不回显）；启用（默认开）。' },
-    { title: '保存结果', body: '保存后进入渠道列表为待验证状态，之后在详情页执行连通性测试并登记上游模型清单。可用条件/权限：仅平台管理员。' },
+    { title: '字段要求', body: '渠道名称（必填，全局唯一）；协议（下拉单选：OpenAI Compatible / 私有协议 / 待适配，决定请求转换方式）；Base URL（必填，上游端点）；API KEY（必填，输入后加密保存、页面不回显）；计费口径（下拉单选，供费用对账匹配）。' },
+    { title: '保存结果', body: '保存后进入渠道列表为「待验证」状态，不参与调度；之后在详情页执行连通性测试，成功后把管理状态改为启用，并登记上游模型清单。可用条件/权限：仅平台管理员。' },
     { title: '原型边界', body: '示例交互，不真实保存或加密。' }
   ]
 };
-</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/vendors-data.js"></script><script src="../assets/js/page-notes.js"></script></html>

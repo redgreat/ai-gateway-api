@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitMCP · 仓库管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　GitMCP　/　仓库管理</div><h1>仓库管理</h1>
+  <p class="lead">GitMCP 的仓库登记。新建时直接填写 Git 账号和密码。访问仓库的 Key 不在这里签发，到「权限分配」从 API Key 列表里授权。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>GitMCP</span><i>›</i><span>仓库管理</span></div>
+        <h1 class="ry-title">仓库管理<span class="ry-title__note">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn ry-btn--primary" id="repo-add" data-demo-roles="平台管理员">添加仓库</button><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+    <div class="ry-filter"><div class="ry-filter__row">
+      <label class="ry-filter__item ry-filter__item--wide"><span>搜索</span><input class="ry-input" id="q" placeholder="按名称 / URL / 描述搜索"></label>
+      <label class="ry-filter__item"><span>状态</span><select class="ry-input" id="st"><option value="all">全部状态</option><option value="enabled">启用</option><option value="disabled">停用</option></select></label>
+      <span class="ry-hint" id="repo-count"></span>
+      <output id="list-out" class="ry-hint"></output>
+    </div></div>
+    <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称</th><th>URL</th><th>主分支</th><th>Git 账号</th><th>密码</th><th>写/推送</th><th>状态</th><th>最近拉取</th><th>操作</th></tr></thead><tbody id="repo-rows"></tbody></table></div>
+    </div></div>
+    <dialog id="repo-dialog"><div class="dlg-head"><div><h3 id="dlg-title">添加仓库</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div class="dlg-grid">
+        <label>仓库名称<input id="f-name" placeholder="如 my-project-backend"></label>
+        <label class="full">Git Clone URL<input id="f-url" placeholder="https://gitlab.example.com/group/repo.git"></label>
+        <label>主分支<input id="f-branch" value="main"></label>
+        <label>Git 账号<input id="f-user" placeholder="GitLab / GitHub 用户名，公开仓库可空" autocomplete="off"></label>
+        <label>Git 密码<input id="f-pass" type="password" placeholder="编辑时留空则不修改" autocomplete="new-password"></label>
+        <label class="full">描述<input id="f-desc" placeholder="可选"></label>
+        <label><input type="checkbox" id="f-enabled" checked> 启用</label>
+        <label><input type="checkbox" id="f-write"> 允许写入</label>
+        <label><input type="checkbox" id="f-push"> 允许推送</label>
+        <p class="full ry-hint">允许写入或推送会放开仓库修改，请单独确认后再开。</p>
+        <output id="repo-out" class="full"></output>
+        <div class="dlg-actions full"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="repo-save">保存</button></div>
+      </div>
+    </dialog>
+    <dialog id="repo-delete"><div class="dlg-head"><div><h3>删除仓库</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <p>确定删除「<b id="del-name"></b>」？已分配给 Key 的仓库授权会一起去掉。</p>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="repo-del-ok">删除</button></div>
+    </dialog>
+  </div></div></div>
+  <h2>页面规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>账号密码</td><td>建仓库时直接填写 Git 账号和密码，不单独做凭据页。公开仓库两项都留空。密码只存是否已设置，列表不回显；编辑时留空表示不改。</td></tr>
+    <tr><td>写和推送</td><td>默认关闭。仓库本身不允许写或推送时，Key 即使被授了读写，也不能越过仓库开关。</td></tr>
+    <tr><td>拉取</td><td>只对启用仓库拉取。停用仓库保留配置，不再更新本地缓存。</td></tr>
+    <tr><td>日志</td><td>拉取和后续 Git 调用记在「应用调用日志」。GitMCP 不再单独做审计日志页。</td></tr>
+  </tbody></table></div>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-GIT-REPO', scope: 'PC', ref: '《工具与技能》',
+  coverage: 'GitMCP 仓库列表：名称、URL、主分支、Git 账号、密码是否已设置、写/推送、状态、最近拉取。账号密码在新建和编辑时填写。',
+  sections: [
+    { title: '页面介绍', body: '没有单独的凭据管理。建仓库时填写 Git 账号和密码。Key 不在本页签发，授权在权限分配页。' },
+    { title: '日志', body: '不另建审计日志菜单。Git 调用记在应用调用日志。' }
+  ]
+};
+</script></main>
+<script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/git-mcp-data.js"></script><script src="../assets/js/git-repos.js"></script><script src="../assets/js/page-notes.js"></script></html>

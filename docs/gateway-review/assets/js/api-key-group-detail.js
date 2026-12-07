@@ -6,9 +6,10 @@
   const mode = isNew ? 'edit' : (q.get('mode') || 'view');
   const $ = x => document.getElementById(x);
   const canEdit = ($('ry-demo-role') || {}).value === '平台管理员' && mode === 'edit';
+  // 目录：模型取「模型」页已发布的别名；已停用别名若仍在本分组中，保留显示以便移除
   const CATALOG = {
-    '模型': ['chat-default', 'vision-default'],
-    '对外服务': ['DB MCP · 报表库查询', '库查询 API', '企业数据 · 企业查询', '拜访摘要（托管技能）']
+    get '模型'() { return [...new Set([...resourceCatalog('模型'), ...(group && group.type === '模型' ? group.resources : [])])]; },
+    get '对外服务'() { return resourceCatalog('对外服务'); }
   };
   let type = group ? group.type : (q.get('type') || '模型');
   let special = group ? group.special.map(x => ({ ...x })) : [];
@@ -39,8 +40,10 @@
     const tbody = list.querySelector('tbody');
     CATALOG[type].forEach(res => {
       const sp = special.find(x => x.res === res);
+      const m = type === '模型' && window.modelByAlias ? modelByAlias(res) : null;
+      const stale = type === '模型' && (!m || m.status !== '已发布');
       const tr = tbody.insertRow();
-      tr.innerHTML = `<td><input type="checkbox" ${selected.includes(res) ? 'checked' : ''} ${canEdit ? '' : 'disabled'}></td><td>${res}</td><td>${sp ? sp.ratio.toFixed(1) + '×（特殊）' : (Number($('g-base').value) || 1).toFixed(1) + '×（分组）'}</td>`;
+      tr.innerHTML = `<td><input type="checkbox" ${selected.includes(res) ? 'checked' : ''} ${canEdit ? '' : 'disabled'}></td><td>${res}${stale ? ` <span class="ry-tag ry-tag--warn">${m ? m.status : '已删除'} · 请移除</span>` : ''}</td><td>${sp ? sp.ratio.toFixed(1) + '×（特殊）' : (Number($('g-base').value) || 1).toFixed(1) + '×（分组）'}</td>`;
       tr.querySelector('input').addEventListener('change', e => {
         selected = e.target.checked ? [...new Set([...selected, res])] : selected.filter(x => x !== res);
         renderResources();
@@ -85,6 +88,10 @@
     if (!(base >= 0.1)) { out.textContent = '保存被拒绝：调用倍率不小于 0.1。'; return; }
     if (!selected.length) { out.textContent = '保存被拒绝：至少选择一项可用资源。'; return; }
     if (special.some(x => !(x.ratio >= 0.1))) { out.textContent = '保存被拒绝：特殊倍率不小于 0.1。'; return; }
+    const stale = type === '模型' ? selected.filter(r => !resourceCatalog('模型').includes(r)) : [];
+    if (stale.length) { out.textContent = `保存被拒绝：${stale.join('、')} 不是已发布的模型别名，请取消勾选。`; return; }
+    const terr = groupTransitionError(group, $('g-status').value);
+    if (terr) { out.textContent = '保存被拒绝：' + terr; return; }
     const data = { name, type, base, order: Number($('g-order').value) || 1, status: $('g-status').value, resources: [...selected], special: special.filter(x => selected.includes(x.res)) };
     if (group) Object.assign(group, data);
     else KEY_GROUPS.push({ id: 'g' + (Math.max(0, ...KEY_GROUPS.map(g => Number(g.id.slice(1)))) + 1), ...data });

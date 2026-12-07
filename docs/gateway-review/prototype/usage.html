@@ -1,42 +1,169 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>调用明细 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css"><header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header><main><div class="console">
-    <div class="ry-head" style="padding:0 0 10px">
-      <div class="ry-head__main">
-        <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>调用明细</span></div>
-        <h1 class="ry-title">调用明细<span class="ry-title__note">应用负责人</span></h1>
-      </div>
-      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型调用日志 · 企业 AI 网关</title>
+<link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/ui-v2-common.css">
+<link rel="stylesheet" href="../assets/ui-v2-pc-common.css">
+<link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header>
+<main>
+<div class="console">
+  <div class="ry-head" style="padding:0 0 10px">
+    <div class="ry-head__main">
+      <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>模型调用日志</span></div>
+      <h1 class="ry-title">模型调用日志<span class="ry-title__note">应用负责人</span></h1>
+      <p class="ry-subtitle">各业务系统把模型调用上传到网关。本页按人员、会话和一次运行查看，只记模型，不记 MCP 和别的对外服务。</p>
     </div>
-      <div class="ry-card"><div class="ry-card__head">
-        <div class="ry-filter__row" style="margin:0">
-          <label class="ry-filter__item"><span>使用系统</span><select class="ry-input" id="u-system"><option>全部</option><option>CRM</option><option>示例科技</option><option>个人助手（未上报）</option></select></label>
-          <label class="ry-filter__item"><span>使用模块</span><select class="ry-input" id="u-module"><option>全部</option><option>visit_summary</option><option>lead_extract</option><option value="未传">未传来源字段</option></select></label>
-          <label class="ry-filter__item"><span>使用人</span><select class="ry-input" id="u-user"><option>全部</option><option>U001</option><option>U002</option><option>张三（Key 绑定）</option></select></label>
-        </div>
-        <button id="export-usage" class="ry-btn ry-btn--primary ry-btn--sm">导出明细</button>
-      </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="调用详情"><thead><tr><th>请求</th><th>调用来源<button type="button" class="pcn-tag" data-pcn-tag="u-origin">01 来源字段</button></th><th>类型 / 资源</th><th>用量</th><th>费用</th><th>结果</th><th>操作</th></tr></thead><tbody id="usage-rows">
-        <tr data-system="CRM" data-module="visit_summary" data-user="U001" data-note="来源字段：系统=CRM · 模块=visit_summary · 使用人=U001 · trace_id=trace-8f21ac；附件清单：visit-8821.m4a（12.4 MB，仅存名称/类型/大小/引用，附件内容不入日志）；扩展字段 biz=visit · step=summary 已全量入库。"><td>REQ-1043</td><td><div class="ry-origin"><b>CRM</b><span>visit_summary · U001</span><code>trace-8f21ac</code></div></td><td>MCP · DB 查询</td><td>1 次</td><td>¥0.00 · 内部免费</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-system="CRM" data-module="visit_summary" data-user="U001" data-note="来源字段：系统=CRM · 模块=visit_summary · 使用人=U001 · trace_id=trace-8f21ac；扩展字段 biz=visit · step=summary 已全量入库；附件清单为空。"><td>REQ-1042</td><td><div class="ry-origin"><b>CRM</b><span>visit_summary · U001</span><code>trace-8f21ac</code></div></td><td>模型 · chat-default</td><td>1,000 入 / 200 出</td><td>成本 ¥0.01 · 内部分摊</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-system="CRM" data-module="lead_extract" data-user="U002" data-note="来源字段：系统=CRM · 模块=lead_extract · 使用人=U002 · trace_id=trace-02e9d4；流中断按已产出 Token 预估入账并标记待核对。"><td>REQ-1041</td><td><div class="ry-origin"><b>CRM</b><span>lead_extract · U002</span><code>trace-02e9d4</code></div></td><td>模型 · chat-default</td><td class="ry-hint">待核对</td><td class="ry-hint">待核对</td><td><span class="ry-tag ry-tag--warn">流中断</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-system="示例科技" data-module="" data-user="" data-note="外部应用未传来源字段：归属按 Key 绑定（示例科技 · gw_••••B34）判定并计费，不影响请求执行；模块与人员维度记为未传。"><td>REQ-1040</td><td><div class="ry-origin"><b>示例科技</b><span>未传来源字段</span><code>—</code></div></td><td>模型 · chat-default</td><td>800 入 / 150 出</td><td>¥0.009 · 外部销售额</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-system="个人助手（未上报）" data-module="" data-user="张三（Key 绑定）" data-note="个人 Key：经 WorkBuddy 自定义模型接入，未传系统/模块/使用人字段；三个字段不校验、原样留痕，调用归属按签发绑定的员工（U0009 张三）计入人员维度。"><td>REQ-1039</td><td><div class="ry-origin"><b>张三 · 个人助手</b><span>未传系统 / 模块 · gw_••••C56</span><code>—</code></div></td><td>模型 · chat-default</td><td>1,200 入 / 300 出</td><td>成本 ¥0.02 · 内部分摊</td><td><span class="ry-tag ry-tag--ok">成功</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-      </tbody></table></div>
-      </div></div>
-      <dialog id="export-dialog" aria-label="导出明细"><div class="dlg-head"><div><h3>导出明细</h3></div><div><button type="button" class="help" data-help="导出明细" data-help-text="按当前筛选与账号数据范围生成导出任务；时间范围单选，格式 CSV / Excel 单选。任务完成后在导出中心下载，明细中的来源字段与附件清单一并导出，附件内容仍不包含。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div><form id="export-form" class="dlg-grid"><label>时间范围<select name="range"><option>近 7 天</option><option>近 30 天</option><option>上个自然月</option></select></label><label>格式<select name="fmt"><option>CSV</option><option>Excel</option></select></label><div class="dlg-actions full"><button type="submit">生成导出任务</button></div></form></dialog>
+    <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
   </div>
+
+  <div class="ry-card"><div class="ry-card__body">
+    <div class="ry-filter__row">
+      <label class="ry-filter__item"><span>来源系统</span>
+        <select class="ry-input" id="u-system"><option value="">全部系统</option><option>CRM</option><option>报表服务</option><option>示例科技</option></select>
+      </label>
+      <label class="ry-filter__item"><span>人员</span>
+        <select class="ry-input" id="u-person"><option value="">全部人员</option><option>未加入人员</option><option>付波</option><option>朱广修</option><option>崔超平</option></select>
+      </label>
+      <label class="ry-filter__item"><span>能力</span>
+        <input class="ry-input" id="u-cap" placeholder="如 assistant.chat">
+      </label>
+      <label class="ry-filter__item"><span>状态</span>
+        <select class="ry-input" id="u-status"><option value="">全部状态</option><option>成功</option><option>失败</option><option>处理中</option></select>
+      </label>
+      <label class="ry-filter__item"><span>人工评价</span>
+        <select class="ry-input" id="u-review"><option value="">全部</option><option value="pending">待评价</option><option value="done">已评价</option></select>
+      </label>
+      <label class="ry-filter__item"><span>开始时间</span><input class="ry-input" id="u-from" type="datetime-local"></label>
+      <label class="ry-filter__item"><span>结束时间</span><input class="ry-input" id="u-to" type="datetime-local"></label>
+      <label class="ry-filter__item" style="min-width:280px"><span>关键字</span>
+        <input class="ry-input" id="u-kw" placeholder="TraceId / RunId / 幂等键 / 请求文本 / 会话名">
+      </label>
+      <div class="ry-filter__item" style="align-self:end">
+        <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="u-query">查询</button>
+        <button type="button" class="ry-btn ry-btn--sm" id="u-reset">重置</button>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="ry-kpi-grid" style="grid-template-columns:repeat(5,1fr)">
+    <div class="ry-kpi-card"><span class="ry-kpi-card__label">链路总数</span><b class="ry-kpi-card__value" id="sum-total">0</b></div>
+    <div class="ry-kpi-card"><span class="ry-kpi-card__label">成功 / 失败</span><b class="ry-kpi-card__value" id="sum-sf">0 / 0</b></div>
+    <div class="ry-kpi-card"><span class="ry-kpi-card__label">平均耗时</span><b class="ry-kpi-card__value" id="sum-avg">0 s</b></div>
+    <div class="ry-kpi-card"><span class="ry-kpi-card__label">Token 总量</span><b class="ry-kpi-card__value" id="sum-token">0</b></div>
+    <div class="ry-kpi-card"><span class="ry-kpi-card__label">待人工评价</span><b class="ry-kpi-card__value" id="sum-review">0</b></div>
+  </div>
+
+  <div class="ry-card"><div class="ry-card__head"><b>上传上来的模型调用</b><span class="ry-hint">点一行看请求、返回和阶段。费用在「费用明细」。</span></div>
+    <div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table" id="usage-table"><thead><tr>
+        <th>时间 / 人员</th><th>会话 / 能力</th><th>状态</th><th>总耗时</th><th>模型耗时</th><th>Token</th><th>质量评价</th>
+      </tr></thead><tbody id="usage-rows">
+        <tr data-system="CRM" data-person="未加入人员" data-cap="assistant.chat" data-status="成功" data-review="pending" data-time="2026-12-07T16:40:58" data-ms="296" data-model-ms="0" data-calls="0" data-in="0" data-out="0" data-search="企业信息查询 assistant.chat tr-8f21ac00 run-1043 查一下这家公司的工商信息" data-model="chat-default" data-trace="tr-8f21ac00" data-run="run-1043" data-idem="crm-visit-8821" data-request="查一下这家公司的工商信息，并给出联系人建议。" data-response="已返回企业摘要。本次未实际调用模型，命中会话缓存。" data-timeline="接入 18 ms → 读取上传日志 40 ms → 模型 0 ms（缓存命中）">
+          <td><div>12/07 16:40:58</div><div class="ry-hint">未加入人员 · CRM</div></td>
+          <td><div class="ry-cellname">企业信息查询</div><div class="ry-hint">assistant.chat · tr-8f21ac</div></td>
+          <td><span class="ry-tag ry-tag--ok">成功</span></td>
+          <td>296 ms</td>
+          <td>0 ms<div class="ry-hint">0 次调用</div></td>
+          <td>0<div class="ry-hint">入 0 / 出 0</div></td>
+          <td class="ry-hint">待评价</td>
+        </tr>
+        <tr data-system="CRM" data-person="付波" data-cap="assistant.chat" data-status="成功" data-review="pending" data-time="2026-12-04T18:31:00" data-ms="7360" data-model-ms="7330" data-calls="2" data-in="2577" data-out="712" data-search="日报总结 2026-12-04 assistant.chat tr-a31c90ab run-2201 把今天的拜访整理成日报" data-model="chat-default" data-trace="tr-a31c90ab" data-run="run-2201" data-idem="crm-daily-1204-fu" data-request="把今天的拜访整理成日报，保留客户原话里的下一步动作。" data-response="已生成日报：拜访 3 家，待跟进 2 项。" data-timeline="接入 22 ms → 模型 4.10 s（草拟）→ 模型 3.23 s（收束）">
+          <td><div>12/04 18:31:00</div><div class="ry-hint">付波 · CRM</div></td>
+          <td><div class="ry-cellname">日报总结 2026-12-04</div><div class="ry-hint">assistant.chat · tr-a31c90</div></td>
+          <td><span class="ry-tag ry-tag--ok">成功</span></td>
+          <td>7.36 s</td>
+          <td>7.33 s<div class="ry-hint">2 次调用</div></td>
+          <td>3,289<div class="ry-hint">入 2,577 / 出 712</div></td>
+          <td class="ry-hint">待评价</td>
+        </tr>
+        <tr data-system="CRM" data-person="朱广修" data-cap="daily.draft" data-status="成功" data-review="done" data-time="2026-12-02T09:28:15" data-ms="1020" data-model-ms="1000" data-calls="1" data-in="1244" data-out="380" data-search="日报草稿 2026-12-01 daily.draft tr-09e21c44 run-1882 按昨日拜访写一版草稿" data-model="chat-default" data-trace="tr-09e21c44" data-run="run-1882" data-idem="crm-draft-1201-zhu" data-request="按昨日拜访写一版日报草稿。" data-response="草稿已写好，待本人确认后提交。" data-timeline="接入 16 ms → 模型 1.00 s">
+          <td><div>12/02 09:28:15</div><div class="ry-hint">朱广修 · CRM</div></td>
+          <td><div class="ry-cellname">日报草稿 2026-12-01</div><div class="ry-hint">daily.draft · tr-09e21c</div></td>
+          <td><span class="ry-tag ry-tag--ok">成功</span></td>
+          <td>1.02 s</td>
+          <td>1.00 s<div class="ry-hint">1 次调用</div></td>
+          <td>1,624<div class="ry-hint">入 1,244 / 出 380</div></td>
+          <td><span class="ry-tag ry-tag--ok">意图正确</span> <span class="ry-tag ry-tag--ok">流转正确</span></td>
+        </tr>
+        <tr data-system="CRM" data-person="崔超平" data-cap="daily.draft" data-status="成功" data-review="pending" data-time="2026-12-01T18:31:00" data-ms="1360" data-model-ms="1240" data-calls="1" data-in="1032" data-out="410" data-search="日报草稿 2026-12-01 daily.draft tr-c01aa812 run-1760" data-model="chat-default" data-trace="tr-c01aa812" data-run="run-1760" data-idem="crm-draft-1201-cui" data-request="生成 12 月 1 日日报草稿。" data-response="已返回草稿正文。" data-timeline="接入 20 ms → 模型 1.24 s">
+          <td><div>12/01 18:31:00</div><div class="ry-hint">崔超平 · CRM</div></td>
+          <td><div class="ry-cellname">日报草稿 2026-12-01</div><div class="ry-hint">daily.draft · tr-c01aa8</div></td>
+          <td><span class="ry-tag ry-tag--ok">成功</span></td>
+          <td>1.36 s</td>
+          <td>1.24 s<div class="ry-hint">1 次调用</div></td>
+          <td>1,442<div class="ry-hint">入 1,032 / 出 410</div></td>
+          <td class="ry-hint">待评价</td>
+        </tr>
+        <tr data-system="报表服务" data-person="未加入人员" data-cap="assistant.chat" data-status="失败" data-review="pending" data-time="2026-12-01T02:10:00" data-ms="820" data-model-ms="640" data-calls="1" data-in="860" data-out="0" data-search="夜间汇总 assistant.chat tr-night4401 run-0901 上游超时" data-model="chat-default" data-trace="tr-night4401" data-run="run-0901" data-idem="report-night-1201" data-request="汇总昨夜报表异常并写成一段说明。" data-response="上游超时，没有返回正文。" data-timeline="接入 14 ms → 模型 640 ms 后超时">
+          <td><div>12/01 02:10:00</div><div class="ry-hint">未加入人员 · 报表服务</div></td>
+          <td><div class="ry-cellname">夜间汇总</div><div class="ry-hint">assistant.chat · tr-night44</div></td>
+          <td><span class="ry-tag ry-tag--bad">失败</span></td>
+          <td>820 ms</td>
+          <td>640 ms<div class="ry-hint">1 次调用</div></td>
+          <td>860<div class="ry-hint">入 860 / 出 0</div></td>
+          <td class="ry-hint">待评价</td>
+        </tr>
+        <tr data-system="示例科技" data-person="未加入人员" data-cap="lead.extract" data-status="处理中" data-review="pending" data-time="2026-12-07T19:40:12" data-ms="4100" data-model-ms="3900" data-calls="1" data-in="2200" data-out="0" data-search="线索抽取 lead.extract tr-ext7712 run-3310 从这条留言里抽出公司名和电话" data-model="chat-default" data-trace="tr-ext7712" data-run="run-3310" data-idem="ext-lead-7712" data-request="从这条留言里抽出公司名和电话。" data-response="仍在等待模型返回。" data-timeline="接入 11 ms → 模型调用进行中">
+          <td><div>12/07 19:40:12</div><div class="ry-hint">未加入人员 · 示例科技</div></td>
+          <td><div class="ry-cellname">线索抽取</div><div class="ry-hint">lead.extract · tr-ext7712</div></td>
+          <td><span class="ry-tag ry-tag--warn">处理中</span></td>
+          <td>4.10 s</td>
+          <td>3.90 s<div class="ry-hint">1 次调用</div></td>
+          <td>2,200<div class="ry-hint">入 2,200 / 出 0</div></td>
+          <td class="ry-hint">待评价</td>
+        </tr>
+      </tbody></table></div>
+      <p id="usage-empty" class="ry-hint" style="padding:28px;text-align:center" hidden>当前筛选条件下没有模型调用日志。</p>
+    </div>
+  </div>
+
+  <dialog id="usage-detail" aria-label="模型调用详情">
+    <div class="dlg-head"><div><small id="d-system">CRM</small><h3 id="d-title">模型调用</h3></div><div><button type="button" class="key-secondary" id="d-close">关闭</button></div></div>
+    <dl class="ry-kv">
+      <li><span>人员</span><b id="d-person"></b></li>
+      <li><span>能力</span><b id="d-cap"></b></li>
+      <li><span>模型别名</span><b id="d-model"></b></li>
+      <li><span>状态</span><b id="d-status"></b></li>
+      <li><span>TraceId</span><b id="d-trace"></b></li>
+      <li><span>RunId</span><b id="d-run"></b></li>
+      <li><span>幂等键</span><b id="d-idem"></b></li>
+      <li><span>质量评价</span><b id="d-review"></b></li>
+    </dl>
+    <p class="ry-hint" style="margin:8px 0 4px">请求内容</p>
+    <p id="d-request"></p>
+    <p class="ry-hint" style="margin:8px 0 4px">返回内容</p>
+    <p id="d-response"></p>
+    <p class="ry-hint" style="margin:8px 0 4px">阶段</p>
+    <p id="d-timeline"></p>
+  </dialog>
+</div>
+<h2>记录范围</h2>
+<div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
+  <tr><td>只记模型</td><td>各业务系统把一次模型调用作为一条链路上传：人员、会话名、能力、状态、耗时、Token、请求与返回。Git、数据库和其他 MCP 调用不进本页，记在 <a href="audit.html">应用调用日志</a>。</td></tr>
+  <tr><td>能力名</td><td>列表上的能力是业务系统自己的名字，例如 assistant.chat、daily.draft。网关模型别名（如 chat-default）在点开的详情里看。</td></tr>
+  <tr><td>人工评价</td><td>系统只记录最终走到了哪个能力。对不对由使用方事后评价：意图是否正确、流转是否正确。未评价的计入「待人工评价」。</td></tr>
+  <tr><td>费用</td><td>本页不展示金额。Token 费用汇总在 <a href="cost.html">费用明细</a>。</td></tr>
+  <tr><td>筛选</td><td>可按来源系统、人员、能力、状态、人工评价、起止时间和关键字查询。关键字匹配 TraceId、RunId、幂等键、请求文本和会话名。</td></tr>
+</tbody></table></div>
 <script>
 window.PCN_PAGE = {
   id: 'GW-USAGE-01', scope: 'PC', ref: '《身份与用量》',
-  coverage: '按请求查看调用来源（系统 / 模块 / 使用人 / trace_id）、类型、用量、费用与结果；支持三维筛选与导出。',
+  coverage: '各业务系统上传的模型调用日志。只记模型，可按人员、能力、状态、评价和时间筛选，点一行看请求、返回和阶段。',
   sections: [
-    { title: '页面介绍', body: '调用来源由调用方 SDK 随标准请求随带传递；详情（行内「详情」）展示附件清单与调用方扩展字段——附件仅存名称、类型、大小、引用，内容不入日志；扩展字段全量入库。' },
-    { title: '筛选与归属', body: '使用系统 / 使用模块 / 使用人三维可组合筛选；未传来源字段的调用按 Key 绑定归属（外部 Key 归客户，个人 Key 归绑定员工）。' },
-    { title: '【顶部】导出明细', body: '弹窗选择时间范围与格式生成导出任务，沿用当前账号数据范围。' },
-    { title: '原型边界', body: '示例数据；导出仅演示，不生成真实文件。' }
+    { title: '页面介绍', body: '这是各系统上传上来的模型调用，不是网关自己再记一套 MCP 审计。MCP、Git、数据库的调用在应用调用日志。' },
+    { title: '【筛选】查询', body: '位置：列表上方。作用与结果：按来源系统、人员、能力、状态、人工评价、起止时间和关键字过滤当前示例，并重算五张汇总。重置清空条件。' },
+    { title: '【表格】一行', body: '位置：列表任意一行。作用与结果：打开该次调用的 TraceId、RunId、模型别名、请求、返回和阶段。' },
+    { title: '原型边界', body: '示例数据。评价只展示结果，本页不提交新评价。费用不在本页。' }
   ]
 };
-window.PCN_TAGS = {
-  'u-origin': { title: '来源字段', body: '三行依次为：使用系统、使用模块 · 使用人、trace_id。应用 Key 校验系统 / 模块与应用登记一致，不一致或缺失按契约记录并仍可按层级统计；个人 Key 不校验来源字段，归属记绑定员工。' }
-};
 </script>
-</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/usage.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</main>
+<script src="../assets/js/ui.js"></script>
+<script src="../assets/js/console.js"></script>
+<script src="../assets/js/usage.js"></script>
+<script src="../assets/js/page-notes.js"></script>
+</html>

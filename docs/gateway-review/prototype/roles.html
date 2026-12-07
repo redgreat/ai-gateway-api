@@ -4,7 +4,7 @@
 <title>角色与菜单 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　系统管理　/　角色与菜单</div><h1>角色与菜单</h1>
-  <p class="lead">角色直接使用用户中心已配置的角色，网关只把角色映射为可见菜单、可点按钮和数据范围。角色不决定能调用哪些模型或 API，那由 API Key 授权决定。</p>
+  <p class="lead">角色直接使用用户中心已配置的角色，网关只把角色映射为可见菜单、可点按钮和数据范围。能调用哪些模型由 Key 的分类和模型是否已发布决定，不由角色决定。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
@@ -18,16 +18,16 @@
 
     <div class="ry-card"><div class="ry-card__head"><b>角色映射</b><span class="ry-hint">用户中心角色标识 → 网关角色；未映射的标识忽略</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>用户中心角色</th><th>网关角色</th><th>可见菜单</th><th>数据范围</th><th>可点按钮</th></tr></thead><tbody>
       <tr><td class="ry-cellname">平台管理员</td><td>平台管理员</td><td>全部菜单</td><td>全平台</td><td>新增、编辑、关停、发布</td></tr>
-      <tr><td class="ry-cellname">应用负责人</td><td>应用负责人</td><td>概览、API Key、调用明细、费用明细、对接系统（只读）、应用调用日志</td><td>已授权的对接系统与本人</td><td>仅本应用 Key 的新增与编辑</td></tr>
-      <tr><td class="ry-cellname">财务</td><td>财务</td><td>价格策略、费用明细、费用对账、充值与退款、客户管理</td><td>全平台费用与账单</td><td>价格策略编辑、对账确认、退款审批</td></tr>
-      <tr><td class="ry-cellname">审计员</td><td>审计员</td><td>概览、模型、渠道、路由策略、API Key（只读）、调用明细、费用明细、两类操作日志</td><td>全平台只读</td><td>无编辑按钮</td></tr>
+      <tr><td class="ry-cellname">应用负责人</td><td>应用负责人</td><td>概览、API Key、模型调用日志、费用明细、对接系统（只读）、应用调用日志</td><td>已授权的对接系统与本人</td><td>仅本应用 Key 的新增与编辑</td></tr>
+      <tr><td class="ry-cellname">财务</td><td>财务</td><td>价格策略、服务计价、费用管理、费用对账、费用明细、客户管理</td><td>全平台费用与账单</td><td>价格策略编辑、对账确认、退款审批</td></tr>
+      <tr><td class="ry-cellname">审计员</td><td>审计员</td><td>概览、模型、渠道、路由策略、API Key（只读）、费用明细、模型调用日志、应用调用日志、后台操作日志</td><td>全平台只读</td><td>无编辑按钮</td></tr>
     </tbody></table></div></div></div>
 
     <div class="ry-card"><div class="ry-card__head"><b>菜单与按钮的判定</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>层面</th><th>由谁决定</th><th>说明</th></tr></thead><tbody>
       <tr><td>能否进入页面</td><td>用户中心菜单 + 网关角色映射</td><td>无菜单权限的页面不显示入口，直接访问也拒绝</td></tr>
       <tr><td>能否点按钮</td><td>用户中心按钮标识，后端校验</td><td>按钮隐藏只是体验，后端仍按标识拒绝</td></tr>
       <tr><td>能否看某条数据</td><td>网关按角色与对象归属过滤</td><td>应用负责人只看本应用的调用与 Key</td></tr>
-      <tr><td>能否调用模型或 API</td><td>API Key 授权（不看角色）</td><td>即使是平台管理员，也要在 Key 上授权才能用某个模型</td></tr>
+      <tr><td>能否调用模型或对外服务</td><td>不在 API Key 页分配</td><td>Key 只负责签发。模型是否可调用看别名是否已发布。Git 仓库权限在 GitMCP，数据库连接权限在 DBMCP</td></tr>
     </tbody></table></div></div></div>
 
     <div class="ry-card"><div class="ry-card__head"><b>角色变更</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>

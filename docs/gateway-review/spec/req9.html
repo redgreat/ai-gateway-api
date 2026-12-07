@@ -3,16 +3,16 @@
 <p>本页定义业务系统通过 Python 包或 Java jar 调用网关时，必须上传的来源字段、校验规则和日志要求。范围仅限这两类 SDK；HTTP 直连与其他语言不在本规范内，仍按 API Key 计量，不做来源字段校验。</p>
 <dl>
 <dt>目标</dt>
-<dd>让每次模型调用都能归属到「系统 → 模块 → 使用人」，并支持按 API、系统、模块、人员查看费用和限额。来源字段由调用方上报，网关对绑定系统的 Key 强制校验。</dd>
+<dd>让每次模型调用按上报的「系统 → 模块 → 使用人」归集费用和限额。来源字段由调用方上传，不在 Key 上指定记到谁。上报了已登记系统时，按该系统契约校验。</dd>
 <dt>范围</dt>
 <dd>Python 包（pip 包名 ai-gateway-sdk）与 Java jar（Maven 坐标 com.lunz:ai-gateway-sdk）。两者共用同一套 Header 协议，行为一致。</dd>
 </dl>
 
 <h2>一、来源字段</h2>
 <div class="scroll"><table><thead><tr><th>字段</th><th>Header</th><th>必填条件</th><th>格式与来源</th><th>说明</th></tr></thead><tbody>
-<tr><td>系统</td><td>X-GW-System</td><td>Key 绑定系统时必填</td><td>系统编码，须为「系统对接」中已登记且启用的编码，如 crm</td><td>必须与 Key 绑定的系统一致，不一致即拒绝</td></tr>
-<tr><td>模块</td><td>X-GW-Module</td><td>Key 绑定系统时必填</td><td>1–64 位，小写字母、数字、下划线、点、连字符；由各系统自行命名</td><td>未登记模块不拒绝，记录并在系统详情中标记「未登记」</td></tr>
-<tr><td>使用人</td><td>X-GW-User</td><td>Key 绑定系统时必填</td><td>公司用户中心登录名，1–64 位</td><td>只校验格式，不校验是否存在、是否在职；个人 Key 以绑定员工为准</td></tr>
+<tr><td>系统</td><td>X-GW-System</td><td>调用带了系统编码时必填且须已登记</td><td>系统编码，须为「系统对接」中已登记且启用的编码，如 crm</td><td>按这次上报的编码归集，不要求与 Key 预先绑定</td></tr>
+<tr><td>模块</td><td>X-GW-Module</td><td>上报的系统契约勾选「模块」时必填（默认勾选）</td><td>1–64 位，小写字母、数字、下划线、点、连字符；由各系统自行命名</td><td>未登记模块不拒绝，记录并在系统详情中标记「未登记」</td></tr>
+<tr><td>使用人</td><td>X-GW-User</td><td>上报的系统契约勾选「使用人」时必填（默认勾选）</td><td>公司用户中心登录名，1–64 位</td><td>只校验格式，不校验是否存在、是否在职。费用按上报的登录名归集</td></tr>
 <tr><td>调用追踪</td><td>X-GW-Trace-Id</td><td>建议上传</td><td>1–64 位字符串；未上传时 SDK 生成 UUID</td><td>用于关联调用明细、审计与重试去重</td></tr>
 <tr><td>附件清单</td><td>X-GW-Attachments</td><td>可选</td><td>JSON 数组，最多 20 项，每项含 name、type、size、ref；整个 Header 不超过 4 KB</td><td>只传元数据，附件内容不经过 Header，也不写入日志</td></tr>
 <tr><td>扩展字段</td><td>X-GW-Ext-&lt;名&gt;</td><td>可选</td><td>最多 16 项，名称 1–32 位，值不超过 256 字符</td><td>全量入调用日志，供各系统自行统计</td></tr>
@@ -30,13 +30,12 @@
 <tr><td>流式与重试</td><td>流式响应不影响 Header；重试沿用同一 X-GW-Trace-Id，网关按 trace_id 去重。</td><td>本规范决定</td></tr>
 </tbody></table></div>
 
-<h2>二、按 Key 类型的校验</h2>
-<div class="scroll"><table><thead><tr><th>Key 类型</th><th>系统绑定</th><th>来源字段</th><th>校验结果</th></tr></thead><tbody>
-<tr><td>系统级应用 Key</td><td>绑定某一已登记系统</td><td>系统、模块、使用人必传</td><td>缺任一字段：400 SOURCE_FIELD_REQUIRED，不调用上游，不计费；系统与 Key 绑定不一致：403 SOURCE_SYSTEM_MISMATCH</td></tr>
-<tr><td>个人 Key</td><td>绑定员工，不绑定系统</td><td>不强制；上传则记录但不校验</td><td>归属记绑定员工；来源字段仅留痕，不影响调用</td></tr>
-<tr><td>未绑定系统的 Key</td><td>不绑定</td><td>不强制；上传则记录但不校验</td><td>未传字段记为「未传」，按 Key 维度计量与限额</td></tr>
+<h2>二、按上报字段校验</h2>
+<div class="scroll"><table><thead><tr><th>这次调用</th><th>Key 上要不要填</th><th>来源字段</th><th>校验结果</th></tr></thead><tbody>
+<tr><td>上报了已登记系统</td><td>不用。Key 不填归属</td><td>系统编码必有；模块、使用人按该系统的接入契约决定是否必传（默认都必传）</td><td>缺契约要求的字段：400 SOURCE_FIELD_REQUIRED，不调用上游，不计费。费用按这次上报的字段归集</td></tr>
+<tr><td>没有上报系统编码</td><td>不用</td><td>不强制；上传则记录</td><td>未传字段记为「未传」。费用只按实际上报的字段归集</td></tr>
 </tbody></table></div>
-<p>系统绑定在「API Key 管理」中设置。一把 Key 最多绑定一个系统；需要多个系统共用的能力，分别签发 Key。</p>
+<p>职责分工：系统的接入契约在「系统对接」登记。Key 在「API Key 管理」签发，不填归属，不写费用记在谁。调用上报了哪个系统、模块、使用人，费用就归到哪里。费用额度在「路由策略」。</p>
 
 <h2>三、SDK 行为</h2>
 <div class="scroll"><table><thead><tr><th>事项</th><th>Python 包</th><th>Java jar</th></tr></thead><tbody>
@@ -52,7 +51,7 @@
 
 <h2>四、错误码</h2>
 <div class="scroll"><table><thead><tr><th>HTTP</th><th>错误码</th><th>含义与处理</th></tr></thead><tbody>
-<tr><td>400</td><td>SOURCE_FIELD_REQUIRED</td><td>绑定系统的 Key 缺少系统、模块或使用人。SDK 应补齐后重试，不应直接重试原请求。</td></tr>
+<tr><td>400</td><td>SOURCE_FIELD_REQUIRED</td><td>绑定系统的 Key 缺少系统编码，或缺少该系统契约要求的模块、使用人。SDK 应补齐后重试，不应直接重试原请求。</td></tr>
 <tr><td>400</td><td>SOURCE_FORMAT_INVALID</td><td>字段格式不合法，如模块含空格、附件超限。</td></tr>
 <tr><td>403</td><td>SOURCE_SYSTEM_MISMATCH</td><td>上传的系统与 Key 绑定的系统不一致，或系统未登记、已停用。</td></tr>
 <tr><td>426</td><td>SDK_VERSION_TOO_OLD</td><td>SDK 低于系统要求的最低版本，需升级。</td></tr>
@@ -69,13 +68,14 @@
 <ul>
 <li>SDK 由平台发布到公司制品库，版本号遵循语义化版本；Python 包与 Java jar 同一主版本号同步发布。</li>
 <li>网关对每个 SDK 版本声明最低可用版本，低于该版本的请求返回 426。</li>
-<li>各系统接入前须在「系统对接」中登记系统编码、接入方式与负责人，未登记系统不得上传。</li>
+<li>各系统接入前须在「系统对接」中登记系统编码、接入方式、负责人与接入契约（必传来源字段），未登记系统不得上传。</li>
 </ul>
 
 <h2>七、验收要点</h2>
 <ul>
-<li>绑定系统的 Key 不传模块时调用被拒绝，且不产生上游用量与费用。</li>
-<li>个人 Key 不传任何来源字段时调用成功，费用归绑定员工。</li>
+<li>上报系统编码为 crm、且 crm 契约要求模块时，不传模块的调用被拒绝，不产生上游用量与费用。将该系统契约改为不要求使用人后，不传使用人的调用通过并记为「未传」。</li>
+<li>同一把 Key 上报 X-GW-System=crm 与 X-GW-System=workbuddy 都可以调用，费用分别归到当次上报的系统。Key 页没有「归属」和「费用记在」。</li>
+<li>不传任何来源字段时，未传项记为「未传」，不在 Key 上找一个默认归属。</li>
 <li>新模块首次上报时调用成功，模块列表出现「未登记」标记，登记后标记更新。</li>
 <li>同一 trace_id 的两次重试只计费一次；附件内容不出现在日志中。</li>
 <li>Python 与 Java 在相同参数下写入的日志字段一致。</li>

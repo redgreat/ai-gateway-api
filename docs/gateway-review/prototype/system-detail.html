@@ -4,7 +4,7 @@
 <title>系统详情 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　应用与权限　/　系统对接　/　系统</div><h1 id="sd-h1">新增系统</h1>
-  <p class="lead">登记一套业务系统的身份与接入信息，并查看其调用日志中出现的模块与使用人。</p>
+  <p class="lead">登记一套业务系统的身份与接入契约（接入方式、SDK 版本、必传来源字段），并查看其调用日志中出现的模块与使用人。本页不绑定 Key；哪把 Key 被哪个系统调用，到调用日志里看。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
@@ -18,12 +18,11 @@
       <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
         <tr><td class="ry-cellname">系统编码<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="s-code" pattern="[a-z0-9][a-z0-9-]{1,31}" placeholder="如：crm"></td><td>小写字母、数字、连字符，2–32 位。与 SDK 上报的系统标识（X-GW-System）完全一致，创建后不可修改。</td></tr>
         <tr><td class="ry-cellname">系统名称<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="s-name" placeholder="如：CRM"></td><td>规则列表和费用明细中显示的名称。</td></tr>
-        <tr><td class="ry-cellname">归属<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="s-kind"><option>内部</option><option>外部</option></select></td><td>内部系统的费用按成本分摊；外部系统的费用按销售额计入其客户账单。</td></tr>
         <tr><td class="ry-cellname">负责人<span class="ry-hint"> 必填</span></td><td><input class="ry-input" id="s-owner" placeholder="部门或员工"></td><td>接收该系统的限额告警与关停通知。</td></tr>
-        <tr><td class="ry-cellname">接入方式<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="s-access"><option>Python SDK</option><option>Java SDK</option><option>HTTP 直连</option></select></td><td>Python 包、Java jar 随 SDK 上报来源字段；HTTP 直连不做来源校验，仅按 Key 计量。规范见业务系统调用包规范。</td></tr>
+        <tr><td class="ry-cellname">接入方式<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="s-access"><option>Python SDK</option><option>Java SDK</option><option>Python SDK / Java SDK</option><option>HTTP 直连</option></select></td><td>Python 包、Java jar 随 SDK 上报来源字段；HTTP 直连不做来源校验，仅按 Key 计量。规范见业务系统调用包规范。</td></tr>
         <tr><td class="ry-cellname">最低 SDK 版本</td><td><input class="ry-input" id="s-min" placeholder="如：Python 1.4.0"></td><td>低于该版本的 SDK 调用被拒绝，并提示升级。</td></tr>
+        <tr><td class="ry-cellname">必传来源字段</td><td><span class="ry-kv-inline"><label class="ry-switch-field"><input type="checkbox" id="s-req-module" checked><span>模块</span></label> <label class="ry-switch-field"><input type="checkbox" id="s-req-user" checked><span>使用人</span></label></span></td><td>本系统的接入契约：调用上报的系统编码是本系统时，系统编码必有，勾选的字段缺失则返回 400 SOURCE_FIELD_REQUIRED。SDK 接入默认两项都勾选；HTTP 直连不校验，勾选无效。不同系统契约可不同。不在这里绑定 Key。</td></tr>
         <tr><td class="ry-cellname">状态<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="s-status"><option>启用</option><option>停用</option></select></td><td>停用后该系统的所有调用被拒绝，等同于对该系统立即关停。</td></tr>
-        <tr data-existing><td class="ry-cellname">绑定的 Key</td><td><output id="s-keys"></output></td><td>在「API Key 管理」中为 Key 选择系统绑定。绑定系统的 Key 必须按规范传入来源字段，否则调用被拒绝。</td></tr>
       </tbody></table></div>
     </div></div>
 
@@ -39,19 +38,21 @@
   </div></div></div>
   <h2>对接说明</h2>
   <div class="scroll"><table><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>与 API Key 管理的分工</td><td>本页只维护系统身份与接入契约（怎么传）。Key 在「API Key 管理」签发。本页不绑定 Key，也不从这里签发。哪把 Key 被哪个系统调用，在调用日志里按系统编码查看。</td></tr>
+    <tr><td>契约怎么生效</td><td>调用里上报的系统编码对上本系统时，按本页契约校验必传字段。缺字段则调用失败。不同系统的契约可以不同。Key 与系统的对应关系不在这里维护。</td></tr>
     <tr><td>模块登记</td><td>登记只补充名称与负责人，不影响调用。未登记模块照常记录，列表中标记「未登记」；路由规则中同样可选。</td></tr>
     <tr><td>使用人</td><td>只读，来自 SDK 上报的登录名，不在网关维护人员名单；人员身份与角色以公司用户中心为准。</td></tr>
     <tr><td>停用与删除</td><td>停用即对该系统立即关停；已产生的日志保留，系统不做物理删除。</td></tr>
   </tbody></table></div>
-  <aside><b>验收重点</b><p>新增系统 ops-bot 并绑定一把 Key 后，该 Key 的调用必须携带 X-GW-System=ops-bot；日志中首次出现的新模块在模块列表中显示为未登记，登记后标记更新，调用不中断。</p></aside>
+  <aside><b>验收重点</b><p>系统详情页没有「绑定的 Key」。上报系统编码为 ops-bot 的调用按 ops-bot 的契约校验；契约改为只必传模块后，缺少使用人的调用通过并记为「未传」。日志中首次出现的新模块显示为未登记，登记后标记更新，调用不中断。哪把 Key 调用了本系统，在调用日志里查看。</p></aside>
   <p><a href="systems.html">返回系统对接 →</a>　<a href="../spec/req9.html">查看 SDK 上传规范 →</a></p>
 <script>
 window.PCN_PAGE = {
   id: 'GW-SYS-02', scope: 'PC', ref: '《身份与用量》',
-  coverage: '单个业务系统的登记信息、接入方式与 SDK 版本要求；模块与使用人来自调用日志，只读展示并可补充登记。',
+  coverage: '单个业务系统的登记信息与接入契约：接入方式、SDK 版本要求、必传来源字段；模块与使用人来自调用日志。本页不绑定 Key。',
   sections: [
-    { title: '页面介绍', body: '系统编码是 SDK 上报的身份，必须先登记再对接。模块与使用人来自日志，平台只补充名称与负责人，不替各系统预先定义。' },
-    { title: '字段要求', body: '系统编码、系统名称、归属、负责人、接入方式、状态为必填；最低 SDK 版本可留空。' },
+    { title: '页面介绍', body: '系统编码是 SDK 上报的身份，必须先登记再对接。上报了本系统编码的调用，按本页契约校验必传字段。模块与使用人来自日志。哪把 Key 被本系统用过，到调用日志里看，不在本页绑定。' },
+    { title: '字段要求', body: '系统编码、系统名称、负责人、接入方式、状态为必填；最低 SDK 版本可留空；必传来源字段默认模块与使用人都勾选。不填归属。' },
     { title: '角色与权限', body: '仅平台管理员可新增和编辑；审计员与应用负责人可查看登记信息。' },
     { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不影响真实网关。' }
   ]

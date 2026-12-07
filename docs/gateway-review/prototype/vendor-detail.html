@@ -2,7 +2,7 @@
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
         <div class="ry-crumbs"><a href="vendors.html">渠道</a><i>›</i><span id="vd-crumb">渠道详情</span></div>
-        <h1 class="ry-title"><span id="vd-title">渠道详情</span><span class="ry-title__note" id="vd-mode-note"></span></h1>
+        <h1 class="ry-title"><span id="vd-title">渠道详情</span><span class="ry-title__note" id="vd-mode-note"></span><span class="ry-tag" id="vd-status-tag" style="margin-left:8px"></span><button type="button" class="pcn-tag" data-pcn-tag="vd-status">01 状态流转</button></h1>
       </div>
       <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="vendors.html" class="ry-btn">← 返回列表</a></div>
     </div>
@@ -14,30 +14,31 @@
           <label class="ry-field"><span class="ry-field__label">协议</span><select class="ry-input" name="proto" id="vd-proto-input"><option>OpenAI Compatible</option><option>私有协议</option><option>待适配</option></select></label>
           <label class="ry-field full"><span class="ry-field__label">Base URL</span><input class="ry-input" name="endpoint" id="vd-endpoint-input"></label>
           <label class="ry-field full" id="vd-apikey-field"><span class="ry-field__label">API KEY</span></label>
+          <div class="ry-field full"><span class="ry-field__label">状态流转</span><p class="ry-hint" id="vd-status-note" style="margin:0">待验证 → 启用（须先测试连接成功）→ 已停用 → 可重新启用。已启用过的不能退回待验证。本页只展示当前状态，启用和停用在渠道列表上操作。</p></div>
         </div>
-        <div class="ry-actions-row" id="vd-save-row"><button type="submit" class="ry-btn ry-btn--primary">保存</button></div>
+        <div class="ry-actions-row" id="vd-save-row"><button type="submit" class="ry-btn ry-btn--primary">保存</button><output id="vd-save-out" class="ry-hint" aria-live="polite"></output></div>
       </div></form>
 
-      <div class="ry-card"><div class="ry-card__head"><b>健康度</b><button type="button" class="pcn-tag" data-pcn-tag="vd-health">01 健康度与熔断</button><button type="button" class="ry-btn ry-btn--sm" id="vd-test" data-demo-roles="平台管理员">测试连接</button></div><div class="ry-card__body">
+      <div class="ry-card"><div class="ry-card__head"><b>健康度</b><button type="button" class="pcn-tag" data-pcn-tag="vd-health">02 健康度与熔断</button><button type="button" class="ry-btn ry-btn--sm" id="vd-test" data-demo-roles="平台管理员">测试连接</button></div><div class="ry-card__body">
         <div class="vd-score"><b id="vd-score">--</b><span id="vd-score-tag" class="ry-tag"></span></div>
         <ul class="ry-kv" id="vd-health"></ul>
         <output id="vd-test-result" class="ry-hint"></output>
       </div></div>
     </div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>用量与余额</b><button type="button" class="pcn-tag" data-pcn-tag="vd-usage">02 后期接入</button></div><div class="ry-card__body">
+    <div class="ry-card"><div class="ry-card__head"><b>用量与余额</b><button type="button" class="pcn-tag" data-pcn-tag="vd-usage">03 后期接入</button></div><div class="ry-card__body">
       <ul class="ry-kv" id="vd-usage"></ul>
     </div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>协议与价格同步</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>协议适配</td><td>OpenAI Compatible</td><td>Gemini、Claude 等协议转换在本渠道设置</td></tr><tr><td>请求透传</td><td>关闭</td><td>开启后原始请求体直接发送上游，仅本渠道可单独开启，需安全审批</td></tr><tr><td>上游采购价同步</td><td>最近 11-26 09:00 · 2 个模型变更</td><td>同步只更新采购成本参考，不改变销售价（销售价在价格策略）</td></tr></tbody></table></div></div></div>
     <div class="ry-card"><div class="ry-card__head">
-      <b>上游模型清单</b><button type="button" class="pcn-tag" data-pcn-tag="vd-upstream">03 引用关系</button>
+      <b>上游模型清单</b><button type="button" class="pcn-tag" data-pcn-tag="vd-upstream">04 引用关系</button>
       <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="add-upstream" data-demo-roles="平台管理员">新增上游模型</button>
     </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table" id="vd-upstream-table"><thead><tr><th>上游模型名称</th><th>能力标签</th><th>状态</th><th>被引用别名</th><th id="vd-upstream-op-head">操作</th></tr></thead><tbody id="vd-upstream-body"></tbody></table></div>
+      <div class="ry-table__wrap"><table class="ry-table" id="vd-upstream-table"><thead><tr><th>上游模型名称</th><th>能力标签</th><th>状态</th><th id="vd-upstream-op-head">操作</th></tr></thead><tbody id="vd-upstream-body"></tbody></table></div>
+      <div class="ry-actions-row" style="padding:10px 14px"><output id="vd-upstream-out" class="ry-hint" aria-live="polite"></output></div>
     </div></div>
 
-    <dialog id="upstream-dialog" aria-label="新增上游模型"><div class="dlg-head"><div><small>渠道详情 / 上游模型清单</small><h3>新增上游模型</h3></div><div><button type="button" class="help" data-help="新增上游模型" data-help-text="&lt;p&gt;作用：登记本渠道可调用的上游模型，供模型别名的候选链引用。&lt;/p&gt;&lt;dl&gt;&lt;dt&gt;上游模型名称（必填）&lt;/dt&gt;&lt;dd&gt;上游 API 接受的模型 ID，如 qwen-max；须与渠道协议匹配。&lt;/dd&gt;&lt;dt&gt;能力标签（必填）&lt;/dt&gt;&lt;dd&gt;用于别名能力校验，如 对话 / 流式 / 工具调用。&lt;/dd&gt;&lt;dt&gt;启用&lt;/dt&gt;&lt;dd&gt;默认开；停用后不能被新增引用，已引用别名进入降级处理。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;保存仅写入渠道清单，别名引用在「模型详情 · 调用候选链」中配置。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
+    <dialog id="upstream-dialog" aria-label="新增上游模型"><div class="dlg-head"><div><small>渠道详情 / 上游模型清单</small><h3>新增上游模型</h3></div><div><button type="button" class="help" data-help="新增上游模型" data-help-text="&lt;p&gt;作用：登记本渠道可调用的上游模型，供模型别名的候选链引用。&lt;/p&gt;&lt;dl&gt;&lt;dt&gt;上游模型名称（必填）&lt;/dt&gt;&lt;dd&gt;上游 API 接受的模型 ID，如 qwen-max；须与渠道协议匹配。&lt;/dd&gt;&lt;dt&gt;能力标签（必填）&lt;/dt&gt;&lt;dd&gt;用于别名能力校验，如 对话 / 流式 / 工具调用。&lt;/dd&gt;&lt;dt&gt;启用&lt;/dt&gt;&lt;dd&gt;默认开；停用后不能被新增引用，停用前检查引用它的别名是否仍有其他可用候选。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;保存仅写入渠道清单，别名引用在「模型详情 · 调用候选链」中配置。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
     <form id="upstream-form" class="dlg-grid">
       <label><span>上游模型名称</span><input name="model" required placeholder="如：qwen-max"></label>
       <label><span>能力标签</span><input name="caps" required placeholder="如：对话 / 流式 / 工具调用"></label>
@@ -54,112 +55,150 @@
   </dialog>
   </div>
 <style>.vd-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}.vd-grid>.ry-card{margin:0}.vd-score{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}.vd-score b{font-size:30px;line-height:1}@media(max-width:900px){.vd-grid{grid-template-columns:1fr}}</style>
+  <h2>保存校验</h2>
+  <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
+    <tr><td>状态</td><td>本页只读，不在这里改。启用、停用、重新启用在渠道列表上操作。</td></tr>
+    <tr><td>待验证 → 启用</td><td>须先在本页「测试连接」成功，再到列表点启用。未测试时启用被拒绝。</td></tr>
+    <tr><td>启用 → 已停用</td><td>在列表点停用。若某个已发布别名将因此没有可用候选，拒绝并说明；否则上游模型退出调度、探测暂停。</td></tr>
+    <tr><td>退回待验证</td><td>已启用过的渠道不允许。</td></tr>
+    <tr><td>停用单个上游模型</td><td>同渠道停用的检查，只针对该上游模型的引用。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>渠道详情没有管理状态下拉、没有「被引用别名」、没有「协议与价格同步」。标题上的状态只读，下方有流转说明。阿里云百炼停用上游模型 qwen-max 后，chat-default 仍有其他候选，停用成功。</p></aside>
 </main><script>
 function maskedKeyHtml(demoCipher) {
   return '••••••••<button type="button" class="ry-btn ry-btn--sm ry-btn--ghost secret-reveal" data-secret-ref="' + demoCipher + '">显示</button>' +
     '<button type="button" class="help" data-help="凭据查看" data-help-text="默认隐藏。点击「显示」需先输入登录密码验证，通过后仅本次显示一次并记入操作审计日志。">?</button>';
 }
-window.VENDOR_DATA = {
-  'vendor-01': {
-    name: '阿里云百炼', proto: 'OpenAI Compatible', endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1', secretRef: 'ref-01',
-    health: { score: 98, status: '健康', tagCls: 'ry-tag--ok', window: '近 60 分钟 60 次探测，成功 59 次', latency: '182 ms', lastProbe: '11-27 10:42', lastFail: '11-27 09:18 · 超时' },
-    usage: { billing: 'TokenPlan 预付套餐', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
-    upstream: [
-      { model: 'qwen-max', caps: '对话 / 流式 / 工具调用', enabled: true, refBy: 'chat-default · P1' },
-      { model: 'qwen-vl-max', caps: '视觉理解 / 流式', enabled: true, refBy: '未被引用' }
-    ]
-  },
-  'vendor-02': {
-    name: 'DeepSeek 开放平台', proto: 'OpenAI Compatible', endpoint: 'https://api.deepseek.com/v1', secretRef: 'ref-02',
-    health: { score: 95, status: '健康', tagCls: 'ry-tag--ok', window: '近 60 分钟 60 次探测，成功 57 次', latency: '410 ms', lastProbe: '11-27 10:42', lastFail: '11-26 22:04 · 超时' },
-    usage: { billing: '按 Token 结算（充值余额）', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
-    upstream: [
-      { model: 'deepseek-chat', caps: '对话 / 流式 / 工具调用', enabled: true, refBy: 'chat-default · P2（兜底）' }
-    ]
-  },
-  'vendor-03': {
-    name: '小米 TokenPlan', proto: '私有协议', endpoint: 'https://api.xiaomi-tokenplan.cn/v1', secretRef: 'ref-03',
-    health: { score: 83, status: '降级', tagCls: 'ry-tag--warn', window: '近 60 分钟 60 次探测，成功 50 次', latency: '630 ms', lastProbe: '11-27 10:42', lastFail: '11-27 10:31 · 5xx' },
-    usage: { billing: '包月套餐', left: '待接入', used: '待接入', source: '后台任务定时拉取（后期开发）' },
-    upstream: [
-      { model: '语音转写', caps: '语音转写', enabled: true, refBy: '未被引用' }
-    ]
-  }
-};
 function vendorDetailInit() {
   const params = new URLSearchParams(location.search);
   const id = params.get('id') || 'vendor-01';
   const mode = params.get('mode') === 'edit' ? 'edit' : 'view';
-  const readOnly = mode !== 'edit';
-  const data = window.VENDOR_DATA[id] || window.VENDOR_DATA['vendor-01'];
+  const readOnly = mode !== 'edit' || (document.getElementById('ry-demo-role') || {}).value !== '平台管理员';
+  const data = vendorById(id) || VENDORS[0];
+  const STATUS_TAG = { '启用': 'ry-tag--ok', '待验证': 'ry-tag--muted', '已停用': 'ry-tag--warn' };
+  const $ = x => document.getElementById(x);
 
-  document.getElementById('vd-crumb').textContent = data.name;
-  document.getElementById('vd-title').textContent = data.name;
-  document.getElementById('vd-mode-note').textContent = readOnly ? '只读' : '编辑';
+  function renderHead() {
+    $('vd-crumb').textContent = data.name;
+    $('vd-title').textContent = data.name;
+    $('vd-mode-note').textContent = readOnly ? '只读' : '编辑';
+    const tag = $('vd-status-tag');
+    tag.className = 'ry-tag ' + STATUS_TAG[data.status];
+    tag.textContent = data.status;
+  }
+  renderHead();
 
-  const form = document.getElementById('basic-form');
+  const form = $('basic-form');
   form.name.value = data.name;
   form.proto.value = data.proto;
   form.endpoint.value = data.endpoint;
   if (readOnly) {
-    form.name.disabled = true;
-    form.proto.disabled = true;
-    form.endpoint.disabled = true;
-    document.getElementById('vd-save-row').hidden = true;
+    ['name', 'proto', 'endpoint'].forEach(n => { form[n].disabled = true; });
+    $('vd-save-row').hidden = true;
   }
-  form.addEventListener('submit', (e) => { e.preventDefault(); });
-
-  document.getElementById('vd-apikey-field').innerHTML =
-    '<span class="ry-field__label">API KEY</span>' + maskedKeyHtml(data.secretRef);
-
-  const h = data.health;
-  document.getElementById('vd-score').textContent = h.score;
-  const tag = document.getElementById('vd-score-tag');
-  tag.className = 'ry-tag ' + h.tagCls;
-  tag.textContent = h.status;
-  document.getElementById('vd-health').innerHTML = [
-    ['探测统计', h.window], ['平均延迟', h.latency], ['最近探测', h.lastProbe], ['最近失败', h.lastFail],
-    ['熔断规则', '连续失败 5 次暂停调度，30 秒后探测，成功即恢复']
-  ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
-  document.getElementById('vd-usage').innerHTML = [
-    ['计费口径', data.usage.billing], ['剩余量 / 余额', data.usage.left], ['本月已用', data.usage.used], ['数据来源', data.usage.source]
-  ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
-  document.getElementById('vd-test').addEventListener('click', () => {
-    document.getElementById('vd-test-result').textContent = '连通性测试：成功 · 延迟 182 ms · 上游模型清单已同步（示例结果，不发起真实请求）。';
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const out = $('vd-save-out');
+    const name = form.name.value.trim();
+    if (!name) { out.textContent = '保存被拒绝：渠道名称必填。'; return; }
+    if (VENDORS.some(v => v.name === name && v !== data)) { out.textContent = '保存被拒绝：渠道名称已存在。'; return; }
+    if (!form.endpoint.value.trim()) { out.textContent = '保存被拒绝：Base URL 必填。'; return; }
+    Object.assign(data, { name, proto: form.proto.value, endpoint: form.endpoint.value.trim() });
+    saveVendors();
+    location.href = 'vendors.html';
   });
 
-  const addUpstreamBtn = document.getElementById('add-upstream');
+  $('vd-apikey-field').innerHTML = '<span class="ry-field__label">API KEY</span>' + maskedKeyHtml(data.secretRef);
+
+  function renderHealth() {
+    const h = data.health;
+    $('vd-score').textContent = h.score === null ? '--' : h.score;
+    const tag = $('vd-score-tag');
+    tag.className = 'ry-tag ' + h.tagCls;
+    tag.textContent = data.status === '已停用' ? '已暂停探测' : h.status;
+    $('vd-health').innerHTML = [
+      ['探测统计', h.window], ['平均延迟', h.latency], ['最近探测', h.lastProbe], ['最近失败', h.lastFail],
+      ['熔断规则', '连续失败 5 次暂停调度，30 秒后探测，成功即恢复']
+    ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+  }
+  renderHealth();
+  $('vd-usage').innerHTML = [
+    ['计费口径', data.usage.billing], ['剩余量 / 余额', data.usage.left], ['本月已用', data.usage.used], ['数据来源', data.usage.source]
+  ].map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+  $('vd-test').addEventListener('click', () => {
+    // 示例：测试成功即记为已验证，待验证渠道随后可改为启用
+    data.tested = true;
+    if (data.health.score === null) data.health = { score: 96, status: '健康', tagCls: 'ry-tag--ok', window: '刚完成 1 次探测，成功 1 次', latency: '205 ms', lastProbe: '刚刚', lastFail: '—' };
+    saveVendors();
+    renderHealth();
+    $('vd-test-result').textContent = '连通性测试：成功 · 延迟 205 ms（示例结果，不发起真实请求）。' + (data.status === '待验证' ? ' 到渠道列表点「启用」。' : '');
+  });
+
+  const addUpstreamBtn = $('add-upstream');
   if (readOnly) {
     addUpstreamBtn.hidden = true;
-    document.getElementById('vd-upstream-op-head').hidden = true;
+    $('vd-upstream-op-head').hidden = true;
   }
 
-  const tbody = document.getElementById('vd-upstream-body');
+  const tbody = $('vd-upstream-body');
+  const upOut = $('vd-upstream-out');
   function renderUpstream() {
-    tbody.innerHTML = data.upstream.map((u) =>
-      '<tr><td class="ry-cellname">' + u.model + '</td><td>' + u.caps + '</td><td>' +
-      (u.enabled ? '<span class="ry-tag ry-tag--ok">已启用</span>' : '<span class="ry-tag ry-tag--warn">已停用</span>') +
-      '</td><td>' + u.refBy + '</td>' +
-      (readOnly ? '' : '<td><button type="button" class="ry-btn ry-btn--sm ry-btn--ghost">停用</button></td>') + '</tr>'
-    ).join('');
+    tbody.replaceChildren();
+    data.upstream.forEach((u, i) => {
+      const refs = vendorRefs(data.name, u.model);
+      const tr = tbody.insertRow();
+      tr.innerHTML = '<td class="ry-cellname">' + u.model + '</td><td>' + u.caps + '</td><td>' +
+        (u.enabled ? '<span class="ry-tag ry-tag--ok">已启用</span>' : '<span class="ry-tag ry-tag--warn">已停用</span>') +
+        '</td>' + (readOnly ? '' : '<td></td>');
+      if (!readOnly) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ry-btn ry-btn--sm ry-btn--ghost';
+        btn.textContent = u.enabled ? '停用' : '启用';
+        btn.onclick = () => {
+          if (u.enabled) {
+            const err = upstreamDisableError(data, u.model);
+            if (err) { upOut.textContent = err; return; }
+          }
+          u.enabled = !u.enabled;
+          saveVendors();
+          upOut.textContent = `上游模型「${u.model}」已${u.enabled ? '启用' : '停用'}。`;
+          renderUpstream();
+        };
+        tr.cells[3].append(btn);
+        if (!refs.length) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'ry-btn ry-btn--sm ry-btn--ghost';
+          del.textContent = '删除';
+          del.style.marginLeft = '4px';
+          del.onclick = () => { data.upstream.splice(i, 1); saveVendors(); upOut.textContent = `已删除上游模型「${u.model}」。`; renderUpstream(); };
+          tr.cells[3].append(del);
+        }
+      }
+    });
+    if (!tbody.rows.length) tbody.innerHTML = '<tr><td colspan="4" class="ry-hint">尚未登记上游模型。</td></tr>';
   }
   renderUpstream();
 
   if (!readOnly) {
-    const upstreamForm = document.getElementById('upstream-form');
-    const upstreamDialog = document.getElementById('upstream-dialog');
+    const upstreamForm = $('upstream-form');
+    const upstreamDialog = $('upstream-dialog');
     addUpstreamBtn.addEventListener('click', () => { upstreamDialog.showModal(); });
     upstreamForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(upstreamForm);
-      data.upstream.push({ model: fd.get('model'), caps: fd.get('caps'), enabled: !!fd.get('enabled'), refBy: '未被引用' });
+      const model = String(fd.get('model')).trim();
+      if (data.upstream.some(u => u.model === model)) { upOut.textContent = `上游模型「${model}」已存在。`; upstreamDialog.close(); return; }
+      data.upstream.push({ model, caps: fd.get('caps'), enabled: !!fd.get('enabled') });
+      saveVendors();
       renderUpstream();
       upstreamDialog.close();
       upstreamForm.reset();
     });
   }
 
-  const dlg = document.getElementById('secret-dialog');
+  const dlg = $('secret-dialog');
   let pendingRef = null;
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.secret-reveal');
@@ -167,7 +206,7 @@ function vendorDetailInit() {
     pendingRef = btn;
     if (!dlg.open) dlg.showModal();
   });
-  document.getElementById('secret-form').addEventListener('submit', (e) => {
+  $('secret-form').addEventListener('submit', (e) => {
     e.preventDefault();
     if (pendingRef) {
       pendingRef.outerHTML = '<code>已通过验证（演示不回显真实密钥）</code>';
@@ -181,18 +220,20 @@ function vendorDetailInit() {
 </script><script>
 window.PCN_PAGE = {
   id: 'GW-VENDOR-02', scope: 'PC', ref: '《模型接入》',
-  coverage: '单个渠道的连接信息、单个端点与单个 API KEY、健康度、用量与余额（预留）及上游模型清单。',
+  coverage: '单个渠道的连接信息、只读状态与流转说明、单个端点与单个 API KEY、健康度、用量与余额（预留）及上游模型清单。',
   sections: [
-    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。本页维护连接参数与凭据（默认加密隐藏），展示健康度，并登记可被模型别名引用的上游模型。' },
-    { title: '【卡片】健康度', body: '位置：右上卡片。作用与结果：健康度为近 60 分钟探测成功率；状态分健康、降级、异常与熔断中。「测试连接」立即发起一次探测。可用条件/权限：测试连接仅平台管理员。' },
+    { title: '页面介绍', body: '渠道即一个上游端点加一个 API KEY。本页维护连接参数和凭据，展示健康度，并登记上游模型。管理状态只读，启用和停用在渠道列表上操作。' },
+    { title: '字段要求', body: '渠道名称、Base URL 必填；名称全局唯一。不填管理状态，不展示被引用别名，不展示协议与价格同步。' },
+    { title: '【卡片】健康度', body: '位置：右上卡片。作用与结果：健康度为近 60 分钟探测成功率；状态分健康、降级、异常与熔断中。「测试连接」立即发起一次探测，待验证渠道测试成功后即可启用。可用条件/权限：测试连接仅平台管理员。' },
     { title: '【卡片】用量与余额（预留）', body: '位置：健康度下方。作用与结果：本期只占位，剩余量、本月已用由后台任务定时拉取后再接入，本次不开发。' },
-    { title: '【卡片】上游模型清单', body: '位置：页面底部，新增上游模型为弹窗操作。作用与结果：登记可被模型别名引用的上游模型。可用条件/权限：仅平台管理员编辑模式。' },
-    { title: '原型边界', body: '示例数据与示例交互，不发起真实请求，不回显真实密钥。' }
+    { title: '【卡片】上游模型清单', body: '位置：页面底部，新增上游模型为弹窗操作；行内可停用 / 启用。停用时若已发布别名将没有可用候选，则拒绝。可用条件/权限：仅平台管理员编辑模式。' },
+    { title: '原型边界', body: '示例数据与示例交互，不发起真实请求，不回显真实密钥；修改只保存在当前浏览器会话。' }
   ]
 };
 window.PCN_TAGS = {
+  'vd-status': { title: '状态流转', body: '本页只读。待验证 → 启用（须测试连接成功）→ 已停用 → 可重新启用。已启用过的不能退回待验证。启用和停用在渠道列表上操作。管理状态与探测得出的健康度互不影响。' },
   'vd-health': { title: '健康度与熔断', body: '渠道只有一个端点和一个 Key，故不做多组凭据轮换。连续失败 5 次时暂停调度并进入 30 秒冷却，冷却后探测一次，成功即恢复调度；健康度反映近 60 分钟探测成功率。' },
   'vd-usage': { title: '后期接入', body: '剩余量与本月已用依赖各供应商的查询接口（套餐剩余量、按量账单或充值余额），由后台定时任务拉取并缓存；接入前显示「待接入」，不展示估算值。' },
-  'vd-upstream': { title: '引用关系', body: '清单中的上游模型可被多个模型别名候选引用；「被引用别名」列展示当前引用，停用前须确认无在用引用或接受降级。' }
+  'vd-upstream': { title: '上游模型', body: '清单供模型别名的候选链选用。停用某个上游模型时，若已发布别名将没有可用候选，则拒绝。' }
 };
-</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script><script>vendorDetailInit();</script></html>
+</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/vendors-data.js"></script><script src="../assets/js/models-data.js"></script><script src="../assets/js/page-notes.js"></script><script>vendorDetailInit();</script></html>

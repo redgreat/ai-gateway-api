@@ -2,7 +2,7 @@
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
         <div class="ry-crumbs"><span>接入管理</span><i>›</i><span>模型</span></div>
-        <h1 class="ry-title">模型<span class="ry-title__note">平台管理员</span></h1>
+        <h1 class="ry-title">模型<span class="ry-title__note">平台管理员</span><button type="button" class="pcn-tag" data-pcn-tag="r-status">01 状态</button></h1>
       </div>
       <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
     </div>
@@ -12,28 +12,37 @@
           <a href="model-detail.html?alias=new&mode=edit" class="ry-btn ry-btn--primary ry-btn--sm" data-demo-roles="平台管理员">新增</a>
         </div>
         <div class="ry-card__body ry-card__body--flush">
-        <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>模型别名</th><th>当前生效<button type="button" class="pcn-tag" data-pcn-tag="r-chain">01 候选链</button></th><th>计价策略</th><th>路由规则<button type="button" class="pcn-tag" data-pcn-tag="r-inherit">02 规则位置</button></th><th>操作</th></tr></thead>
-          <tbody>
-            <tr><td class="ry-cellname">chat-default</td><td><span class="ry-tag ry-tag--ok">阿里云百炼 · qwen-max</span> <span class="ry-tag ry-tag--brand" style="margin-left:4px">候选链 · 3</span></td><td>策略1 · 波峰波谷</td><td><a href="routing.html">2 条</a></td><td><a class="ry-btn ry-btn--sm" href="model-detail.html?alias=chat-default&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="model-detail.html?alias=chat-default&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
-            <tr><td class="ry-cellname">vision-default</td><td><span class="ry-tag ry-tag--ok">线路 B · vision-default</span> <span class="ry-tag" style="margin-left:4px">单候选</span></td><td>策略2 · 统一单价</td><td><a href="routing.html">1 条</a></td><td><a class="ry-btn ry-btn--sm" href="model-detail.html?alias=vision-default&mode=view">详情</a> <a class="ry-btn ry-btn--sm ry-btn--ghost" href="model-detail.html?alias=vision-default&mode=edit" data-demo-roles="平台管理员">编辑</a></td></tr>
-          </tbody></table></div>
+        <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>模型别名</th><th>当前生效<button type="button" class="pcn-tag" data-pcn-tag="r-chain">02 候选链</button></th><th>计价策略</th><th>路由规则<button type="button" class="pcn-tag" data-pcn-tag="r-inherit">03 规则位置</button></th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="model-rows"></tbody></table></div>
+        <div class="ry-actions-row" style="padding:10px 14px"><output id="model-out" class="ry-hint" aria-live="polite"></output></div>
         </div>
       </div>
   </div>
+  <h2>状态规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>说明</th></tr></thead><tbody>
+    <tr><td>状态流转</td><td>草稿 → 已发布 → 已停用 → 可重新发布。新增别名保存后为草稿；已发布的不能退回草稿；只有草稿可删除。</td></tr>
+    <tr><td>发布前检查</td><td>至少 1 个候选且其中至少 1 个处于可调度状态（渠道启用、上游模型启用）；已选择已发布的计价策略。不满足时拒绝发布并说明原因。</td></tr>
+    <tr><td>停用</td><td>已发布别名可直接停用，不必先改 Key。停用后所有模型转发 Key 再调该别名都返回「模型已停用」，历史账单不变。</td></tr>
+    <tr><td>草稿与已停用</td><td>都不对应用暴露：草稿调用返回「模型不存在」，已停用返回「模型已停用」。已发布的别名，全部模型转发 Key 都能调。</td></tr>
+    <tr><td>当前生效</td><td>按优先级取第一个可调度候选；渠道或上游模型被停用、熔断时自动顺延到下一候选，全部不可用时显示「无可用候选」并在概览告警。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>对 chat-default 点停用：停用成功，模型转发 Key 再调该别名返回「模型已停用」。embed-default 未配置候选时点发布被拒绝；为其添加候选并选择已发布策略后发布成功，模型转发 Key 即可调用。</p></aside>
 <script>
 window.PCN_PAGE = {
   id: 'GW-MODEL-01', scope: 'PC', ref: '《模型接入》',
-  coverage: '模型别名台账：别名对应用暴露的稳定模型名、当前生效候选、计价策略与路由规则条数。能力由候选的上游模型自动汇总，谁能调用由 API Key 授权决定。',
+  coverage: '模型别名台账：别名、当前生效候选、计价策略、路由规则条数与状态（草稿 / 已发布 / 已停用）。状态在本页发布或停用，不在详情里填写。',
   sections: [
-    { title: '页面介绍', body: '应用只按别名调用，真实落在哪个渠道的上游模型由别名的候选链决定；新增别名和维护候选链在详情页完成。' },
-    { title: '【顶部】新增', body: '位置：模型别名卡片右上角，进入详情页新增模式。作用与结果：登记别名、能力、应用范围并配置候选链。可用条件/权限：仅平台管理员。' },
-    { title: '【行内】详情 / 编辑', body: '进入模型详情；详情页以弹窗维护候选链（优先级、权重、降级条件）。编辑仅平台管理员可用。' },
-    { title: '原型边界', body: '示例数据，不代表真实路由配置。' }
+    { title: '页面介绍', body: '应用只按别名调用，真实落在哪个渠道的上游模型由别名的候选链决定。已发布的别名，模型转发 Key 都能调，不需要在 Key 上再授权。' },
+    { title: '【顶部】新增', body: '位置：模型别名卡片右上角，进入详情页新增模式。作用与结果：登记别名、计价策略并配置候选链，保存后为草稿。可用条件/权限：仅平台管理员。' },
+    { title: '【行内】详情 / 编辑 / 发布 / 停用 / 重新发布 / 删除', body: '发布前检查候选与计价策略；停用后所有模型转发 Key 都不能再调该别名；草稿可删除，已发布过的不可删除。结果显示在列表下方。可用条件/权限：仅平台管理员。' },
+    { title: '待确认', body: '1）别名停用是否需要给在途会话的缓冲期，由运维确认。2）是否需要「别名改名」能力（改名等同于下线旧名、发布新名），由产品确认。' },
+    { title: '原型边界', body: '示例数据，不代表真实路由配置；状态修改只保存在当前浏览器会话。' }
   ]
 };
 window.PCN_TAGS = {
-  'r-chain': { title: '候选链', body: '别名按优先级 + 权重在候选间分流；命中降级条件（额度耗尽 / 故障熔断）落下一优先级，最后一档兜底。候选须指向渠道中已启用的上游模型。' },
+  'r-status': { title: '状态', body: '草稿：未暴露、可改可删；已发布：全部模型转发 Key 可调用，不能退回草稿；已停用：所有 Key 再调都失败。与价格策略的状态口径一致。' },
+  'r-chain': { title: '候选链', body: '别名按优先级 + 权重在候选间分流；命中降级条件（额度耗尽 / 故障熔断）落下一优先级，最后一档兜底。候选须指向渠道中已启用的上游模型；渠道或上游模型被停用后该候选自动跳过。' },
   'r-inherit': { title: '路由规则', body: '模型的频率、调用量与费用熔断规则在「路由策略」的模型层维护，与对接系统、模块、人员、API 各层规则取最严，不在别名上单独覆盖。本页只显示条数。' }
 };
 </script>
-</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/vendors-data.js"></script><script src="../assets/js/models-data.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/routes.js"></script><script src="../assets/js/page-notes.js"></script></html>

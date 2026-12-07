@@ -42,9 +42,15 @@
   };
   const models = [...new Set(['chat-default', 'vision-default', ...ROUTE_RULES.filter(r => r.level === '模型').map(r => r.target)])];
   fill(sel.model, models.map(m => [m, m]), '不选模型');
-  fill(sel.system, SYSTEMS.map(s => [`${s.name}（${s.code}）`, s.name]), '不选系统');
+  const PERSONAL = '__personal__';
+  fill(sel.system, [...SYSTEMS.map(s => [`${s.name}（${s.code}）`, s.name]), ['个人 Key（绑定员工）', PERSONAL]], '不选系统');
   fill(sel.api, APIS.map(a => [a.name, a.name]), '不选 API');
   function refillDeps() {
+    if (sel.system.value === PERSONAL) {
+      fill(sel.module, [], '个人 Key 无模块');
+      fill(sel.user, [...new Set(API_KEYS.filter(k => k.owner.kind === '个人').map(k => k.owner.name))].map(u => [u, u]), '不选员工');
+      return;
+    }
     const s = systemByName(sel.system.value);
     const code = s ? s.code : '';
     fill(sel.module, (SYSTEM_MODULES[code] || []).map(m => [m.module + (m.registered ? '' : '（未登记）'), m.module]), '不选模块');
@@ -56,11 +62,12 @@
   const num = v => Number(String(v).replace(/[^\d.]/g, '')) || 0;
   function trial() {
     const pick = { model: sel.model.value, sys: sel.system.value, mod: sel.module.value, user: sel.user.value, api: sel.api.value };
+    const personal = pick.sys === PERSONAL;
     const layers = [
       ['模型层', r => r.level === '模型' && pick.model && r.target === pick.model],
-      ['对接系统层', r => r.level === '对接系统' && pick.sys && r.target === pick.sys],
-      ['模块层', r => r.level === '模块' && pick.sys && pick.mod && r.target === `${pick.sys} · ${pick.mod}`],
-      ['人员层', r => r.level === '人员' && pick.sys && pick.user && r.target === `${pick.sys} · ${pick.user}`],
+      ['对接系统层', r => r.level === '对接系统' && pick.sys && !personal && r.target === pick.sys],
+      ['模块层', r => r.level === '模块' && pick.sys && !personal && pick.mod && r.target === `${pick.sys} · ${pick.mod}`],
+      ['人员层', r => r.level === '人员' && pick.sys && pick.user && r.target === (personal ? `${pick.user}（个人 Key）` : `${pick.sys} · ${pick.user}`)],
       ['API 层', r => r.level === 'API' && pick.api && r.target === pick.api]
     ];
     const hits = layers.flatMap(([name, match]) => ROUTE_RULES.filter(match).map(r => ({ layer: name, r })));

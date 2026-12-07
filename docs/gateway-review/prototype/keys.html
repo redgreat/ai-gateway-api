@@ -4,54 +4,47 @@
 <title>API Key 管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　应用与权限　/　API Key 管理</div><h1>API Key 管理</h1>
-  <p class="lead">按类型查看全部 Key：模型 Key 调用大模型，对外服务 Key 调用 API、MCP 工具与托管技能。访问分组与倍率在「访问分组」页维护。</p>
+  <p class="lead">本页只负责签发 Key。一张列表看全部 Key，类型标明给模型用还是给内部服务用。不在这里分配权限。Git 仓库权限在 GitMCP，数据库连接权限在 DBMCP。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
         <div class="ry-crumbs"><span>应用与权限</span><i>›</i><span>API Key 管理</span></div>
         <h1 class="ry-title">API Key 管理<span class="ry-title__note">平台管理员</span>
-          <button type="button" class="pcn-tag" data-pcn-tag="key-type">01 一把 Key 一类</button>
+          <button type="button" class="pcn-tag" data-pcn-tag="key-type">01 只发 Key</button>
         </h1>
       </div>
       <div class="ry-head__actions">
-        <a class="ry-btn" href="api-key-groups.html">访问分组 →</a>
+        <a class="ry-btn ry-btn--primary" href="api-key-detail.html?id=new" data-demo-roles="平台管理员,应用负责人">新增 Key</a>
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
 
-    <div class="mcp-tabs" role="tablist" aria-label="Key 类型">
-      <button type="button" role="tab" id="tab-model" aria-controls="p-model" aria-selected="true">模型 Key</button>
-      <button type="button" role="tab" id="tab-svc" aria-controls="p-svc" aria-selected="false" tabindex="-1">对外服务 Key</button>
+    <div class="ry-card">
+      <div class="ry-card__head"><b>Key 列表</b></div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>类型</th><th>绑定客户</th><th>本月费用</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="key-rows"></tbody></table></div></div>
     </div>
-
-    <section id="p-model" role="tabpanel" data-type="模型" style="margin-top:10px">
-      <div class="ry-card"><div class="ry-card__head"><b>模型 Key</b><a class="ry-btn ry-btn--primary ry-btn--sm" href="api-key-detail.html?id=new&type=模型" data-demo-roles="平台管理员,应用负责人">新增模型 Key</a></div>
-      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>归属主体</th><th>访问分组</th><th>分组倍率</th><th>月度上限 / 已用</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody class="key-rows"></tbody></table></div></div></div>
-    </section>
-
-    <section id="p-svc" role="tabpanel" data-type="对外服务" style="margin-top:10px" hidden>
-      <div class="ry-card"><div class="ry-card__head"><b>对外服务 Key</b><a class="ry-btn ry-btn--primary ry-btn--sm" href="api-key-detail.html?id=new&type=对外服务" data-demo-roles="平台管理员,应用负责人">新增对外服务 Key</a></div>
-      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>归属主体</th><th>访问分组</th><th>分组倍率</th><th>月度上限 / 已用</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody class="key-rows"></tbody></table></div></div></div>
-    </section>
   </div></div></div>
-  <h2>Key 类型与归属</h2>
+  <h2>Key 怎么发</h2>
   <div class="scroll"><table><thead><tr><th>问题</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>模型能否对内、对外使用</td><td>模型是同一套资源：对接系统（内部）与外部客户都可以调用。内外之分体现在计费：内部记成本分摊，外部记销售额。因此 Key 按「能调用哪类资源」分类，不按内外分类。</td></tr>
-    <tr><td>一把 Key 能否既调模型又调对外服务</td><td>不能。一把 Key 只属于一类；需要两类时签两把 Key，各自的分组、倍率、限额和账单独立。</td></tr>
-    <tr><td>Key 的归属</td><td>对接系统、外部客户或个人（绑定员工）三选一，决定来源字段是否必传、费用记到哪里。</td></tr>
+    <tr><td>类型</td><td>模型或内部服务，签发时选定，列表里直接显示。本页不分配仓库或数据库权限。Git 仓库到 GitMCP 权限分配，数据库连接到 DBMCP 权限分配，两边都从本页的 Key 列表取数。</td></tr>
+    <tr><td>本页做什么</td><td>只签发 Key：名称、类型、有效期、状态。不管权限，也不填归属。</td></tr>
+    <tr><td>费用怎么归</td><td>按调用上报的系统、模块、使用人归集。不在 Key 上选归属，也不写费用记在谁。哪把 Key 被哪个系统调用，在调用日志里看。</td></tr>
+    <tr><td>限额在哪里设</td><td>不在 Key 上。请求频率、Token 量、费用额度都在「路由策略」。</td></tr>
+    <tr><td>系统字段</td><td>调用上报了某个系统编码时，按「系统对接」里该系统的契约校验必传字段。不在 Key 上配置，也不在系统页把 Key 绑上去。</td></tr>
+    <tr><td>有效期</td><td>到期日或无限期。无限期 Key 不自动失效，列表以标签标注，依赖人工停用。</td></tr>
   </tbody></table></div>
-  <p><a href="api-key-groups.html">访问分组与倍率 →</a>　<a href="routing.html">路由策略 →</a>　<a href="../spec/req10.html">API 与模型权限分配 →</a></p>
+  <p><a href="routing.html">路由策略 →</a>　<a href="systems.html">系统对接 →</a>　<a href="../spec/req10.html">API 与模型权限分配 →</a></p>
 <script>
 window.PCN_PAGE = {
   id: 'GW-KEY-01', scope: 'PC', ref: '《身份与用量》《定价与成本》',
-  coverage: 'API Key 台账，分模型 Key 与对外服务 Key 两类；新增与详情在独立页面，访问分组在另一页维护。',
+  coverage: 'API Key 一张列表：名称、类型（模型 / 内部服务）、费用、有效期、状态。本页只签发 Key，不填归属，不分配权限。',
   sections: [
-    { title: '页面介绍', body: '列表只看 Key 本身：归属、所属分组、分组倍率、月度上限与已用、有效期、状态。权限分配在新增或详情页完成。' },
-    { title: '【页签】模型 Key / 对外服务 Key', body: '位置：页面上方。作用与结果：切换两类 Key；每类 Key 的权限项不同，互不混合。可用条件/权限：平台管理员与应用负责人可新增；审计员只读。' },
+    { title: '页面介绍', body: '一张列表看全部 Key。类型只有两种：给模型用，或给内部服务用。新增和编辑在独立页面。不在本页勾选模型、接口或 MCP。' },
+    { title: '【列】类型', body: '位置：列表第二列。模型：给模型调用用。内部服务：给内部服务用。MCP 的认证和权限不在本页，以后到 MCP 服务里再定。' },
     { title: '原型边界', body: '示例数据；指纹为脱敏展示，不生成真实密钥。' }
   ]
 };
 window.PCN_TAGS = {
-  'key-type': { title: '一把 Key 一类', body: '模型 Key 与对外服务 Key 分开签发，分组、倍率、限额与账单各自独立。同一主体需要两类时签两把 Key。' }
+  'key-type': { title: '只发 Key', body: '本页只把 Key 分出去，并标明给模型用还是给内部服务用。不在这里分配权限。MCP 以后单独做。' }
 };
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tabs.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/keys.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/keys.js"></script><script src="../assets/js/page-notes.js"></script></html>

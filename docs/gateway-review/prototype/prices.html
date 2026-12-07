@@ -12,32 +12,33 @@
         <h1 class="ry-title">价格策略<span class="ry-title__note">财务 · 平台管理员</span>
           <button type="button" class="pcn-tag" data-pcn-tag="prices-peak">01 峰谷时段</button>
         </h1>
-        <p class="ry-subtitle">策略与模型解耦：一套策略可被多个模型复用，价格不挂在人员或应用上。</p>
       </div>
       <div class="ry-head__actions">
+        <a class="ry-btn ry-btn--primary" href="price-policy.html?id=new" data-demo-roles="财务,平台管理员">新增策略</a>
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>计价与预扣</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>计量单位</td><td>元 / 百万 Token</td><td>输入、输出分别定价；内部记成本分摊，外部记销售额</td></tr><tr><td>输入预扣倍率</td><td>1.0</td><td>外部付费模型调用：按预计输入费用乘倍率预扣，不预估输出，结算后按实际用量校正</td></tr><tr><td>预扣免门槛余额</td><td>¥10.00</td><td>客户可用余额超过该值时跳过预扣；0 表示始终预扣</td></tr><tr><td>预扣失败处理</td><td>拒绝请求</td><td>余额不足时不发起上游调用</td></tr><tr><td>内部免费调用</td><td>不预扣、不扣费</td><td>内部对接系统仍记录用量与上游成本，成本缺失标记待核对</td></tr><tr><td>未设价模型</td><td>外部拒绝 · 内部记成本</td><td>无有效价格策略的模型，外部付费调用被拒绝</td></tr></tbody></table></div><div class="ry-table__wrap" style="margin-top:10px"><table class="ry-table"><thead><tr><th>未设价模型</th><th>所属渠道</th><th>处理</th></tr></thead><tbody><tr><td class="ry-cellname">qwen-vl-max</td><td>阿里云百炼</td><td><a href="routes.html">去模型页选择策略 →</a></td></tr></tbody></table></div></div></div>
     <div class="ry-card"><div class="ry-card__head">
       <b>策略列表</b>
-      <a class="ry-btn ry-btn--primary ry-btn--sm" href="price-policy.html?id=new" data-demo-roles="财务,平台管理员">新增策略</a>
     </div><div class="ry-card__body ry-card__body--flush">
       <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>策略</th><th>计价方式</th><th>时段</th><th>输入（元 / 百万 Token）</th><th>输出（元 / 百万 Token）</th><th>绑定模型</th><th>状态</th><th>操作</th></tr></thead><tbody id="policy-rows"></tbody></table></div>
+      <div class="ry-actions-row" style="padding:10px 14px"><output id="policy-out" class="ry-hint" aria-live="polite"></output></div>
     </div></div>
 
   </div></div></div>
   <h2>计价规则</h2>
   <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>挂载位置</td><td>价格挂在模型上：模型在「模型」页选择一套策略；同一策略可被多个模型复用。不按人员、应用或 Key 单独定价；人员、应用、模块只参与限额，见「路由策略」。</td></tr>
+    <tr><td>怎么挂到模型</td><td>建模型时必须选择一套已发布的价格策略，一个模型只对应一套。同一套策略可以被多个模型选用。不在本页做预扣、内部免费或未设价处理。</td></tr>
     <tr><td>计价方式</td><td>按 Token 计费，输入、输出分别定价；峰谷时段只改变单价，不改变计量口径。</td></tr>
     <tr><td>时段划分</td><td>时段按北京时间、按日类型划分；节假日按公司节假日日历归入「周末及节假日」。每个日类型须无重叠、无空档地覆盖 24 小时，否则不可保存。</td></tr>
-    <tr><td>生效与冻结</td><td>发布后只影响之后的请求；每次请求记录命中的策略版本、时段与单价，后续调价不改写历史费用。</td></tr>
+    <tr><td>状态流转</td><td>草稿 → 已发布 → 已停用 → 可重新发布。草稿可改可删，模型不可选；已发布的策略模型可选，不能退回草稿；停用前检查绑定模型，有模型正在使用时拒绝停用，提示先在「模型」页更换策略；已停用的策略模型不可选，历史费用不变。</td></tr>
+    <tr><td>生效与冻结</td><td>发布后只影响之后的请求；已发布策略的每次改价生成新版本并记入后台操作日志，提示受影响的模型数；每次请求记录命中的策略版本、时段与单价，后续调价不改写历史费用。</td></tr>
+    <tr><td>删除</td><td>只有草稿可删除；已发布过的策略因历史费用引用其版本，只能停用不能删除。</td></tr>
     <tr><td>内部与外部</td><td>同一策略对内部应用记成本分摊、对外部客户记销售额，两者在费用明细中分开统计。</td></tr>
-    <tr><td>对外服务</td><td>MCP 工具、托管技能等对外服务按次计价，不在本页维护，后续单独建设。</td></tr>
+    <tr><td>对外服务</td><td>GitMCP、DBMCP 等按次或月结，在「服务计价」维护，不放进模型的 Token 策略。</td></tr>
   </tbody></table></div>
-  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并提示未覆盖时段。</p></aside>
+  <aside><b>验收重点</b><p>策略1 的工作日 09:00–12:00 请求按峰价计费，周六同一时刻按谷价计费；把时段改为 09:00–11:00 而未覆盖 11:00–12:00 时，保存被拒绝并提示未覆盖时段。对绑定了 chat-default 的策略1 点「停用」被拒绝并列出该模型；先在模型页把 chat-default 换成其他策略后再停用成功，模型页的策略下拉不再出现策略1。</p></aside>
   <p><a href="routes.html">查看模型 →</a>　<a href="cost.html">查看费用明细 →</a>　<a href="../spec/req3.html">查看定价与成本依据 →</a></p>
 <script>
 window.PCN_PAGE = {
@@ -46,6 +47,8 @@ window.PCN_PAGE = {
   sections: [
     { title: '页面介绍', body: '本页只维护价格策略，不维护模型本身。模型在「模型」页选择策略，费用明细据此计价；策略变更只影响之后的请求。' },
     { title: '【顶部】新增策略 / 详情', body: '位置：策略列表卡片右上角与每行操作。新增与查看、编辑均为独立页面，页面展开全部填写项与说明。可用条件/权限：财务与平台管理员可新增和编辑，审计员只读。' },
+    { title: '【行内】发布 / 停用 / 重新发布 / 删除', body: '位置：每行操作列，按当前状态显示。停用前检查绑定模型，有模型正在使用时拒绝并列出模型；草稿可删除，已发布过的不可删除。结果显示在列表下方。可用条件/权限：财务与平台管理员。' },
+    { title: '待确认', body: '1）已发布策略改价是即时生效还是支持定时生效（如次月 1 日），由财务确认。2）是否需要策略版本历史页面，还是只在后台操作日志中查看，由产品确认。' },
     { title: '原型边界', body: '示例数据；保存只写入当前页面内存，不影响真实计费。' }
   ]
 };

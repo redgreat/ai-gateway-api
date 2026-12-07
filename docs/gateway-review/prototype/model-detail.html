@@ -2,111 +2,123 @@
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
         <div class="ry-crumbs"><a href="routes.html">模型</a><i>›</i><span id="md-crumb">模型详情</span></div>
-        <h1 class="ry-title"><span id="md-title">模型详情</span><span class="ry-title__note" id="md-mode-note"></span></h1>
+        <h1 class="ry-title"><span id="md-title">模型详情</span><span class="ry-title__note" id="md-mode-note"></span><span class="ry-tag" id="md-status-tag" style="margin-left:8px"></span><button type="button" class="pcn-tag" data-pcn-tag="md-status">01 状态流转</button></h1>
       </div>
       <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button><a href="routes.html" class="ry-btn">← 返回列表</a></div>
     </div>
     <div id="basic-card" class="ry-card"><div class="ry-card__head"><b>基本信息</b></div><div class="ry-card__body">
       <div class="ry-grid2">
-        <label class="ry-field"><span class="ry-field__label">模型别名</span><input class="ry-input" id="f-alias"></label>
-        <label class="ry-field"><span class="ry-field__label">计价策略</span><select class="ry-input" id="f-policy"></select></label>
+        <label class="ry-field"><span class="ry-field__label">模型别名</span><input class="ry-input" id="f-alias" placeholder="如：chat-default，应用侧调用的稳定名称"></label>
+        <label class="ry-field"><span class="ry-field__label">计价策略<span class="ry-hint"> 必填</span></span><select class="ry-input" id="f-policy"></select></label>
       </div>
       <div class="ry-table__wrap" style="margin-top:10px"><table class="ry-table"><thead><tr><th>日类型</th><th>时段</th><th>开始</th><th>结束</th><th>输入（元 / 百万 Token）</th><th>输出（元 / 百万 Token）</th></tr></thead><tbody id="f-policy-preview"></tbody></table></div>
-      <p class="ry-hint" style="margin:6px 0 0">策略在 <a href="prices.html">价格策略</a> 维护，本页只选择；费用明细按请求发生时段计价。</p>
-      <div class="ry-actions-row" id="basic-save-row"><button type="button" class="ry-btn ry-btn--primary" id="basic-save-btn">保存</button></div>
+      <p class="ry-hint" style="margin:6px 0 0">策略在 <a href="prices.html">价格策略</a> 维护，本页只选择，只列出已发布的策略（草稿与已停用不可选）；费用明细按请求发生时段计价。</p>
     </div></div>
-    <div class="ry-card"><div class="ry-card__head"><b>路由规则</b><button type="button" class="pcn-tag" data-pcn-tag="md-rules">01 规则在哪里维护</button><a class="ry-btn ry-btn--sm" href="routing.html" data-demo-roles="平台管理员">在路由策略中维护 →</a></div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>指标</th><th>窗口</th><th>阈值</th><th>超限动作</th><th>当前用量</th><th>状态</th></tr></thead><tbody id="md-rules"></tbody></table></div>
+    <div class="ry-card"><div class="ry-card__head"><b>路由规则</b><button type="button" class="pcn-tag" data-pcn-tag="md-rules">02 规则在哪里维护</button><a class="ry-btn ry-btn--sm" href="routing.html" data-demo-roles="平台管理员">在路由策略中维护 →</a></div><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>指标</th><th>窗口</th><th>阈值</th><th>超限动作</th><th>当前用量</th><th>状态</th><th>试算</th></tr></thead><tbody id="md-rules"></tbody></table></div>
+      <output id="md-try" class="ry-hint" style="display:block;padding:10px 14px"></output>
     </div></div>
-    <div class="ry-card"><div class="ry-card__head"><b>请求运行参数</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>请求超时</td><td>120 秒（默认）</td><td>覆盖系统设置的默认值，本别名的所有候选共用</td></tr><tr><td>思考后缀豁免</td><td>否</td><td>开启后本别名不自动增删 -thinking / -nothinking 后缀</td></tr></tbody></table></div></div></div>
     <div class="ry-card"><div class="ry-card__head">
-      <b>调用候选链</b><button type="button" class="pcn-tag" data-pcn-tag="md-chain">02 候选规则</button>
+      <b>调用候选链</b><button type="button" class="pcn-tag" data-pcn-tag="md-chain">03 候选规则</button>
       <label class="ry-switch-field ry-chain-affinity" id="affinity-field"><input type="checkbox" id="affinity-toggle"><span>渠道亲和性</span></label><button type="button" class="help" data-help="渠道亲和性" data-help-text="开启后同一会话优先固定命中同一候选，避免权重分流导致上下文不一致；仅当同一优先级存在多个候选时生效。">?</button>
       <button type="button" class="ry-btn ry-btn--sm ry-btn--primary" id="show-chain-add" data-demo-roles="平台管理员">+ 添加候选</button>
     </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>优先级</th><th>权重</th><th>供应商 · 模型</th><th>额度来源</th><th>重试次数</th><th>降级条件</th><th id="chain-op-head">操作</th></tr></thead><tbody id="chain-body"></tbody></table></div>
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>优先级</th><th>权重</th><th>渠道 · 上游模型</th><th>可调度</th><th>额度来源</th><th>重试次数</th><th>降级条件</th><th id="chain-op-head">操作</th></tr></thead><tbody id="chain-body"></tbody></table></div>
     </div></div>
-    <dialog id="chain-dialog" aria-label="编辑候选"><div class="dlg-head"><div><small>模型详情 / 调用候选链</small><h3 id="chain-dialog-title">添加候选</h3></div><div><button type="button" class="help" data-help="调用候选" data-help-text="&lt;p&gt;作用：把渠道下已启用的上游模型加入本别名的调用候选链。&lt;/p&gt;&lt;dl&gt;&lt;dt&gt;优先级（下拉单选）&lt;/dt&gt;&lt;dd&gt;P1 优先命中；同一优先级存在多个候选时按权重分流。&lt;/dd&gt;&lt;dt&gt;权重（数字）&lt;/dt&gt;&lt;dd&gt;同优先级内的分流比例，默认 100。&lt;/dd&gt;&lt;dt&gt;供应商 · 模型（下拉单选）&lt;/dt&gt;&lt;dd&gt;仅可选渠道中已启用的上游模型。&lt;/dd&gt;&lt;dt&gt;额度来源（下拉单选）&lt;/dt&gt;&lt;dd&gt;该候选对应的采购计费口径。&lt;/dd&gt;&lt;dt&gt;重试次数（数字 0-5）&lt;/dt&gt;&lt;dd&gt;单候选失败后的本层重试次数。&lt;/dd&gt;&lt;dt&gt;降级条件（下拉单选）&lt;/dt&gt;&lt;dd&gt;命中后落到下一优先级；兜底候选选「无」。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;保存后下次调用即生效；优先级最低且降级条件为空的候选为兜底候选。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
+    <div class="ry-actions-row" id="basic-save-row"><button type="button" class="ry-btn ry-btn--primary" id="basic-save-btn">保存</button><a href="routes.html" class="ry-btn">取消</a><output id="md-output" class="ry-hint" aria-live="polite"></output></div>
+    <dialog id="chain-dialog" aria-label="编辑候选"><div class="dlg-head"><div><small>模型详情 / 调用候选链</small><h3 id="chain-dialog-title">添加候选</h3></div><div><button type="button" class="help" data-help="调用候选" data-help-text="&lt;p&gt;作用：把渠道下已启用的上游模型加入本别名的调用候选链。&lt;/p&gt;&lt;dl&gt;&lt;dt&gt;优先级（下拉单选）&lt;/dt&gt;&lt;dd&gt;P1 优先命中；同一优先级存在多个候选时按权重分流。&lt;/dd&gt;&lt;dt&gt;权重（数字）&lt;/dt&gt;&lt;dd&gt;同优先级内的分流比例，默认 100。&lt;/dd&gt;&lt;dt&gt;渠道 · 上游模型（下拉单选）&lt;/dt&gt;&lt;dd&gt;仅列出已启用渠道下已启用的上游模型。&lt;/dd&gt;&lt;dt&gt;额度来源（下拉单选）&lt;/dt&gt;&lt;dd&gt;该候选对应的采购计费口径。&lt;/dd&gt;&lt;dt&gt;重试次数（数字 0-5）&lt;/dt&gt;&lt;dd&gt;单候选失败后的本层重试次数。&lt;/dd&gt;&lt;dt&gt;降级条件（下拉单选）&lt;/dt&gt;&lt;dd&gt;命中后落到下一优先级；兜底候选选「无」。&lt;/dd&gt;&lt;/dl&gt;&lt;p&gt;候选修改随页面「保存」一起写入；优先级最低且降级条件为空的候选为兜底候选。&lt;/p&gt;">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div></div>
     <div class="dlg-grid">
       <label><span>优先级</span><select id="nf-rank"><option value="1">P1（优先命中）</option><option value="2">P2</option><option value="3">P3</option></select></label>
       <label><span>权重</span><input id="nf-weight" type="number" min="1" value="100"></label>
-      <label class="full"><span>供应商 · 模型</span><select id="nf-vendor"><option>阿里云百炼 · qwen-max</option><option>DeepSeek 开放平台 · deepseek-chat</option><option>小米 TokenPlan · qwen-equivalent</option><option>线路 B · vision-default</option></select></label>
+      <label class="full"><span>渠道 · 上游模型</span><select id="nf-vendor"></select></label>
       <label><span>额度来源</span><select id="nf-quota"><option>TokenPlan 预付套餐</option><option>按量付费（无上限）</option><option>包月</option></select></label>
       <label><span>重试次数</span><input id="nf-retry" type="number" min="0" max="5" value="1"></label>
       <label class="full"><span>降级条件</span><select id="nf-cond"><option>额度耗尽</option><option>故障熔断</option><option>额度耗尽或故障熔断</option><option>无（兜底候选）</option></select></label>
-      <div class="dlg-actions full"><button type="button" class="ry-btn ry-btn--primary" id="nf-save">保存候选</button></div>
+      <div class="dlg-actions full"><button type="button" class="ry-btn ry-btn--primary" id="nf-save">保存候选</button><output id="nf-out" class="ry-hint"></output></div>
     </div>
   </dialog>
   </div>
+  <h2>保存校验</h2>
+  <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
+    <tr><td>别名唯一、必填</td><td>重名或为空时保存被拒绝；别名一经发布不可改名。</td></tr>
+    <tr><td>计价策略必填</td><td>必须选择一套已发布的价格策略。一个模型只对应一套，保存时未选或所选不是已发布，则拒绝。</td></tr>
+    <tr><td>状态</td><td>本页不填、不能改。新增保存后为草稿。发布、停用、重新发布在模型列表上操作。</td></tr>
+    <tr><td>草稿 → 已发布</td><td>在列表点发布。至少 1 个候选且至少 1 个可调度；计价策略为已发布状态。不满足时拒绝并说明。</td></tr>
+    <tr><td>已发布 → 已停用</td><td>在列表点停用。停用后该别名再被调用返回「模型已停用」。</td></tr>
+    <tr><td>候选</td><td>只能选已启用渠道下已启用的上游模型；同一候选不能重复添加。</td></tr>
+  </tbody></table></div>
+  <aside><b>验收重点</b><p>新增别名页没有状态下拉、没有「谁能调用」、没有请求运行参数。标题上的状态是草稿，保存后仍是草稿。chat-default 的路由规则卡片给出试算结论：当前用量未达阈值则为通过。发布和停用只在模型列表上操作。</p></aside>
 </main><script>
-window.MODEL_DATA = {
-  "chat-default": {
-    alias: "chat-default", policy: "p1", affinity: true,
-    chain: [
-      { rank: 1, weight: 70, vendor: "阿里云百炼 · qwen-max", quota: "TokenPlan 预付套餐", retry: 2, cond: "额度耗尽" },
-      { rank: 1, weight: 30, vendor: "小米 TokenPlan · qwen-equivalent", quota: "包月", retry: 2, cond: "故障熔断" },
-      { rank: 2, weight: 100, vendor: "DeepSeek 开放平台 · deepseek-chat", quota: "按量付费（无上限）", retry: 1, cond: "" }
-    ]
-  },
-  "vision-default": {
-    alias: "vision-default", policy: "p2", affinity: false,
-    chain: [
-      { rank: 1, weight: 100, vendor: "线路 B · vision-default", quota: "按量付费", retry: 1, cond: "故障熔断" }
-    ]
-  },
-  "new": { alias: "", policy: "", affinity: true, chain: [] }
-};
-
 function modelDetailInit() {
   var params = new URLSearchParams(window.location.search);
   var id = params.get("alias") || "new";
   var isNew = id === "new";
+  var admin = (document.getElementById("ry-demo-role") || {}).value === "平台管理员";
   var mode = (params.get("mode") === "edit" || isNew) ? "edit" : "view";
-  var readOnly = mode !== "edit";
-  var data = window.MODEL_DATA[id] || window.MODEL_DATA["new"];
+  var readOnly = mode !== "edit" || !admin;
+  var model = isNew ? null : modelByAlias(id);
+  var data = model || { alias: "", policy: "", status: "草稿", affinity: true, chain: [] };
+  var TAG = { "已发布": "ry-tag--ok", "草稿": "ry-tag--muted", "已停用": "ry-tag--warn" };
+  var $ = function (x) { return document.getElementById(x); };
 
-  document.getElementById("md-crumb").textContent = isNew ? "新增别名" : data.alias;
-  document.getElementById("md-title").textContent = isNew ? "新增别名" : data.alias;
-  document.getElementById("md-mode-note").textContent = isNew ? "" : (readOnly ? "只读" : "编辑");
+  $("md-crumb").textContent = isNew ? "新增别名" : data.alias;
+  $("md-title").textContent = isNew ? "新增别名" : data.alias;
+  $("md-mode-note").textContent = isNew ? "" : (readOnly ? "只读" : "编辑");
+  $("md-status-tag").className = "ry-tag " + (TAG[data.status] || "ry-tag--muted");
+  $("md-status-tag").textContent = data.status;
 
-  document.getElementById("f-alias").value = data.alias;
-  var policySel = document.getElementById("f-policy");
+  $("f-alias").value = data.alias;
+  // 别名一经发布不可改名
+  if (model && model.status !== "草稿") $("f-alias").disabled = true;
+  var policySel = $("f-policy");
   policySel.add(new Option("请选择计价策略", ""));
   PRICE_POLICIES.filter(function (p) { return p.status === "已发布"; }).forEach(function (p) { policySel.add(new Option(p.name, p.id)); });
   policySel.value = data.policy || "";
+  if (data.policy && policySel.value !== data.policy) {
+    var cur = PRICE_POLICIES.find(function (p) { return p.id === data.policy; });
+    policySel.add(new Option((cur ? cur.name : data.policy) + "（" + (cur ? cur.status : "已删除") + "，须更换）", data.policy));
+    policySel.value = data.policy;
+  }
   function renderPolicyPreview() {
     var p = PRICE_POLICIES.find(function (x) { return x.id === policySel.value; });
-    document.getElementById("f-policy-preview").innerHTML = p
+    $("f-policy-preview").innerHTML = p
       ? p.bands.map(function (b) { return "<tr><td>" + b.day + "</td><td>" + b.period + "</td><td>" + b.start + "</td><td>" + b.end + "</td><td>" + b.input.toFixed(2) + "</td><td>" + b.output.toFixed(2) + "</td></tr>"; }).join("")
-      : '<tr><td colspan="6" class="ry-hint">未选择计价策略：该别名的调用无法计价，外部付费调用将被拒绝。</td></tr>';
+      : '<tr><td colspan="6" class="ry-hint">必须选择一套已发布的价格策略。一个模型只对应一套。</td></tr>';
   }
   policySel.addEventListener("change", renderPolicyPreview);
   renderPolicyPreview();
+  function ruleNum(v) { return Number(String(v).replace(/[^\d.]/g, "")) || 0; }
   var modelRules = ROUTE_RULES.filter(function (r) { return r.level === "模型" && r.target === data.alias; });
-  document.getElementById("md-rules").innerHTML = modelRules.length
-    ? modelRules.map(function (r) { return "<tr><td>" + r.metric + "</td><td>" + r.window + "</td><td>" + ruleThreshold(r) + "</td><td>" + r.action + "</td><td>" + r.used + "</td><td>" + r.status + "</td></tr>"; }).join("")
-    : "<tr><td colspan=\"6\" class=\"ry-hint\">未设置模型层规则，调用按网关默认限额处理。</td></tr>";
-  document.getElementById("affinity-toggle").checked = !!data.affinity;
-
-  var fieldIds = ["f-alias", "f-policy"];
-  if (readOnly) {
-    for (var fi = 0; fi < fieldIds.length; fi++) {
-      document.getElementById(fieldIds[fi]).disabled = true;
-    }
-    document.getElementById("affinity-toggle").disabled = true;
-    document.getElementById("basic-save-row").hidden = true;
-    document.getElementById("chain-op-head").hidden = true;
-    document.getElementById("show-chain-add").hidden = true;
+  if (!modelRules.length) {
+    $("md-rules").innerHTML = "<tr><td colspan=\"7\" class=\"ry-hint\">未设置模型层规则。</td></tr>";
+    $("md-try").textContent = "试算结果：没有模型层规则，调用按网关默认限额。一次真实调用还会与对接系统、模块、人员各层取最严。";
   } else {
-    document.getElementById("basic-save-btn").addEventListener("click", function () {
-      document.getElementById("md-crumb").textContent = document.getElementById("f-alias").value || "新增别名";
-      document.getElementById("md-title").textContent = document.getElementById("f-alias").value || "新增别名";
-    });
+    var refused = false;
+    $("md-rules").innerHTML = modelRules.map(function (r) {
+      var over = ruleNum(r.used) >= Number(r.threshold);
+      if (over) refused = true;
+      return "<tr><td>" + r.metric + "</td><td>" + r.window + "</td><td>" + ruleThreshold(r) + "</td><td>" + r.action + "</td><td>" + r.used + "</td><td>" + r.status + "</td><td>" + (over ? '<span class="ry-tag ry-tag--warn">拒绝</span>' : '<span class="ry-tag ry-tag--ok">通过</span>') + "</td></tr>";
+    }).join("");
+    $("md-try").textContent = refused
+      ? "试算结果：拒绝 · 至少一项当前用量已达到阈值。"
+      : "试算结果：通过 · 当前用量均低于本别名的阈值。一次真实调用还会与对接系统、模块、人员各层取最严。";
   }
+  $("affinity-toggle").checked = !!data.affinity;
 
-  var chain = data.chain.slice();
-  var affinityField = document.getElementById("affinity-field");
-  var chainBody = document.getElementById("chain-body");
+  var chain = data.chain.map(function (c) { return Object.assign({}, c); });
+  var affinityField = $("affinity-field");
+  var chainBody = $("chain-body");
+
+  // 候选下拉：已启用渠道下已启用的上游模型
+  var vendorSel = $("nf-vendor");
+  function fillVendorOptions(keep) {
+    vendorSel.replaceChildren();
+    VENDORS.filter(function (v) { return v.status === "启用"; }).forEach(function (v) {
+      v.upstream.filter(function (u) { return u.enabled; }).forEach(function (u) { vendorSel.add(new Option(v.name + " · " + u.model, v.name + " · " + u.model)); });
+    });
+    if (keep && !Array.prototype.some.call(vendorSel.options, function (o) { return o.value === keep; })) vendorSel.add(new Option(keep + "（当前不可调度）", keep));
+    if (keep) vendorSel.value = keep;
+  }
 
   function renderChain() {
     var hasMultiWeight = false;
@@ -116,13 +128,13 @@ function modelDetailInit() {
       }
     }
     affinityField.style.display = hasMultiWeight ? "" : "none";
-
     var rowsHtml = "";
     for (var i = 0; i < chain.length; i++) {
       var item = chain[i];
       var isLast = i === chain.length - 1;
       var condText = item.cond || (isLast ? "—（兜底候选）" : "—");
-      rowsHtml += "<tr><td>P" + item.rank + "</td><td>" + item.weight + "</td><td>" + item.vendor + "</td><td>" + item.quota + "</td><td>" + item.retry + "</td><td>" + condText + "</td>";
+      var live = candidateAvailable(item.vendor);
+      rowsHtml += "<tr><td>P" + item.rank + "</td><td>" + item.weight + "</td><td>" + item.vendor + "</td><td>" + (live ? '<span class="ry-tag ry-tag--ok">可调度</span>' : '<span class="ry-tag ry-tag--warn">不可调度</span>') + "</td><td>" + item.quota + "</td><td>" + item.retry + "</td><td>" + condText + "</td>";
       if (!readOnly) {
         rowsHtml += "<td>";
         rowsHtml += '<button type="button" class="ry-btn ry-btn--sm ry-btn--ghost chain-edit" data-i="' + i + '">编辑</button> ';
@@ -133,9 +145,16 @@ function modelDetailInit() {
       }
       rowsHtml += "</tr>";
     }
-    chainBody.innerHTML = rowsHtml;
+    chainBody.innerHTML = rowsHtml || '<tr><td colspan="' + (readOnly ? 7 : 8) + '" class="ry-hint">尚未配置候选；发布前至少添加 1 个。</td></tr>';
   }
   renderChain();
+
+  if (readOnly) {
+    ["f-alias", "f-policy", "affinity-toggle"].forEach(function (x) { $(x).disabled = true; });
+    $("basic-save-row").hidden = true;
+    $("chain-op-head").hidden = true;
+    $("show-chain-add").hidden = true;
+  }
 
   chainBody.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("button") : null;
@@ -155,47 +174,51 @@ function modelDetailInit() {
     }
   });
 
-  var chainDialog = document.getElementById("chain-dialog");
+  var chainDialog = $("chain-dialog");
   var editIdx = -1;
   function setSel(id, val) {
-    var el = document.getElementById(id);
+    var el = $(id);
     for (var k = 0; k < el.options.length; k++) {
       if (el.options[k].value === val || el.options[k].text === val) { el.value = el.options[k].value; return; }
     }
   }
   function openChainDialog(i) {
     editIdx = i;
-    document.getElementById("chain-dialog-title").textContent = i < 0 ? "添加候选" : "编辑候选";
+    $("nf-out").textContent = "";
+    $("chain-dialog-title").textContent = i < 0 ? "添加候选" : "编辑候选";
     if (i < 0) {
       var nextRank = chain.length ? chain[chain.length - 1].rank : 1;
       setSel("nf-rank", String(nextRank));
-      document.getElementById("nf-weight").value = 100;
-      document.getElementById("nf-vendor").selectedIndex = 0;
-      document.getElementById("nf-quota").selectedIndex = 0;
-      document.getElementById("nf-retry").value = 1;
-      document.getElementById("nf-cond").selectedIndex = 0;
+      $("nf-weight").value = 100;
+      fillVendorOptions("");
+      $("nf-quota").selectedIndex = 0;
+      $("nf-retry").value = 1;
+      $("nf-cond").selectedIndex = 0;
     } else {
       var it = chain[i];
       setSel("nf-rank", String(it.rank));
-      document.getElementById("nf-weight").value = it.weight;
-      setSel("nf-vendor", it.vendor);
+      $("nf-weight").value = it.weight;
+      fillVendorOptions(it.vendor);
       setSel("nf-quota", it.quota);
-      document.getElementById("nf-retry").value = it.retry;
+      $("nf-retry").value = it.retry;
       setSel("nf-cond", it.cond || "无（兜底候选）");
     }
     chainDialog.showModal();
   }
 
   if (!readOnly) {
-    document.getElementById("show-chain-add").addEventListener("click", function () { openChainDialog(-1); });
-    document.getElementById("nf-save").addEventListener("click", function () {
-      var condVal = document.getElementById("nf-cond").value;
+    $("show-chain-add").addEventListener("click", function () { openChainDialog(-1); });
+    $("nf-save").addEventListener("click", function () {
+      var condVal = $("nf-cond").value;
+      var vendor = vendorSel.value;
+      if (!vendor) { $("nf-out").textContent = "没有可选的上游模型，请先在渠道中启用。"; return; }
+      if (chain.some(function (c, idx) { return idx !== editIdx && c.vendor === vendor; })) { $("nf-out").textContent = "该候选已在链中，不能重复添加。"; return; }
       var item = {
-        rank: Number(document.getElementById("nf-rank").value) || 1,
-        weight: Number(document.getElementById("nf-weight").value) || 100,
-        vendor: document.getElementById("nf-vendor").value,
-        quota: document.getElementById("nf-quota").value,
-        retry: Number(document.getElementById("nf-retry").value) || 0,
+        rank: Number($("nf-rank").value) || 1,
+        weight: Number($("nf-weight").value) || 100,
+        vendor: vendor,
+        quota: $("nf-quota").value,
+        retry: Number($("nf-retry").value) || 0,
         cond: condVal === "无（兜底候选）" ? "" : condVal
       };
       if (editIdx >= 0) chain[editIdx] = item; else chain.push(item);
@@ -203,22 +226,35 @@ function modelDetailInit() {
       renderChain();
       chainDialog.close();
     });
+    $("basic-save-btn").addEventListener("click", function () {
+      var out = $("md-output");
+      var alias = $("f-alias").value.trim();
+      if (!alias) { out.textContent = "保存被拒绝：模型别名必填。"; return; }
+      var chosen = PRICE_POLICIES.find(function (p) { return p.id === policySel.value; });
+      if (!chosen || chosen.status !== "已发布") { out.textContent = "保存被拒绝：必须选择一套已发布的价格策略。一个模型只对应一套。"; return; }
+      if (MODELS.some(function (m) { return m.alias === alias && m !== model; })) { out.textContent = "保存被拒绝：别名已存在。"; return; }
+      var next = { alias: alias, policy: policySel.value, status: data.status, affinity: $("affinity-toggle").checked, chain: chain };
+      if (model) Object.assign(model, next); else MODELS.push(next);
+      saveModels();
+      location.href = "routes.html";
+    });
   }
 }
-
 </script><script>
 window.PCN_PAGE = {
   id: 'GW-MODEL-02', scope: 'PC', ref: '《模型接入》',
-  coverage: '模型别名的能力、应用范围、计价策略、限流覆盖与调用候选链；候选指向渠道已启用的上游模型。',
+  coverage: '模型别名的计价策略与调用候选链。状态只展示、不在本页填写。路由规则只读，并给出本别名的试算结论。',
   sections: [
-    { title: '页面介绍', body: '模型别名是应用侧看到的稳定模型名。基本信息维护身份与适用范围；模型的限流与熔断统一在「路由策略」的模型层维护，本页只读展示，不再单独设置；计价策略在「价格策略」维护，本页选择；候选链决定实际落在哪个渠道的上游模型。' },
-    { title: '【候选链卡片】+ 添加候选 / 编辑', body: '位置：调用候选链卡片右上角与每行操作列，弹窗操作。作用与结果：把渠道已启用的上游模型加入候选链或调整其优先级、权重、降级条件；保存后下次调用生效。可用条件/权限：仅平台管理员编辑模式。' },
+    { title: '页面介绍', body: '模型别名是应用侧看到的稳定模型名。本页维护别名、计价策略和候选链。状态由列表上的发布、停用流转出来，本页不能改。路由规则在「路由策略」维护，这里展示规则和试算结果。' },
+    { title: '字段要求', body: '别名必填且全局唯一，发布后不可改名。计价策略必填，只能选一套已发布的策略。没有状态、谁能调用、请求超时。' },
+    { title: '【候选链卡片】+ 添加候选 / 编辑', body: '位置：调用候选链卡片右上角与每行操作列，弹窗操作。作用与结果：把已启用渠道下已启用的上游模型加入候选链或调整其优先级、权重、降级条件；「可调度」列实时反映渠道与上游模型的启停。可用条件/权限：仅平台管理员编辑模式。' },
     { title: '【行内】上移 / 下移 / 删除', body: '调整候选在链中的顺序或移除；删除兜底候选后剩余最低优先级候选自动承担兜底。' },
-    { title: '原型边界', body: '示例数据与示例交互，修改仅保留在页面内存，不写入真实配置。' }
+    { title: '原型边界', body: '示例数据与示例交互，修改只保存在当前浏览器会话。' }
   ]
 };
 window.PCN_TAGS = {
-  'md-rules': { title: '规则在哪里维护',  body: '别名级限额与 Key、人员、模块、应用各层共同参与最严值判定；留空即继承「系统设置」默认值，填写只覆盖该别名。应用范围决定哪些应用可调用本别名。' },
-  'md-chain': { title: '候选规则', body: '同优先级按权重分流；命中降级条件（额度耗尽 / 故障熔断）落到下一优先级，最后一档无降级条件即为兜底候选。候选只能选渠道清单中已启用的上游模型。' }
+  'md-status': { title: '状态流转', body: '本页不填状态。新增保存后为草稿。到模型列表点发布、停用或重新发布。草稿 → 已发布（须有可调度候选与已发布的计价策略）→ 已停用 → 可重新发布。已发布过的不能退回草稿；只有草稿可删除。' },
+  'md-rules': { title: '规则在哪里维护', body: '频率、费用在「路由策略」的模型层维护。本页只展示该别名的规则，并按当前用量对阈值做试算，给出通过或拒绝。一次真实调用还会与其他层取最严。' },
+  'md-chain': { title: '候选规则', body: '同优先级按权重分流；命中降级条件（额度耗尽 / 故障熔断）落到下一优先级，最后一档无降级条件即为兜底候选。候选只能选已启用渠道下已启用的上游模型；渠道或上游模型停用后该候选显示「不可调度」并被跳过。' }
 };
-</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/page-notes.js"></script><script>modelDetailInit();</script></html>
+</script><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/vendors-data.js"></script><script src="../assets/js/models-data.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/page-notes.js"></script><script>modelDetailInit();</script></html>

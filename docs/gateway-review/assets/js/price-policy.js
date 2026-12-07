@@ -15,8 +15,14 @@
   $('pp-crumb').textContent = isNew ? '新增策略' : policy.name;
   $('pp-mode').textContent = editable ? '财务 · 可编辑' : '只读';
   $('pp-name').value = policy ? policy.name : '';
+  // 状态：新增只能选草稿或已发布；已发布过的不能退回草稿
+  PRICE_STATUSES.forEach(s => $('pp-status').add(new Option(s, s)));
   $('pp-status').value = policy ? policy.status : '草稿';
+  // 已发布过的不能退回草稿，直接禁用；「已停用」保持可选，保存时检查绑定模型并说明原因
+  if (policy && policy.status !== '草稿') $('pp-status').querySelector('option[value="草稿"]').disabled = true;
   $('pp-models').textContent = policy && policy.models.length ? policy.models.join('、') : '未绑定';
+  document.querySelectorAll('[data-existing]').forEach(el => { el.hidden = isNew; });
+  if (policy) $('pp-version').textContent = `v${policy.version || 1}` + (policy.status === '草稿' ? '（草稿，发布后为 v1）' : '');
 
   function bandRow(b) {
     const tr = $('pp-bands').insertRow();
@@ -65,10 +71,18 @@
     const err = checkPolicyBands(bands);
     if (err) { out.textContent = '保存被拒绝：' + err; return; }
     const status = $('pp-status').value;
-    if (policy) Object.assign(policy, { name, status, bands });
-    else {
+    const terr = policyTransitionError(policy, status);
+    if (terr) { out.textContent = '保存被拒绝：' + terr; return; }
+    if (policy) {
+      // 已发布策略改价：版本加一，记后台操作日志
+      const priceChanged = JSON.stringify(policy.bands) !== JSON.stringify(bands);
+      const wasPublished = policy.status === '已发布';
+      Object.assign(policy, { name, status, bands });
+      if (wasPublished && priceChanged) policy.version = (policy.version || 1) + 1;
+      if (status === '已发布' && !policy.version) policy.version = 1;
+    } else {
       const n = Math.max(0, ...PRICE_POLICIES.map(p => Number(String(p.id).replace(/\D/g, '')) || 0)) + 1;
-      PRICE_POLICIES.push({ id: 'p' + n, name, status, models: [], bands });
+      PRICE_POLICIES.push({ id: 'p' + n, name, status, models: [], bands, version: status === '已发布' ? 1 : 0 });
     }
     savePricePolicies();
     location.href = 'prices.html';

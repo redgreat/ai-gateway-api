@@ -36,30 +36,30 @@
   }
 
   const roles = {
-    '平台管理员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'mcp.html', 'skills.html', 'api-services.html', 'api-detail.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'billing.html', 'tools.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html'],
-    '应用负责人': ['dashboard.html', 'keys.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'tools.html', 'audit.html', 'accounts.html'],
-    '财务': ['dashboard.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'cost.html', 'billing.html', 'accounts.html'],
-    '审计员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'mcp.html', 'skills.html', 'api-services.html', 'api-detail.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'billing.html', 'tools.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html']
+    '平台管理员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html'],
+    '应用负责人': ['dashboard.html', 'keys.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'audit.html', 'accounts.html'],
+    '财务': ['dashboard.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'cost.html', 'billing.html', 'accounts.html'],
+    '审计员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html']
   };
-  const groupsOrder = ['总览', '接入管理', '对外服务', '应用与权限', '监控与审计', '系统管理'];
+  const groupsOrder = ['总览', '接入管理', '对外服务', '应用与权限', '费用', '监控与审计', '系统管理'];
   const entries = [
     ['dashboard.html', '概览', '总览'],
     ['vendors.html', '渠道', '接入管理'],
     ['routes.html', '模型', '接入管理'],
     ['routing.html', '路由策略', '接入管理'],
     ['prices.html', '价格策略', '接入管理'],
-    ['mcp.html', 'MCP 管理', '对外服务'],
-    ['skills.html', '技能管理', '对外服务'],
-    ['api-services.html', 'API 管理', '对外服务'],
+    ['git-repos.html', '仓库管理', '对外服务', 'GitMCP'],
+    ['git-permissions.html', '权限分配', '对外服务', 'GitMCP'],
+    ['db-connections.html', '连接管理', '对外服务', 'DBMCP'],
+    ['db-permissions.html', '权限分配', '对外服务', 'DBMCP'],
     ['systems.html', '系统对接', '应用与权限'],
     ['keys.html', 'API Key 管理', '应用与权限'],
-    ['api-key-groups.html', '访问分组', '应用与权限'],
-    ['tools.html', '应用与资源授权', '应用与权限'],
     ['customers.html', '客户管理', '对外服务'],
-    ['wallet.html', '充值与退款', '对外服务'],
-    ['billing.html', '费用对账', '对外服务'],
-    ['usage.html', '调用明细', '监控与审计'],
-    ['cost.html', '费用明细', '监控与审计'],
+    ['wallet.html', '费用管理', '费用'],
+    ['billing.html', '费用对账', '费用'],
+    ['cost.html', '费用明细', '费用'],
+    ['service-prices.html', '服务计价', '费用'],
+    ['usage.html', '模型调用日志', '监控与审计'],
     ['audit.html', '应用调用日志', '监控与审计'],
     ['audit-admin.html', '后台操作日志', '监控与审计'],
     ['accounts.html', '账号', '系统管理'],
@@ -80,19 +80,20 @@
     'vendors.html': ['../spec/req1.html', '模型接入'],
     'vendor-detail.html': ['../spec/req1.html', '模型接入'],
     'vendor-new.html': ['../spec/req1.html', '模型接入'],
-    'mcp.html': ['../spec/req4.html', '工具与技能'],
-    'skills.html': ['../spec/req4.html', '工具与技能'],
-    'api-services.html': ['../spec/req10.html', 'API 与模型权限'],
+    'git-repos.html': ['../spec/req4.html', '工具与技能'],
+    'git-permissions.html': ['../spec/req4.html', '工具与技能'],
+    'db-connections.html': ['../spec/req4.html', '工具与技能'],
+    'db-permissions.html': ['../spec/req4.html', '工具与技能'],
     'api-detail.html': ['../spec/req10.html', 'API 与模型权限'],
     'keys.html': ['../spec/req2.html', '身份与用量'],
     'api-key-groups.html': ['../spec/req10.html', 'API 与模型权限'],
     'api-key-group-detail.html': ['../spec/req10.html', 'API 与模型权限'],
     'api-key-detail.html': ['../spec/req10.html', 'API 与模型权限'],
-    'tools.html': ['../spec/req2.html', '身份与用量'],
     'customers.html': ['../spec/req8.html', '客户门户与用量统计'],
     'wallet.html': ['../spec/req3.html', '定价与成本'],
     'prices.html': ['../spec/req3.html', '定价与成本'],
     'billing.html': ['../spec/req3.html', '定价与成本'],
+    'service-prices.html': ['../spec/req3.html', '定价与成本'],
     'usage.html': ['../spec/req2.html', '身份与用量'],
     'audit.html': ['../spec/accept.html', '权限与验收'],
     'audit-admin.html': ['../spec/accept.html', '权限与验收'],
@@ -111,12 +112,27 @@
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+  function linkHtml(href, label, child) {
+    return '<a class="ry-nav__item' + (child ? ' ry-nav__system-child' : '') + '" data-page="' + href + '" href="' + href + '"' + (page === href ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>';
+  }
+
   function navHtml() {
     return groupsOrder.map((group) => {
       const items = entries.filter((e) => e[2] === group);
-      const body = items.map(([href, label]) =>
-        '<a class="ry-nav__item" data-page="' + href + '" href="' + href + '"' + (page === href ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>'
-      ).join('');
+      const seen = {};
+      const body = items.map((item) => {
+        const parent = item[3];
+        if (!parent) return linkHtml(item[0], item[1], false);
+        if (seen[parent]) return '';
+        seen[parent] = true;
+        const children = items.filter((e) => e[3] === parent);
+        const open = children.some((e) => e[0] === page);
+        return '<div class="ry-nav__fold ry-nav__fold--sub' + (open ? ' has-active' : '') + '">' +
+          '<button type="button" class="ry-nav__toggle" aria-expanded="' + (open ? 'true' : 'false') + '"><span class="ry-nav__toggle-label">' + esc(parent) + '</span><i class="ry-nav__chevron" aria-hidden="true"></i></button>' +
+          '<div class="ry-nav__fold-body"' + (open ? '' : ' hidden') + '>' +
+          children.map((e) => linkHtml(e[0], e[1], true)).join('') +
+          '</div></div>';
+      }).join('');
       return '<div class="ry-nav__group"><div class="ry-nav__title">' + esc(group) + '</div>' + body + '</div>';
     }).join('');
   }
@@ -167,6 +183,14 @@
   pageHost.insertBefore(deniedPlaceholder, pageHost.firstChild);
 
   const menu = shell.querySelector('#ry-demo-menu');
+  menu.addEventListener('click', (event) => {
+    const toggle = event.target.closest('.ry-nav__toggle');
+    if (!toggle || !menu.contains(toggle)) return;
+    const body = toggle.parentElement.querySelector('.ry-nav__fold-body');
+    const expanded = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!expanded));
+    if (body) body.hidden = expanded;
+  });
   const roleSelect = shell.querySelector('#ry-demo-role');
   const avatarMenu = shell.querySelector('.ry-top__avatar-menu');
   const login = shell.querySelector('.ry-demo-login');
@@ -195,6 +219,9 @@
     avatarMenu.hidden = !loggedIn;
     login.hidden = loggedIn;
     menu.querySelectorAll('a').forEach(link => { link.hidden = !loggedIn || !roles[role].includes(link.dataset.page); });
+    menu.querySelectorAll('.ry-nav__fold').forEach(fold => {
+      fold.hidden = !Array.from(fold.querySelectorAll('a')).some(a => !a.hidden);
+    });
     menu.querySelectorAll('.ry-nav__group').forEach(group => {
       const visible = Array.from(group.querySelectorAll('a')).some(a => !a.hidden);
       group.hidden = !visible;
@@ -233,5 +260,69 @@
     const collapsed = shell.classList.toggle('ry-demo-sidebar-collapsed');
     event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
   });
+  function mountListPagers() {
+    document.querySelectorAll('#ry-demo-page .console table.ry-table').forEach((table) => {
+      if (table.dataset.pagerReady || table.closest('dialog')) return;
+      const body = table.tBodies[0];
+      if (!body) return;
+      const probe = body.querySelector('td');
+      if (probe && probe.querySelector('input, select, textarea')) return;
+      table.dataset.pagerReady = '1';
+      table.dataset.page = '1';
+      table.dataset.pageSize = table.dataset.pageSize || '10';
+      const bar = document.createElement('div');
+      bar.className = 'ry-pager ry-standard-pager';
+      bar.innerHTML = '<span class="ry-pager__sum" data-sum></span><div class="ry-pager__nav"><select class="ry-input ry-standard-pager__size" aria-label="每页条数"><option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option></select><button type="button" class="ry-page__btn" data-dir="-1">上一页</button><span data-pages></span><button type="button" class="ry-page__btn" data-dir="1">下一页</button></div>';
+      (table.closest('.ry-table__wrap') || table).insertAdjacentElement('afterend', bar);
+      const paint = () => {
+        const size = Number(table.dataset.pageSize || 10);
+        const rows = [...body.rows].filter((row) => !row.hidden && !row.classList.contains('filtered-out'));
+        const pages = Math.max(1, Math.ceil(rows.length / size));
+        let page = Number(table.dataset.page || 1);
+        if (page > pages) page = pages;
+        if (page < 1) page = 1;
+        table.dataset.page = String(page);
+        body.querySelectorAll('tr').forEach((row) => row.classList.remove('gw-page-hide'));
+        rows.forEach((row, index) => {
+          const on = index >= (page - 1) * size && index < page * size;
+          row.classList.toggle('gw-page-hide', !on);
+        });
+        const from = rows.length ? (page - 1) * size + 1 : 0;
+        const to = Math.min(page * size, rows.length);
+        bar.querySelector('[data-sum]').textContent = '第 ' + from + '–' + to + ' 条，共 ' + rows.length + ' 条';
+        bar.querySelector('[data-pages]').textContent = page + ' / ' + pages;
+        bar.querySelector('[data-dir="-1"]').disabled = page <= 1;
+        bar.querySelector('[data-dir="1"]').disabled = page >= pages;
+      };
+      bar.querySelector('select').value = table.dataset.pageSize;
+      bar.querySelector('select').addEventListener('change', (event) => {
+        table.dataset.pageSize = event.target.value;
+        table.dataset.page = '1';
+        paint();
+      });
+      bar.querySelectorAll('[data-dir]').forEach((btn) => btn.addEventListener('click', () => {
+        table.dataset.page = String(Number(table.dataset.page) + Number(btn.dataset.dir));
+        paint();
+      }));
+      new MutationObserver(paint).observe(body, { childList: true });
+      table._gwPaint = paint;
+      paint();
+    });
+  }
+  function repaintLists() {
+    document.querySelectorAll('table[data-pager-ready]').forEach((table) => table._gwPaint && table._gwPaint());
+  }
+  document.addEventListener('demo-role-changed', repaintLists);
+  document.addEventListener('gw-list-changed', () => { mountListPagers(); repaintLists(); });
+  document.addEventListener('change', (event) => {
+    if (event.target.closest('.ry-pager')) return;
+    document.querySelectorAll('table[data-pager-ready]').forEach((table) => { table.dataset.page = '1'; });
+    repaintLists();
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('.ry-pager')) return;
+    requestAnimationFrame(repaintLists);
+  });
   render();
+  mountListPagers();
 })();

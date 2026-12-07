@@ -149,6 +149,7 @@
 .ry-page__btn:hover:not(:disabled) { border-color: var(--brand-line); color: var(--brand-ink); }
 .ry-page__btn.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .ry-page__btn:disabled { opacity: .45; cursor: not-allowed; }
+.gw-page-hide { display: none; }
 .ry-page__gap { color: var(--faint); padding: 0 2px; }
 .ry-standard-pager { justify-content: flex-end; flex-wrap: nowrap; }
 .ry-standard-pager .ry-pager__sum { white-space: nowrap; }
@@ -301,9 +302,9 @@
 
 /* ---- ai-gateway-api demo-shell 折叠适配（基于 ry-* 外壳） ---- */
 .ry-demo-app.ry-demo-sidebar-collapsed .ry-side { display: none; }
-.ry-demo-app .ry-side { z-index: 50; }
-/* 评审资料分组与系统菜单分组：不再各自 flex:1 争抢高度，避免产生侧边栏内部的二次滚动条。
-   侧边栏整体用 .ry-side 的 overflow:auto 一次性滚动即可。 */
+.ry-demo-app .ry-side { z-index: 50; height: auto; overflow: visible; align-self: flex-start; }
+/* ui.css 里的 nav 会给菜单再加一条 100vh 滚动。后台只留页面自己的滚动条。 */
+.ry-demo-app nav.ry-nav { position: static; top: auto; height: auto; overflow: visible; background: transparent; border: 0; }
 .ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { flex: none; padding: 6px 10px 4px; }
 .ry-demo-app .ry-nav__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ry-demo-app .ry-side__foot { flex: none; }

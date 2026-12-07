@@ -16,17 +16,17 @@
 
     <div class="ry-card"><div class="ry-card__head"><b>规则内容</b></div><div class="ry-card__body ry-card__body--flush">
       <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th style="width:150px">字段</th><th style="width:300px">填写</th><th>说明</th></tr></thead><tbody>
-        <tr><td class="ry-cellname">层级<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-level"></select></td><td>决定规则在级联中的位置。一次请求依次经过模型、对接系统、模块、人员四层，API 层独立限制对外服务，每层都要通过。</td></tr>
+        <tr><td class="ry-cellname">层级<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-level"></select></td><td>资源层：模型、API，对所有调用方生效；调用方层：对接系统、模块、人员。一次请求须通过全部适用规则，同指标取最严。</td></tr>
         <tr data-levels="API"><td class="ry-cellname">API<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-api"></select></td><td>取自「API 管理」中已登记的 API。规则对所有调用方生效，与调用方的系统、模块、人员规则取最严。</td></tr>
         <tr data-levels="模型"><td class="ry-cellname">模型别名<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-model"></select></td><td>取自「模型」页已维护的别名。</td></tr>
-        <tr data-levels="对接系统,模块,人员"><td class="ry-cellname">系统<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-system"></select></td><td>只能选择「系统对接」中已登记的系统。系统由平台登记，因为要绑定 Key 并校验来源字段；未登记的系统不能设置规则。</td></tr>
-        <tr data-levels="模块"><td class="ry-cellname">模块<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-module"></select></td><td>来自调用日志：该系统近 30 天 SDK 上报过的模块值。模块由各系统自行命名，不预先定义；标注「未登记」的模块也可设规则，登记后可补充名称与负责人。</td></tr>
-        <tr data-levels="人员"><td class="ry-cellname">使用人<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-user"></select></td><td>来自调用日志：该系统近 30 天上报过的使用人登录名。个人 Key 归属其绑定员工，可直接在此选择对应人员。</td></tr>
-        <tr><td class="ry-cellname">指标<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-metric"></select></td><td>请求频率：窗口内每分钟允许的请求数，超限返回 429。调用次数：窗口内的调用次数。费用：窗口内按计价策略折算的人民币金额，内部应用按成本、外部应用按销售额计数。Token 量：窗口内输入与输出 Token 合计。</td></tr>
+        <tr data-levels="对接系统,模块,人员"><td class="ry-cellname">系统<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-system"></select></td><td>只能选择「系统对接」中已登记的系统（内部系统与外部客户都在此登记）。人员层另可选「个人 Key」，为绑定员工设置规则。规则以系统编码保存，系统改名不影响规则。</td></tr>
+        <tr data-levels="模块"><td class="ry-cellname">模块<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-module"></select></td><td>来自调用日志：该系统近 30 天 SDK 上报过的模块值。模块由各系统自行命名，不预先定义；标注「未登记」的模块也可设规则，登记后可补充名称与负责人。模块与使用人是自报字段，规则只作内部治理。</td></tr>
+        <tr data-levels="人员"><td class="ry-cellname">使用人<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-user"></select></td><td>系统为已登记系统时：该系统近 30 天上报过的使用人登录名。系统为「个人 Key」时：已签发个人 Key 的绑定员工，个人 Key 的费用额度在此设置。</td></tr>
+        <tr><td class="ry-cellname">指标<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-metric"></select></td><td>请求频率：窗口内每分钟允许的请求数，超限返回 429。调用次数：窗口内的调用次数。费用：窗口内的人民币金额，模型按计价策略折算、API 按次价目，调用方层为两者之和；内部按成本、外部按销售额计数；费用在请求结束后累加，达到阈值后的下一个请求被拒绝。Token 量：窗口内输入与输出 Token 合计。</td></tr>
         <tr><td class="ry-cellname">窗口<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-window"></select></td><td>按北京时间的自然分钟、小时、日、月计算，窗口结束时计数清零。</td></tr>
         <tr><td class="ry-cellname">阈值<span class="ry-hint"> 必填</span></td><td><span class="ry-kv-inline"><input class="ry-input" id="f-threshold" type="number" min="0" step="any" required> <span id="f-unit" class="ry-hint"></span></span></td><td>窗口内用量达到阈值后，下一个请求按超限动作处理。单位随指标变化：费用为元，请求频率与调用次数为次，Token 量为 Token。</td></tr>
         <tr><td class="ry-cellname">超限动作<span class="ry-hint"> 必填</span></td><td><select class="ry-input" id="f-action"></select></td><td>拒绝请求：拒绝新请求，已开始的流式响应不中断。熔断至窗口重置：仅模型层可选，该模型所有调用被拒绝直到窗口重置，不切换到其他候选。仅告警：记录并通知负责人，不拦截。</td></tr>
-        <tr><td class="ry-cellname">上层生效上限</td><td><output id="f-parent"></output></td><td>系统按同对象、同指标、同窗口查找上层规则。本规则阈值不得高于该上限，否则保存被拒绝。模型层没有上层。</td></tr>
+        <tr><td class="ry-cellname">其他层同指标规则</td><td><output id="f-parent"></output></td><td>仅供参考：列出同一调用方在其他层已有的同指标同窗口规则。各层规则独立保存，不做高低校验；运行时取最严值，实际生效上限可在「生效试算」中查看。</td></tr>
         <tr><td class="ry-cellname">备注</td><td><input class="ry-input" id="f-note" placeholder="审批单号或业务原因，可留空"></td><td>记入后台操作日志，便于追溯规则变更原因。</td></tr>
         <tr data-view-only hidden><td class="ry-cellname">当前用量</td><td><output id="f-used"></output></td><td>窗口内实时累计，由网关计算，不可手工修改。</td></tr>
         <tr data-view-only hidden><td class="ry-cellname">状态</td><td><output id="f-status"></output></td><td>运行中、预警（达到 80%）或已触发。状态由系统计算；如需停用整个对象，使用「立即关停」。</td></tr>
@@ -37,21 +37,21 @@
   <h2>保存校验</h2>
   <div class="scroll"><table><thead><tr><th>校验项</th><th>结果</th></tr></thead><tbody>
     <tr><td>对象必填、阈值不为负</td><td>不满足时保存被拒绝，并指出字段。</td></tr>
-    <tr><td>熔断只在模型层</td><td>应用、模块、人员层选择熔断时，保存被拒绝，改为拒绝请求或仅告警。</td></tr>
-    <tr><td>不得超过上层</td><td>同对象、同指标、同窗口的上层规则存在时，阈值须不高于上层阈值。</td></tr>
+    <tr><td>熔断只在模型层</td><td>API、对接系统、模块、人员层选择熔断时，保存被拒绝，改为拒绝请求或仅告警。</td></tr>
+    <tr><td>不做跨层高低校验</td><td>模块或人员层的阈值高于对接系统层时照常保存；运行时按最严值生效。页面在「其他层同指标规则」中给出提示。</td></tr>
     <tr><td>不得重复</td><td>同层级、同对象、同指标、同窗口已有规则时，保存被拒绝，请编辑原规则。</td></tr>
   </tbody></table></div>
-  <aside><b>验收重点</b><p>在模块 CRM · lead_extract 上新增「费用、每日、¥900」时，因上层为每月 ¥800 而不同窗口，不做比较，保存成功；新增「费用、每月、¥900」时，保存被拒绝并提示上层上限 ¥800。</p></aside>
+  <aside><b>验收重点</b><p>在模块 CRM · lead_extract 上新增「费用、每月、¥2,500」时保存成功，页面提示对接系统 CRM 已有每月 ¥2,000；生效试算中该模块的月费用上限显示为 ¥2,000（取最严）。</p></aside>
   <p><a href="routing.html">返回路由策略 →</a>　<a href="../spec/req6.html">查看运行保护依据 →</a></p>
 <script>
 window.PCN_PAGE = {
   id: 'GW-ROUTE-02', scope: 'PC', ref: '《运行与部署》',
-  coverage: '单条路由规则的新增、查看与编辑：层级、对象、指标、窗口、阈值、超限动作及上层上限校验。',
+  coverage: '单条路由规则的新增、查看与编辑：层级、对象、指标、窗口、阈值、超限动作；个人 Key 的费用额度也在此设置。',
   sections: [
-    { title: '页面介绍', body: '本页是单条规则的完整填写页，字段说明直接展开在表格中。规则保存后在路由策略列表按层级展示。' },
-    { title: '字段要求', body: '层级、对象、指标、窗口、阈值、超限动作为必填；上层生效上限与当前用量由系统给出，不需要填写。备注可留空。' },
+    { title: '页面介绍', body: '本页是单条规则的完整填写页，字段说明直接展开在表格中。规则保存后在路由策略列表按层级展示。各层规则独立保存，运行时取最严。' },
+    { title: '字段要求', body: '层级、对象、指标、窗口、阈值、超限动作为必填；其他层同指标规则与当前用量由系统给出，不需要填写。备注可留空。' },
     { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不影响真实网关。' }
   ]
 };
 window.PCN_TAGS = {};
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/routing-rule.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/routing-rule.js"></script><script src="../assets/js/page-notes.js"></script></html>

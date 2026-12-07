@@ -32,7 +32,7 @@
     </tbody></table></div></div></div>
 
     <div class="ry-card"><div class="ry-card__head"><b>日志与保留</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>调用明细保留</td><td>180 天</td><td>请求级明细，供排查与对账</td></tr>
+      <tr><td>模型调用日志保留</td><td>180 天</td><td>各系统上传的模型调用。应用调用日志同样保留 180 天</td></tr>
       <tr><td>审计日志保留</td><td>180 天</td><td>保留期待安全负责人确认后调整</td></tr>
       <tr><td>提示词与回复正文</td><td>不采集</td><td>仅应用在 Key 上显式开启时采集，且按脱敏规则存储</td></tr>
       <tr><td>密钥明文</td><td>不记录</td><td>日志中只保留指纹</td></tr>
@@ -62,12 +62,12 @@
 
   <h2>已移出本页的配置</h2>
   <div class="scroll"><table><thead><tr><th>原系统设置分区</th><th>现在维护的位置</th></tr></thead><tbody>
-    <tr><td>额度与计费（预扣、计量单位、内部免费）</td><td>价格策略 页的计价规则</td></tr>
-    <tr><td>模型定价（默认计价、未设价模型、上游价格同步）</td><td>价格策略（未设价模型）；渠道详情（上游价格同步）</td></tr>
-    <tr><td>分组定价（倍率、特殊规则、自动分组顺序）</td><td>API Key 管理（访问分组）</td></tr>
+    <tr><td>额度与计费</td><td>费用额度在路由策略。价格不在本页做预扣参数。</td></tr>
+    <tr><td>模型定价</td><td>建模型时必选一套已发布的价格策略，一个模型只对应一套。</td></tr>
+    <tr><td>模型价格</td><td>价格策略（按模型别名选择），不按 Key 或分组另定倍率</td></tr>
     <tr><td>模型配置（请求透传、思考后缀、协议适配）</td><td>渠道详情（协议与透传）；模型详情（思考后缀豁免）</td></tr>
     <tr><td>请求策略（亲和性、重试、熔断冷却、流并发）</td><td>模型详情（亲和性、候选重试）；渠道详情（熔断冷却）；API Key 管理（流并发）</td></tr>
-    <tr><td>速率限制（网关默认限额、分组覆盖）</td><td>路由策略 页的网关默认限额；分组覆盖见 API Key 管理</td></tr>
+    <tr><td>速率限制（网关默认限额、Key 层覆盖）</td><td>路由策略 页的网关默认限额；单把 Key 的 RPM/TPM 覆盖见 API Key 管理；费用额度见路由策略各层</td></tr>
     <tr><td>令牌限制（Key 数量与有效期）</td><td>API Key 管理（令牌限制）</td></tr>
     <tr><td>身份与权限</td><td>账号（用户中心）与角色（用户中心角色映射）；API Key 权限在 API Key 管理</td></tr>
   </tbody></table></div>

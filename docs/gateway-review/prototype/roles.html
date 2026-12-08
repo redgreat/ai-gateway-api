@@ -27,7 +27,7 @@
       <tr><td>能否进入页面</td><td>用户中心菜单 + 网关角色映射</td><td>无菜单权限的页面不显示入口，直接访问也拒绝</td></tr>
       <tr><td>能否点按钮</td><td>用户中心按钮标识，后端校验</td><td>按钮隐藏只是体验，后端仍按标识拒绝</td></tr>
       <tr><td>能否看某条数据</td><td>网关按角色与对象归属过滤</td><td>应用负责人只看本应用的调用与 Key</td></tr>
-      <tr><td>能否调用模型或对外服务</td><td>不在 API Key 页分配</td><td>Key 只负责签发。模型是否可调用看别名是否已发布。Git 仓库权限在 GitMCP，数据库连接权限在 DBMCP</td></tr>
+      <tr><td>能否调用模型或对外服务</td><td>不在 API Key 页分配</td><td>Key 只负责签发。模型是否可调用看别名是否已发布。Git / DB / 业务系统 MCP 权限分别在各自「权限分配」页</td></tr>
     </tbody></table></div></div></div>
 
     <div class="ry-card"><div class="ry-card__head"><b>角色变更</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>

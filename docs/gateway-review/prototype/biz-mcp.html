@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>业务系统 MCP · 接入管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　业务系统 MCP　/　接入管理</div><h1>接入管理</h1>
+  <p class="lead">一行接入一个业务系统 MCP 插件。网关只登记端点、上游鉴权与工具白名单，不写业务逻辑。插件用独立镜像部署，可单独发版。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>业务系统 MCP</span><i>›</i><span>接入管理</span></div>
+        <h1 class="ry-title">接入管理<span class="ry-title__note">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn ry-btn--primary" id="mcp-add" data-demo-roles="平台管理员">接入 MCP</button><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+    <div class="ry-filter"><div class="ry-filter__row">
+      <label class="ry-filter__item ry-filter__item--wide"><span>搜索</span><input class="ry-input" id="q" placeholder="按名称 / 编码 / 端点搜索"></label>
+      <label class="ry-filter__item"><span>状态</span><select class="ry-input" id="st"><option value="all">全部状态</option><option value="enabled">启用</option><option value="disabled">停用</option></select></label>
+      <span class="ry-hint" id="mcp-count"></span>
+      <output id="list-out" class="ry-hint"></output>
+    </div></div>
+    <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr>
+        <th>名称</th><th>编码</th><th>MCP 端点</th><th>镜像版本</th><th>上游 Base URL</th><th>已发布工具</th><th>健康</th><th>状态</th><th>操作</th>
+      </tr></thead><tbody id="mcp-rows"></tbody></table></div>
+    </div></div>
+
+    <dialog id="mcp-dialog"><div class="dlg-head"><div><h3 id="dlg-title">接入 MCP</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div class="dlg-grid">
+        <label>名称<input id="f-name" placeholder="如 仓储中心 MCP"></label>
+        <label>编码<input id="f-code" placeholder="warehouse-mcp，创建后不可改"></label>
+        <label class="full">MCP 端点<input id="f-endpoint" placeholder="https://mcp.example.com/warehouse/sse"></label>
+        <label class="full">插件镜像<input id="f-image" placeholder="registry.../biz-api-mcp:1.2.0"></label>
+        <label class="full">上游 Base URL<input id="f-upstream" placeholder="https://warehouse-api.example.com"></label>
+        <label class="full">OpenAPI / Swagger 地址<input id="f-swagger" placeholder="用于扫描工具，可后填"></label>
+        <label>上游鉴权方式<select id="f-auth"><option value="appKey">appKey（仓 / OMS）</option><option value="serviceJwt">服务账号 JWT（服务工单）</option></select></label>
+        <label>上游凭证<input id="f-secret" type="password" placeholder="新建必填；编辑留空不改" autocomplete="new-password"></label>
+        <label><input type="checkbox" id="f-enabled" checked> 启用</label>
+        <p class="full ry-hint">凭证只保存在网关侧，插件运行时向网关拉取或由编排注入。客户端只持网关 API Key，不接触上游密码。</p>
+        <output id="mcp-out" class="full"></output>
+        <div class="dlg-actions full"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="mcp-save">保存</button></div>
+      </div>
+    </dialog>
+
+    <dialog id="tools-dialog"><div class="dlg-head"><div><h3 id="tools-title">接入工具</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <p class="ry-hint" id="tools-meta"></p>
+      <div class="dlg-grid" style="margin-bottom:10px">
+        <button type="button" class="ry-btn ry-btn--sm" id="tools-scan" data-demo-roles="平台管理员">从 Swagger 扫描</button>
+        <span class="ry-hint" id="tools-scan-out"></span>
+      </div>
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>发布</th><th>工具名</th><th>方法</th><th>路径</th><th>级别</th><th>说明</th></tr></thead><tbody id="tools-rows"></tbody></table></div>
+      <p class="ry-hint">未发布的工具不会出现在 MCP tools/list。写操作默认不发布，需人工勾选。</p>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button><button type="button" id="tools-save" data-demo-roles="平台管理员">保存工具</button></div>
+    </dialog>
+
+    <dialog id="mcp-delete"><div class="dlg-head"><div><h3>删除接入</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div id="del-body"></div>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="mcp-del-ok">删除</button></div>
+    </dialog>
+  </div></div></div>
+
+  <h2>页面规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>一行一个 MCP</td><td>每个业务系统（或同一系统的一个对外边界）登记为一行。展示端点、镜像版本、上游地址、已发布工具数、健康与启停。</td></tr>
+    <tr><td>插件部署</td><td>GitMCP、DBMCP、业务系统 MCP 都是独立镜像，可单独发版。控制面（本后台）只登记元数据与授权；数据面插件进程对外提供 MCP 端点，向网关校验 API Key 与工具授权后再转发上游。</td></tr>
+    <tr><td>工具从哪来</td><td>优先从 Swagger/OpenAPI 扫描，管理员勾选发布。工具名稳定后尽量不改；路径变更生成新工具草稿。</td></tr>
+    <tr><td>上游鉴权</td><td>网关保管 appKey 或服务账号凭证，插件转发时注入。AI 客户端不传业务系统账号密码。</td></tr>
+    <tr><td>权限</td><td>不在本页授 Key。到「权限分配」把已签发的内部服务 Key 授给某个 MCP，并可收窄到部分工具。</td></tr>
+    <tr><td>日志与计费</td><td>调用记「应用调用日志」；按「服务计价」按次出账。授权变更记「后台操作日志」。</td></tr>
+  </tbody></table></div>
+
+  <h2>部署架构（插件化）</h2>
+  <div class="scroll"><table><thead><tr><th>组件</th><th>职责</th><th>发版</th></tr></thead><tbody>
+    <tr><td>网关控制面</td><td>菜单、Key、路由策略、服务计价、审计、本页登记的 MCP 元数据与工具白名单</td><td>网关版本</td></tr>
+    <tr><td>biz-api-mcp 镜像</td><td>通用 OpenAPI→MCP 适配器：拉配置、暴露 tools、校验 Key、注入上游凭证、纯转发</td><td>插件镜像，可与网关解耦发版</td></tr>
+    <tr><td>git-mcp / db-mcp 镜像</td><td>同类插件，资源页不同，鉴权模型相同（Key → 权限分配）</td><td>各自镜像</td></tr>
+    <tr><td>编排</td><td>一行 MCP 对应一组部署配置（副本、端点、环境变量）。同一镜像可跑多实例，靠编码区分</td><td>CI/CD 按插件流水线</td></tr>
+  </tbody></table></div>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-BIZ-MCP', scope: 'PC', ref: '《工具与技能》',
+  coverage: '业务系统 MCP 接入列表：端点、镜像、上游、工具白名单。插件独立镜像部署。',
+  sections: [
+    { title: '页面介绍', body: '一行一个 MCP。配置工具从 Swagger 扫描后人工发布。Key 授权在权限分配页。' },
+    { title: '部署', body: '控制面与插件镜像分离。插件只转发，不写业务逻辑。' }
+  ]
+};
+</script></main>
+<script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/biz-mcp-data.js"></script><script src="../assets/js/biz-mcp.js"></script><script src="../assets/js/page-notes.js"></script></html>

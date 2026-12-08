@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工具与技能 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><header><b>企业 AI 网关</b><span>产品需求与原型</span><a class="back-home" href="../index.html">← 返回评审首页</a><small>V0.9　·　评审稿</small></header><div class="layout"><nav aria-label="页面树"><details open><summary>产品文档</summary><a  href="../index.html">评审首页</a><a  href="../docs/requirements.html">需求条目</a><a  href="../docs/flows.html">业务流程图</a></details><details open><summary>评审依据</summary><a  href="accept.html">权限与验收</a><a  href="req0.html">产品范围</a><a  href="req1.html">模型接入</a><a  href="req2.html">身份与用量</a><a  href="req3.html">定价与成本</a><a aria-current="page" href="req4.html">工具与技能</a><a href="skills-research.html">技能调研（归档）</a><a  href="req5.html">知识库与智能体</a><a  href="req6.html">运行与部署</a><a  href="req8.html">客户门户与用量统计</a><a  href="req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a></nav><main>
 <div class="crumb">AI 网关　/　工具与技能</div>
 <h1>工具与技能</h1>
-<p>对外服务按产品拆成独立菜单。当前原型只提供 GitMCP 与 DBMCP：各自有资源登记页和权限分配页。API Key 管理只签发 Key，不在 Key 页勾选仓库或数据库。</p>
+<p>对外服务按产品拆成独立菜单，并以<strong>插件镜像</strong>部署：控制面（本后台）登记元数据与授权，数据面插件进程单独发版。当前原型含 GitMCP、DBMCP、业务系统 MCP。API Key 管理只签发 Key，具体资源授权在各服务的权限分配页。</p>
 <dl>
 <dt>P01 · GitMCP 仓库管理</dt>
 <dd>登记仓库地址与 Git 账号密码；支持连接测试、启停。访问仓库的 Key 不在本页签发，到「权限分配」从已有 API Key 列表授权。<a href="../prototype/git-repos.html">查看仓库管理 →</a></dd>
@@ -11,10 +11,18 @@
 <dd>登记数据库连接；密码只加密保存。字段、测试和删除确认与现有 DBMCP 连接管理一致。哪把 Key 能连哪个库，在「权限分配」设置。<a href="../prototype/db-connections.html">查看连接管理 →</a></dd>
 <dt>P04 · DBMCP 权限分配</dt>
 <dd>把连接授给已签发的内部服务 Key；可限定只读、读写或 DDL。执行端复核实际参数。<a href="../prototype/db-permissions.html">查看权限分配 →</a></dd>
-<dt>P05 · 服务计价</dt>
-<dd>GitMCP、DBMCP 按次计价，单价在「服务计价」维护，不放进模型 Token 价格策略。定时任务按规则生成费用明细。<a href="../prototype/service-prices.html">查看服务计价 →</a></dd>
-<dt>P06 · 调用记录</dt>
+<dt>P05 · 业务系统 MCP 接入</dt>
+<dd>一行接入一个业务系统 MCP 插件：登记端点、镜像版本、上游 Base URL、上游鉴权（appKey / 服务账号 JWT）。从 Swagger 扫描 API，人工勾选发布为 MCP 工具。插件只转发，不写业务逻辑。<a href="../prototype/biz-mcp.html">查看接入管理 →</a></dd>
+<dt>P06 · 业务系统 MCP 权限分配</dt>
+<dd>把 MCP（及可选工具子集）授给内部服务 Key；可叠加来源 IP 白名单。未授权默认拒绝。后续可扩展「对接系统级」默认工具包，本期以 Key 级为主，与 Git/DB 一致。<a href="../prototype/biz-mcp-permissions.html">查看权限分配 →</a></dd>
+<dt>P07 · 服务计价</dt>
+<dd>GitMCP、DBMCP、业务系统 MCP 按次计价，单价在「服务计价」维护，不放进模型 Token 价格策略。定时任务按规则生成费用明细。<a href="../prototype/service-prices.html">查看服务计价 →</a></dd>
+<dt>P08 · 调用记录</dt>
 <dd>对外服务调用（含被拒绝）记入「应用调用日志」；模型调用记入「模型调用日志」，两页分开。<a href="../prototype/audit.html">查看应用调用日志 →</a></dd>
+<dt>P10 · 业务系统 MCP 验收</dt>
+<dd>接入一行后可探测端点；Swagger 扫描得到工具草稿，未勾选发布的不出现在 tools/list；内部服务 Key 未授权时调用拒绝；只读级别调用写入工具拒绝；撤权后新请求立即失败；上游凭证不回显；调用记入应用调用日志并按服务计价出账。</dd>
+<dt>P09 · 插件部署</dt>
+<dd>每个 MCP 产品线独立镜像与流水线（git-mcp、db-mcp、biz-api-mcp）。同一 biz-api-mcp 镜像可跑多个实例，靠编码与配置区分（一行 MCP 对应一组部署）。控制面发版与插件发版解耦。</dd>
 </dl>
-<p>后续若增加新的对外服务，按「一个服务一套菜单」扩展；不恢复已删除的统一 MCP 管理或技能管理菜单。</p>
+<p>后续若再增加对外服务，继续按「一个服务一套菜单 + 独立插件镜像」扩展；不恢复已删除的统一 MCP 管理或技能管理菜单。</p>
 </main></div><script src="../assets/js/ui.js"></script></html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>业务系统 MCP · 权限分配 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　对外服务　/　业务系统 MCP　/　权限分配</div><h1>权限分配</h1>
+  <p class="lead">把业务系统 MCP（及其中已发布工具）授给已签发的内部服务 API Key。未授权默认拒绝。交互对齐 GitMCP / DBMCP。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>对外服务</span><i>›</i><span>业务系统 MCP</span><i>›</i><span>权限分配</span></div>
+        <h1 class="ry-title">权限分配<span class="ry-title__note">平台管理员</span></h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn ry-btn--primary" id="perm-add" data-demo-roles="平台管理员">授权 MCP</button><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+    <div class="ry-filter"><div class="ry-filter__row">
+      <label class="ry-filter__item ry-filter__item--wide"><span>搜索</span><input class="ry-input" id="q" placeholder="按 Key 名称 / 指纹 / MCP 名搜索"></label>
+      <label class="ry-filter__item"><span>级别</span><select class="ry-input" id="lv"><option value="all">全部级别</option><option value="read">只读</option><option value="write">读写</option></select></label>
+      <span class="ry-hint" id="perm-count"></span>
+    </div></div>
+    <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>API Key</th><th>类型</th><th>Key 状态</th><th>授权 MCP</th><th>工具范围</th><th>级别</th><th>来源 IP 白名单</th><th>操作</th></tr></thead><tbody id="perm-rows"></tbody></table></div>
+    </div></div>
+
+    <dialog id="grant-dialog"><div class="dlg-head"><div><h3>授权 Key 访问业务系统 MCP</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <div class="dlg-grid">
+        <label class="full">API Key<select id="grant-key"></select></label>
+        <label class="full">选择 MCP<select id="grant-mcp"></select></label>
+        <label>级别<select id="grant-level"><option value="read">只读</option><option value="write">读写</option></select></label>
+        <label class="full">搜索工具<input id="tool-q" placeholder="工具名 / 路径"></label>
+        <div class="full" id="grant-tools"></div>
+        <p class="full ry-hint">不勾选任何工具表示该 MCP 下全部已发布工具都可用（仍受级别限制）。勾选后只允许列出的工具。</p>
+        <output id="grant-out" class="full"></output>
+        <div class="dlg-actions full"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">取消</button><button type="button" id="grant-save">确认授权</button></div>
+      </div>
+    </dialog>
+
+    <dialog id="detail-dialog"><div class="dlg-head"><div><h3>Key 的业务系统 MCP 授权</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <p id="detail-key"></p>
+      <div id="detail-list"></div>
+      <h3 style="font-size:14px;margin:14px 0 6px">来源 IP 白名单</h3>
+      <p class="ry-hint">不添加表示本服务不额外限制。添加后还要满足 API Key 上的来源 IP。不要填 0.0.0.0/0。</p>
+      <div class="dlg-grid">
+        <label>网段<input id="wl-cidr" placeholder="10.20.0.0/16"></label>
+        <label>说明<input id="wl-desc" placeholder="如办公网"></label>
+      </div>
+      <button type="button" class="ry-btn ry-btn--sm" id="wl-add" data-demo-roles="平台管理员">添加白名单</button>
+      <output id="wl-out"></output>
+      <div id="wl-list"></div>
+      <div class="dlg-actions"><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button><button type="button" id="detail-grant" data-demo-roles="平台管理员">继续授权</button></div>
+    </dialog>
+  </div></div></div>
+
+  <h2>页面规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>Key 从哪来</td><td>只列出「API Key 管理」里启用的内部服务 Key。模型 Key 不能授业务系统 MCP。</td></tr>
+    <tr><td>授什么</td><td>选一个启用中的 MCP，再可选收窄到已发布工具。级别只读不能调写入工具；读写可调只读与写入工具。</td></tr>
+    <tr><td>系统级权限</td><td>也可按对接系统做默认授权（后续扩展）：系统下所有内部服务 Key 继承该系统的 MCP 工具包。本期原型以 Key 级授权为主，与 Git/DB 一致。</td></tr>
+    <tr><td>默认拒绝</td><td>未授权的 MCP 与工具一律拒绝。停用的 MCP 不可新授权，已有授权仍可查看和移除。</td></tr>
+    <tr><td>日志</td><td>调用记应用调用日志；授权变更记后台操作日志。</td></tr>
+  </tbody></table></div>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-BIZ-PERM', scope: 'PC', ref: '《工具与技能》',
+  coverage: '按 API Key 分配业务系统 MCP 与工具白名单。对齐 GitMCP / DBMCP 权限分配。',
+  sections: [
+    { title: '页面介绍', body: '内部服务 Key → 某个业务系统 MCP → 可选工具子集。' }
+  ]
+};
+</script></main>
+<script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/biz-mcp-data.js"></script><script src="../assets/js/biz-mcp-permissions.js"></script><script src="../assets/js/page-notes.js"></script></html>

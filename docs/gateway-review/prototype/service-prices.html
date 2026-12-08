@@ -15,7 +15,7 @@
     <div class="ry-head__main">
       <div class="ry-crumbs"><span>费用</span><i>›</i><span>服务计价</span></div>
       <h1 class="ry-title">服务计价<span class="ry-title__note">财务</span></h1>
-      <p class="ry-subtitle">GitMCP、DBMCP 以及以后的对外服务按次计价。不放进模型的 Token 价格策略。定时任务读这里的规则生成费用明细。</p>
+      <p class="ry-subtitle">GitMCP、DBMCP、业务系统 MCP 等对外服务按次计价。不放进模型的 Token 价格策略。定时任务读这里的规则生成费用明细。</p>
     </div>
     <div class="ry-head__actions">
       <button type="button" class="ry-btn ry-btn--primary" id="sp-add" data-demo-roles="财务,平台管理员">新增计价</button>
@@ -28,12 +28,13 @@
     </tr></thead><tbody>
       <tr data-note="DBMCP 每次成功调用 ¥0.02。预付客户每满 1000 次生成一条费用明细，并写入费用管理。月结客户累计到月底生成一条。"><td class="ry-cellname">DBMCP</td><td>¥0.02 / 次</td><td>每满 1,000 次</td><td>月底一条</td><td><span class="ry-tag ry-tag--ok">已发布</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
       <tr data-note="GitMCP 每次成功调用 ¥0.01。规则与 DBMCP 相同，按服务分开定价，不按仓库再拆单价。"><td class="ry-cellname">GitMCP</td><td>¥0.01 / 次</td><td>每满 1,000 次</td><td>月底一条</td><td><span class="ry-tag ry-tag--ok">已发布</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="业务系统 MCP 按接入编码计次，示例单价 ¥0.03。不按单个工具再拆价。"><td class="ry-cellname">业务系统 MCP</td><td>¥0.03 / 次</td><td>每满 1,000 次</td><td>月底一条</td><td><span class="ry-tag ry-tag--ok">已发布</span></td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
     </tbody></table></div>
   </div></div>
   <dialog id="sp-dialog">
     <div class="dlg-head"><div><h3>新增服务计价</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
     <form id="sp-form" class="dlg-grid">
-      <label>服务<select name="service"><option>DBMCP</option><option>GitMCP</option></select></label>
+      <label>服务<select name="service"><option>DBMCP</option><option>GitMCP</option><option>业务系统 MCP</option></select></label>
       <label>单价（元 / 次）<input name="price" type="number" min="0" step="0.01" value="0.02" required></label>
       <label>预付满几次出账<input name="batch" type="number" min="1" value="1000" required></label>
       <p class="full ry-hint">一个服务一套价。模型 Token 仍在价格策略，不在这里填。</p>
@@ -45,7 +46,7 @@
 <h2>为什么单独一页</h2>
 <div class="scroll"><table><thead><tr><th>选择</th><th>原因</th></tr></thead><tbody>
   <tr><td>不放进价格策略</td><td>价格策略只服务模型，按 Token 和峰谷。对外服务按次，出账还分满次和月结，塞进同一张策略会把模型必选策略弄乱。</td></tr>
-  <tr><td>按服务，不按每个接口再拆</td><td>GitMCP、DBMCP 各自一个单价。以后新的对外服务再加一行。同一个服务里的仓库或连接不再单独标价。</td></tr>
+  <tr><td>按服务，不按每个接口再拆</td><td>GitMCP、DBMCP、业务系统 MCP 各自一个单价（业务系统 MCP 按接入编码计次，默认不按单个工具拆价）。同一个服务里的仓库、连接或工具不再单独标价。</td></tr>
   <tr><td>谁来出账</td><td>定时任务读已发布规则。内部调用记费用明细并标免费。预付客户满次数写费用明细和费用管理。月结客户月底写一条费用明细。</td></tr>
 </tbody></table></div>
 <script>

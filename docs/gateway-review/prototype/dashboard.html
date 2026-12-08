@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>概览 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-scroll"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<title>概览 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <style>
 .ov-kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .ov-kpi .ry-kpi-card{background:#fff}
@@ -20,12 +20,12 @@
 @media(max-width:620px){.ov-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
-<main><div class="crumb">AI 网关　/　总览　/　概览</div><h1>概览</h1>
+<main><div class="crumb">AI 网关　/　概览</div><h1>概览</h1>
   <p class="lead">网关运行概览：请求量、成功率、模型与对外服务的费用、渠道健康度和路由规则告警，各指标可下钻到对应页面。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
-        <div class="ry-crumbs"><span>总览</span><i>›</i><span>概览</span></div>
+        <div class="ry-crumbs"><span>概览</span></div>
         <h1 class="ry-title">概览<span class="ry-title__note">平台管理员</span>
           <button type="button" class="pcn-tag" data-pcn-tag="ov-scope">01 数据范围</button>
         </h1>
@@ -109,4 +109,4 @@ window.PCN_PAGE = {
 window.PCN_TAGS = {
   'ov-scope': { title: '数据范围', body: '服务端按当前账号的数据范围汇总：平台管理员与审计员看全平台，财务看费用指标，应用负责人只看本应用。无权限的指标不返回数据。' }
 };
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/page-notes.js"></script></html>

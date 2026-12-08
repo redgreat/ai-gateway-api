@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>路由策略 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-scroll"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<title>路由策略 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
 <main><div class="crumb">AI 网关　/　接入管理　/　路由策略</div><h1>路由策略</h1>
   <p class="lead">按资源层（模型、API）与调用方层（对接系统、模块、人员）共五层设置频率、调用量与费用规则，超限即时拒绝或熔断，并可立即关停某一层级。费用额度统一在本页维护，API Key 层不再单独设置。</p>
@@ -113,4 +113,4 @@ window.PCN_TAGS = {
   'route-trust': { title: '可信度', body: '模型、API、Key 由网关确认。系统、模块、人员来自 SDK 自报字段，只用于内部用量治理，不作为安全边界；Key 跨系统使用由 Key 的系统绑定拦截。' }
 };
 </script><script>document.getElementById('d-save').addEventListener('click',()=>{document.getElementById('d-out').textContent='已保存（示例）：默认限额 '+document.getElementById('d-rpm').value+' 次/分钟、'+document.getElementById('d-tpm').value+' Token/分钟；仅在当前页面生效。';});</script>
-</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/tabs.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/routing.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/tabs.js"></script><script src="../assets/js/systems-data.js"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/apis-data.js"></script><script src="../assets/js/routing-data.js"></script><script src="../assets/js/routing.js"></script><script src="../assets/js/page-notes.js"></script></html>

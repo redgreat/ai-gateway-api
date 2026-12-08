@@ -302,28 +302,7 @@
 
 /* ---- ai-gateway-api demo-shell 折叠适配（基于 ry-* 外壳） ---- */
 .ry-demo-app.ry-demo-sidebar-collapsed .ry-side { display: none; }
-/* 侧栏跟整页一起滚，不再单独 sticky + 100vh 滚动，避免侧栏/页面双滚动条 */
-.ry-demo-app .ry-side {
-  z-index: 50;
-  position: static;
-  top: auto;
-  height: auto;
-  max-height: none;
-  overflow: visible;
-  align-self: stretch;
-}
-/* ui.css 里的 nav 会给菜单再加一条 100vh 滚动。后台只留页面自己的滚动条。 */
-.ry-demo-app nav.ry-nav,
-.ry-demo-app nav {
-  position: static !important;
-  top: auto !important;
-  height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
-  background: transparent;
-  border: 0;
-}
-.ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { flex: none; padding: 6px 10px 4px; }
+.ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { padding: 6px 10px 4px; }
 .ry-demo-app .ry-nav__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ry-demo-app .ry-side__foot { flex: none; }
 /* 评审资料分组与系统菜单的视觉衔接：加分隔线、浅底色块，并放大字号与间距，不再像误触的小字 */
@@ -355,11 +334,64 @@
 
 /* ---- 防止子元素撑破容器造成整页横向溢出（会导致 fixed 定位的页面说明面板错位跑出视口） ---- */
 /* 注意：给 html/body 同时写 overflow-x:hidden 时，未声明的 overflow-y 会变成 auto，
- * 从而出现「页面右侧双滚动条」。只让 html 纵向滚动，body 不再做滚动容器。 */
+ * 从而出现「页面右侧双滚动条」。文档页只让 html 纵向滚动；后台原型改用下方固定外壳。 */
 html { overflow-x: hidden; overflow-y: auto; max-width: 100%; }
 body { overflow: visible; max-width: 100%; }
 .ry-app, .ry-main, .ry-page { min-width: 0; max-width: 100%; }
 .screen, .screen-kpis, .screen-grid { min-width: 0; }
+
+/* 固定后台外壳：整页不滚；侧栏菜单与主内容区分开滚动，去掉「总览/概览」叠层观感 */
+html:has(.ry-demo-app),
+html:has(.ry-demo-app) body {
+  height: 100%;
+  overflow: hidden !important;
+  max-width: 100%;
+}
+.ry-demo-app {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  align-items: stretch;
+}
+.ry-demo-app .ry-side {
+  z-index: 50;
+  position: relative;
+  top: auto;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.ry-demo-app nav.ry-nav,
+.ry-demo-app nav {
+  position: static !important;
+  top: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: auto !important;
+  background: transparent;
+  border: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ry-demo-app .ry-main {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.ry-demo-app .ry-top {
+  position: relative;
+  top: auto;
+  flex: none;
+}
+.ry-demo-app .ry-page,
+.ry-demo-app #ry-demo-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
 
 .ry-demo-back-prd { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-ink); font-weight: 600; }
 .ry-demo-back-prd:hover { background: var(--brand); color: #fff; }

@@ -137,6 +137,12 @@
           children.map((e) => linkHtml(e[0], e[1], true)).join('') +
           '</div></div>';
       }).join('');
+      // 分组下只有一个普通菜单时，不再套一层分组标题，避免「总览 / 概览」双层导航
+      const plain = items.filter((e) => !e[3]);
+      const parents = [...new Set(items.map((e) => e[3]).filter(Boolean))];
+      if (plain.length === 1 && parents.length === 0) {
+        return '<div class="ry-nav__group">' + linkHtml(plain[0][0], plain[0][1], false) + '</div>';
+      }
       return '<div class="ry-nav__group"><div class="ry-nav__title">' + esc(group) + '</div>' + body + '</div>';
     }).join('');
   }
@@ -227,8 +233,13 @@
       fold.hidden = !Array.from(fold.querySelectorAll('a')).some(a => !a.hidden);
     });
     menu.querySelectorAll('.ry-nav__group').forEach(group => {
-      const visible = Array.from(group.querySelectorAll('a')).some(a => !a.hidden);
-      group.hidden = !visible;
+      const links = Array.from(group.querySelectorAll('a'));
+      const visibleLinks = links.filter((a) => !a.hidden);
+      const visibleFolds = Array.from(group.querySelectorAll('.ry-nav__fold')).filter((f) => !f.hidden);
+      group.hidden = !visibleLinks.length;
+      const title = group.querySelector(':scope > .ry-nav__title');
+      // 可见菜单只剩一项且无折叠子菜单时，隐藏分组标题，避免「总览 / 概览」这类双层导航
+      if (title) title.hidden = visibleLinks.length === 1 && visibleFolds.length === 0;
     });
     if (consoleContent) consoleContent.hidden = !allowed;
     denied.hidden = allowed;

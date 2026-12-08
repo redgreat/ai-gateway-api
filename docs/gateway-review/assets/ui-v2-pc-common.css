@@ -302,9 +302,27 @@
 
 /* ---- ai-gateway-api demo-shell 折叠适配（基于 ry-* 外壳） ---- */
 .ry-demo-app.ry-demo-sidebar-collapsed .ry-side { display: none; }
-.ry-demo-app .ry-side { z-index: 50; height: auto; overflow: visible; align-self: flex-start; }
+/* 侧栏跟整页一起滚，不再单独 sticky + 100vh 滚动，避免侧栏/页面双滚动条 */
+.ry-demo-app .ry-side {
+  z-index: 50;
+  position: static;
+  top: auto;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  align-self: stretch;
+}
 /* ui.css 里的 nav 会给菜单再加一条 100vh 滚动。后台只留页面自己的滚动条。 */
-.ry-demo-app nav.ry-nav { position: static; top: auto; height: auto; overflow: visible; background: transparent; border: 0; }
+.ry-demo-app nav.ry-nav,
+.ry-demo-app nav {
+  position: static !important;
+  top: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  background: transparent;
+  border: 0;
+}
 .ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { flex: none; padding: 6px 10px 4px; }
 .ry-demo-app .ry-nav__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ry-demo-app .ry-side__foot { flex: none; }
@@ -336,7 +354,10 @@
 .ry-review-notes > p:first-child, .ry-review-notes .crumb, .ry-review-notes .lead { display: none; }
 
 /* ---- 防止子元素撑破容器造成整页横向溢出（会导致 fixed 定位的页面说明面板错位跑出视口） ---- */
-html, body { overflow-x: hidden; max-width: 100%; }
+/* 注意：给 html/body 同时写 overflow-x:hidden 时，未声明的 overflow-y 会变成 auto，
+ * 从而出现「页面右侧双滚动条」。只让 html 纵向滚动，body 不再做滚动容器。 */
+html { overflow-x: hidden; overflow-y: auto; max-width: 100%; }
+body { overflow: visible; max-width: 100%; }
 .ry-app, .ry-main, .ry-page { min-width: 0; max-width: 100%; }
 .screen, .screen-kpis, .screen-grid { min-width: 0; }
 

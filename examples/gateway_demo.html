@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 网关测试</title>
+<style>
+  body { margin: 48px auto; padding: 0 20px; max-width: 680px; font: 16px/1.6 system-ui, sans-serif; color: #18283a; background: #f6f8fb; }
+  form, output { display: grid; gap: 12px; background: white; padding: 24px; border: 1px solid #d6dee9; border-radius: 12px; }
+  label { display: grid; gap: 4px; }
+  input, select, textarea, button { font: inherit; padding: 8px; border: 1px solid #a9b7c7; border-radius: 6px; }
+  button { background: #174b8a; color: white; cursor: pointer; }
+  button:disabled { opacity: .65; }
+  output { margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<h1>AI 网关测试</h1>
+<form>
+  <label>供应商 <select name="provider"><option value="bailian">阿里云百炼</option><option value="deepseek">DeepSeek</option></select></label>
+  <label>网关 Key <input name="gatewayKey" type="password" value="demo-123" required></label>
+  <label>提示词 <textarea name="prompt" rows="4" required>今天联系了 3 位客户，其中 1 位约了下周演示。请写一句日报。</textarea></label>
+  <button>请求 report-draft</button>
+</form>
+<output aria-live="polite">等待发送</output>
+<details>
+  <summary>查看发给网关的请求头</summary>
+  <pre id="request-headers">发送后显示</pre>
+</details>
+<script>
+  const form = document.querySelector('form');
+  const button = form.querySelector('button');
+  const output = document.querySelector('output');
+  const requestHeaders = document.querySelector('#request-headers');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const { provider, gatewayKey, prompt } = Object.fromEntries(new FormData(form));
+    const key = gatewayKey.trim();
+    if (!key) {
+      output.textContent = '请填写 gateway_demo.yml 中的 gateway_key。';
+      return;
+    }
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+      'X-Demo-Provider': provider,
+    };
+    // 用同一份 headers 发送和预览，预览只遮住 Key 的值。
+    requestHeaders.textContent = Object.entries({ ...headers, Authorization: 'Bearer ••••••••' })
+      .map(([name, value]) => `${name}: ${value}`).join('\n');
+    output.textContent = '正在请求模型…';
+    button.disabled = true;
+    try {
+      // 业务别名保持不变，只在请求头里选择本次演示的供应商。
+      const response = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model: 'report-draft', messages: [{ role: 'user', content: prompt }] }),
+      });
+      const data = response.headers.get('Content-Type')?.includes('application/json')
+        ? await response.json() : null;
+      if (!response.ok) throw new Error(`HTTP ${response.status} ${data?.error?.message || response.statusText}`);
+      output.textContent = data?.choices?.[0]?.message?.content || '模型返回了空回复';
+    } catch (error) {
+      output.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</html>

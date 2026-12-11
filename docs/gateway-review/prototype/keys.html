@@ -1,109 +1,50 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>API Key 管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<title>API Key 管理 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
 <header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
-<main>
-  <div class="crumb">AI 网关　/　API Key 管理</div><h1>API Key 管理</h1><p class="lead">为应用分配模型、MCP 和托管技能调用权限，并分别控制用量、费用与调用来源。</p>
+<main><div class="crumb">AI 网关　/　应用与权限　/　API Key 管理</div><h1>API Key 管理</h1>
+  <p class="lead">本页只负责签发 Key。一张列表看全部 Key，类型标明给模型用还是给内部服务用。不在这里分配权限。Git 仓库权限在 GitMCP，数据库连接权限在 DBMCP。</p>
   <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
     <div class="ry-head" style="padding:0 0 10px">
       <div class="ry-head__main">
-        <div class="ry-crumbs"><span>应用与权限</span><i>›</i><span>访问凭据</span></div>
+        <div class="ry-crumbs"><span>应用与权限</span><i>›</i><span>API Key 管理</span></div>
         <h1 class="ry-title">API Key 管理<span class="ry-title__note">平台管理员</span>
-          <button type="button" class="pcn-tag" data-pcn-tag="keys-priority">01 权限交集</button>
+          <button type="button" class="pcn-tag" data-pcn-tag="key-type">01 只发 Key</button>
         </h1>
-        <p class="ry-subtitle">为应用分配模型、MCP 和托管技能调用权限，并分别控制用量、费用与调用来源。默认无调用权限；Key 权限只能收窄应用授权，不能扩大上游资源范围。</p>
       </div>
       <div class="ry-head__actions">
+        <a class="ry-btn ry-btn--primary" href="api-key-detail.html?id=new" data-demo-roles="平台管理员,应用负责人">新增 Key</a>
         <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
       </div>
     </div>
-      <div class="ry-kpi-grid" style="grid-template-columns:repeat(3,1fr)">
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">权限范围</span><b class="ry-kpi-card__value" style="font-size:15px">模型 / MCP / 技能</b></div>
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">调用约束</span><b class="ry-kpi-card__value" style="font-size:15px">来源 / 时效 / 限流</b></div>
-        <div class="ry-kpi-card"><span class="ry-kpi-card__label">费用控制</span><b class="ry-kpi-card__value" style="font-size:15px">预算与钱包分离</b></div>
-      </div>
-      <div class="ry-card"><div class="ry-card__head">
-        <div><b>网关 API Key</b><p class="ry-hint" style="margin:4px 0 0">选择密钥查看或演示配置；实际权限由服务端校验。</p></div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="new-key" data-demo-roles="平台管理员,应用负责人">新增 Key</button>
-          <span class="ry-tag">仅示例数据</span>
-        </div>
-      </div><div class="ry-card__body ry-card__body--flush">
-      <div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>归属</th><th>已授权能力</th><th>预算 / 状态</th><th>操作</th></tr></thead><tbody>
-        <tr><td class="ry-cellname">CRM 应用<br><small class="ry-hint">gw_••••A12</small></td><td>CRM / 内部</td><td id="scope-crm">模型 1 · MCP 1 · 技能 1</td><td>继承网关配置</td><td><button class="ry-btn ry-btn--sm key-open" type="button" data-key="crm">查看权限</button></td></tr>
-        <tr data-demo-roles="平台管理员,审计员"><td class="ry-cellname">示例科技<br><small class="ry-hint">gw_••••B34</small></td><td>示例应用 / 外部</td><td id="scope-external">模型 1 · MCP 1 · 技能 0</td><td>继承网关配置</td><td><button class="ry-btn ry-btn--sm key-open" type="button" data-key="external">查看权限</button></td></tr>
-      </tbody></table></div>
-      </div></div>
-      <dialog id="newkey-dialog" aria-label="新增 Key"><div class="dlg-head"><div><small>API Key 管理 / 创建凭据</small><h3>新增 Key</h3></div><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
-        <form id="newkey-form" class="dlg-grid"><label>名称<input name="name" required placeholder="如：CRM 应用 · 报表分支"></label><label>归属应用<select name="app"><option value="crm">CRM 应用（内部）</option><option value="ext">示例科技应用（外部）</option></select></label><label>有效期至<input name="expiry" type="date"></label><label>来源 IP / CIDR<input name="ip" placeholder="可留空"></label><div class="dlg-actions full"><button type="submit">创建</button></div><output>新 Key 默认无调用权限，明文只在创建时展示一次；示例只生成指纹。</output></form></dialog>
-      <dialog id="key-editor" class="key-editor" aria-labelledby="key-editor-title">
-        <div class="key-editor-head"><div><small>授权配置 / 仅内存演示</small><h3 id="key-editor-title"></h3><p id="key-editor-subtitle"></p></div><button id="key-close" class="key-secondary" type="button">关闭</button></div>
-        <fieldset id="key-permissions"><legend>调用权限</legend><label>分类 <select id="category"><option>模型</option><option>MCP 工具</option><option>托管技能</option><option>API 角色</option></select></label> <label>对象 <select id="resource"></select></label> <button id="grant" type="button" class="ry-btn ry-btn--sm">添加授权</button><ul id="grants"></ul></fieldset>
-        <fieldset id="key-constraints"><legend>额度与调用约束</legend><label>定价策略
-          <button type="button" class="help" data-help="定价策略" data-help-text="Key 默认继承网关策略；指定策略只能由平台管理员从财务已发布的策略中选择，命中后优先于客户等级和基础价。">?</button> <select id="policy"></select></label>
-          <div class="key-limits">
-            <label><span id="key-budget-label">月度费用上限（元）</span><button type="button" class="help" data-help="月度上限" data-help-text="每把 Key 一个月度上限：外部按销售额、内部按成本累计；留空继承网关设置中的默认值，超限拒绝新请求。">?</button><input id="key-budget" type="number" min="0" step="1" placeholder="继承网关默认"></label>
-            <label>请求限流（RPM）<button type="button" class="help" data-help="限流" data-help-text="留空继承网关设置的默认值；单独填写只覆盖该 Key，清空后恢复继承。">?</button><input id="key-rpm" type="number" min="1" step="1" placeholder="继承网关默认"></label>
-            <label>Token 限流（TPM）<input id="key-tpm" type="number" min="1" step="1000" placeholder="继承网关默认"></label>
-            <label>有效期至<input id="key-expiry" type="date"></label>
-            <label>来源 IP / CIDR<input id="key-ip" placeholder="示例：192.0.2.0/24"></label>
-          </div>
-        </fieldset>
-        <div class="key-actions"><button id="key-save" type="button" class="ry-btn ry-btn--primary ry-btn--sm">保存示例权限</button><label for="key-test-resource">权限试算</label><select id="key-test-resource"><option value="chat">chat-default</option><option value="vision">vision-default</option><option value="db">DB MCP / 报表库查询</option><option value="qcc">企业数据 / 企业查询</option><option value="skill">拜访摘要 / 执行</option></select><button id="key-test" class="key-secondary" type="button">检查已保存权限</button></div>
-        <output id="key-result" aria-live="polite" class="ry-hint">请选择能力并保存后，可试算 Key 本身的权限。</output>
-      </dialog>
-      <div class="ry-card"><div class="ry-card__head"><b>上游凭据</b><p class="ry-hint" style="margin:4px 0 0">供应商和自建 MCP 的凭据独立托管，不能当作网关 Key。</p></div></div>
-      <div class="ry-table__wrap"><table class="ry-table" data-detail="上游凭据"><thead><tr><th>凭据引用</th><th>绑定服务</th><th>状态</th><th>管理方式</th><th>操作</th></tr></thead><tbody>
-        <tr data-demo-roles="平台管理员,审计员" data-note="凭据加密托管，界面只显示引用和指纹，不回显明文；支持连通性测试与替换。"><td>vendor-01</td><td>企业数据供应商</td><td><span class="ry-tag ry-tag--warn">待验证</span></td><td>加密托管、测试、替换</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
-        <tr data-demo-roles="应用负责人"><td colspan="5" class="ry-hint">无权查看上游凭据。</td></tr>
-      </tbody></table></div>
-      <p class="ry-hint">示例数据；本页不保存真实密钥明文。</p>
-  </div>
-  <aside><b>调研参考</b><p>百炼以业务空间授权为上限，Key 可配置模型范围及 IP；新版 Key 创建时显示一次。<a href="https://help.aliyun.com/zh/model-studio/get-api-key">百炼 API Key 文档</a> · <a href="https://help.aliyun.com/zh/model-studio/permission-management-overview">空间权限</a></p><p>One API 支持令牌过期时间、额度、IP、模型范围及分组；令牌额度与账户余额是不同约束。<a href="https://github.com/songquanpeng/one-api">One API</a> · <a href="https://docs.newapi.pro/zh/llms.mdx/guide/feature-guide/user/quick-start">New API 使用说明</a>。本页对 MCP、技能及内部免费策略的设计是网关需求，不代表上述产品原生具备。</p></aside>
-  <h2>一、授权模型与优先级</h2>
-  <p>后台操作权限由公司用户中心的菜单、按钮和数据范围控制；API Key 是程序调用凭据，不等于人员账号、用户中心角色或上游供应商 Key。按客户 / 内部组织 → 应用 → Key 归属，服务端确定主体、账务归属和授权上限；公司用户凭据或后台任务服务身份按调用契约另行校验。</p>
-  <div class="scroll"><table><thead><tr><th>层级</th><th>规则</th><th>拒绝示例</th></tr></thead><tbody>
-    <tr><td>主体与应用</td><td>客户、应用和 Key 必须启用且同属可信租户；内部/外部由服务端绑定判定，不能由调用方参数决定。应用允许资源集合是该应用所有 Key 的权限上限，在 <a href="tools.html">应用与资源授权</a> 维护。</td><td>应用被停用、跨租户或归属不明，不能调用或享受内部免费。</td></tr>
-    <tr><td>Key 授权</td><td>新建 Key 默认无模型、工具或技能权限；按资源 ID 从分类下拉框选择，未配置即拒绝。Key 授权只能从应用范围内选择；新增模型或工具默认不自动放开。</td><td>有 chat-default 不代表有 vision-default；新增工具未授权即不可调用。</td></tr>
-    <tr><td>最终用户与执行端</td><td>最终有效权限为平台发布状态、应用授权、Key 授权、适用的最终用户/服务身份授权及执行端资源策略的交集；任一显式拒绝优先。后台任务使用受信服务身份，不伪造最终用户。</td><td>Key 允许 DB 查询但用户无报表库权限，或执行端拒绝 SQL，均不可执行。</td></tr>
-    <tr><td>菜单与业务权限</td><td>有后台菜单不等于有模型调用权限；有调用 Key 也不能管理 Key、价目或用户。应用负责人只能在本人有管理权的应用范围内配置，不得自助扩大应用上限。</td><td>审计员可看授权摘要但不可创建、修改或查看明文；越权接口服务端拒绝。</td></tr>
+
+    <div class="ry-card">
+      <div class="ry-card__head"><b>Key 列表</b></div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>类型</th><th>绑定客户</th><th>本月费用</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="key-rows"></tbody></table></div></div>
+    </div>
+  </div></div></div>
+  <h2>Key 怎么发</h2>
+  <div class="scroll"><table><thead><tr><th>问题</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>类型</td><td>模型或内部服务，签发时选定，列表里直接显示。本页不分配仓库或数据库权限。Git 仓库到 GitMCP 权限分配，数据库连接到 DBMCP 权限分配，两边都从本页的 Key 列表取数。</td></tr>
+    <tr><td>本页做什么</td><td>只签发 Key：名称、类型、有效期、状态。不管权限，也不填归属。</td></tr>
+    <tr><td>费用怎么归</td><td>按调用上报的系统、模块、使用人归集。不在 Key 上选归属，也不写费用记在谁。哪把 Key 被哪个系统调用，在调用日志里看。</td></tr>
+    <tr><td>限额在哪里设</td><td>不在 Key 上。请求频率、Token 量、费用额度都在「路由策略」。</td></tr>
+    <tr><td>系统字段</td><td>调用上报了某个系统编码时，按「系统对接」里该系统的契约校验必传字段。不在 Key 上配置，也不在系统页把 Key 绑上去。</td></tr>
+    <tr><td>有效期</td><td>到期日或无限期。无限期 Key 不自动失效，列表以标签标注，依赖人工停用。</td></tr>
   </tbody></table></div>
-  <h2>二、模型、MCP 与技能授权</h2>
-  <div class="scroll"><table><thead><tr><th>能力</th><th>可配置范围</th><th>执行校验</th></tr></thead><tbody>
-    <tr><td>模型</td><td>按已发布逻辑模型别名授权，支持文本、视觉、流式等能力约束；记录版本、模型价目和每 Key 预算 / RPM / TPM。</td><td>别名解析后只允许符合发布策略的部署；不得通过直传真实模型、路由切换或降级绕过授权。备用部署须满足同一别名授权与能力约束。</td></tr>
-    <tr><td>MCP / 查询 API</td><td>按服务 → 工具 → 动作授权；DB 指定连接及只读 / 写 / DDL，Git 指定仓库、分支和路径，外部查询按工具和允许的参数范围授权。未来库查询 API 纳入同一服务能力目录。</td><td>网关基于实际参数校验，执行端再次校验连接、SQL、仓库和路径；动态发现的新工具默认不可见、不可调用。DB/Git 接入前置安全缺口见 <a href="mcp.html">MCP 管理</a>。</td></tr>
-    <tr><td>托管技能</td><td>按技能及发布版本、执行动作授权；展示所需模型和 MCP 工具依赖。仅下载/离线技能不做下载收费或权益管控。</td><td>获得技能权限不自动获得依赖权限。每次执行的模型 / 工具子调用需在应用、Key、适用用户及执行端权限内，使用受限委托身份，不得切换管理员 Key 绕过；依赖缺失时拒绝并说明。</td></tr>
-  </tbody></table></div>
-  <h2>三、费用、额度与调用链</h2>
-  <div class="scroll"><table><thead><tr><th>项目</th><th>产品规则</th></tr></thead><tbody>
-    <tr><td>销售价与成本</td><td>授权不等于免费。模型按模型价目；外部 MCP、库查询及可计量技能按服务价目，内部调用工具服务免费、不扣钱包，但仍记录实际成本。内部模型费用继续遵循模型策略。查看 <a href="prices.html">价格管理</a>。</td></tr>
-    <tr><td>分层限额</td><td>客户钱包是外部付费余额；Key 预算是消费上限而非充值账户。每把 Key 只设一个月度费用上限：外部按销售额累计，内部按成本累计。RPM、TPM 等限流默认继承 <a href="settings.html">网关设置</a>，在 Key 上单独设置只覆盖该 Key，清空即恢复继承。应用可另设周期预算和次数；请求须满足所有适用层级与维度，不能把 Token、次数与金额相互比较。内部调用工具服务销售额为零，其成本计入内部 Key 的月度上限。</td></tr>
-    <tr><td>配置与审批</td><td>记录金额币种、统计周期和时区、重置时间、告警阈值及超限策略；默认有限额，取消限额、提高预算或增加高风险工具须按权限审批。用户不得把 Key 上限设得高于授权上限；钱包余额为零不影响内部免费服务。定价策略只能由平台管理员从财务已发布的策略中指定，应用负责人不能自选。</td></tr>
-    <tr><td>原子结算</td><td>对适用的外部付费调用原子预占钱包及各层预算；余额或任一预算不足拒绝，结算 / 释放按请求和结算事件幂等。中断、未知结果或缺上游用量进入核对，不擅自归零。内部免费服务不预占销售钱包或生成扣费流水。</td></tr>
-    <tr><td>技能父子事件</td><td>一次托管技能按发布规则选择包价或子项透传，不重复收取客户费用；模型、MCP 子调用均记录用量和成本，并受能力与成本限额约束。内部技能服务免费，不自动豁免模型自身策略；费用承担、计量口径及价目版本随父子事件冻结。</td></tr>
-  </tbody></table></div>
-  <h2>四、密钥生命周期、状态与异常</h2>
-  <dl>
-    <dt>创建与变更</dt><dd>记录名称、应用、环境、负责人、权限集、到期时间、来源 IP / CIDR、预算及限流；所选范围校验应用授权并预览成本。创建后明文仅展示一次，后续只显示指纹和摘要；修改权限、放宽限额或延长有效期需审核并记录前后差异。</dd>
-    <dt>禁用、撤销与轮换</dt><dd>支持启用、禁用、过期、撤销；撤销不可恢复，轮换先创建新 Key，允许约定窗口内并存，再撤销旧 Key。权限撤销和应用停用须在约定时限内失效，缓存不可确认时拒绝；已开始的流如何终止及最长传播时限待安全评审。</dd>
-    <dt>上游凭据</dt><dd>按供应商账号和服务独立加密托管，不向客户回显或透传网关 Key；日志、URL、审计和错误响应不得包含明文。内部代理信任链明确后才能读取真实客户端 IP，不能直接信任外部伪造的转发头。</dd>
-    <dt>错误与审计</dt><dd>无效 / 过期 Key 返回认证失败，未授权返回 403，限流返回 429；余额和预算不足采用统一可区分的错误码（HTTP 状态待接口规范确认）。日志记录指纹、主体、目标资源、规则版本、拒绝原因及请求 ID，不记录明文或敏感参数。</dd>
-  </dl>
-  <h2>五、验收场景</h2>
-  <ul><li>仅授权模型 A 的 Key 调用模型 B、真实部署 ID 或未发布路由均失败；模型切换后仍只能通过获授权别名调用。</li><li>仅授权 DB 查询的 Key 无法调用其他工具或写入；用户无连接权限、旧直连或参数越界时执行端仍拒绝。</li><li>仅授权技能而缺少模型或 MCP 依赖时拒绝执行；授权依赖后仍逐项核验并保留父子事件。</li><li>外部用户有余额但 Key 预算不足、或 Key 预算有余但钱包不足，均拒绝付费调用；并发和重复请求不超扣、不重复结算。</li><li>内部零余额调用已授权服务不扣费但可追踪成本；内部模型仍按模型策略计量；伪造内部标记或跨租户访问不能绕过。</li><li>角色无编辑权限、Key 到期、撤权或 IP 不匹配均不能调用；审计和错误不泄露完整密钥。</li></ul>
-  <p><a href="mcp.html">查看 MCP 服务 →</a>　<a href="skills.html">查看托管技能 →</a>　<a href="prices.html">查看主体计费规则 →</a></p>
+  <p><a href="routing.html">路由策略 →</a>　<a href="systems.html">系统对接 →</a>　<a href="../spec/req10.html">API 与模型权限分配 →</a></p>
 <script>
 window.PCN_PAGE = {
-  id: 'GW-KEYS-01', scope: 'PC', ref: '《身份与用量》',
-  coverage: '为应用分配模型、MCP 和托管技能调用权限，并分别控制用量、费用与调用来源。',
+  id: 'GW-KEY-01', scope: 'PC', ref: '《身份与用量》《定价与成本》',
+  coverage: 'API Key 一张列表：名称、类型（模型 / 内部服务）、费用、有效期、状态。本页只签发 Key，不填归属，不分配权限。',
   sections: [
-    { title: '页面介绍', body: '本页管理网关 Key 的调用权限、额度与来源约束；上游供应商和自建 MCP 的凭据独立托管在下方表格，不能当作网关 Key 使用。' },
-    { title: '【顶部】新增 Key', body: '位置：Key 列表卡片右上角。作用与结果：创建新凭据，默认无调用权限，明文只在创建时展示一次。可用条件/权限：平台管理员和应用负责人可见。' },
-    { title: '【表格】查看权限', body: '位置：Key 列表每行。作用与结果：打开授权配置弹窗，可添加/移除能力授权、设置额度与限流，并对已保存权限做试算。可用条件/权限：所有可见本页的角色均可查看，保存权限仅平台管理员和应用负责人可操作。' }
+    { title: '页面介绍', body: '一张列表看全部 Key。类型只有两种：给模型用，或给内部服务用。新增和编辑在独立页面。不在本页勾选模型、接口或 MCP。' },
+    { title: '【列】类型', body: '位置：列表第二列。模型：给模型调用用。内部服务：给内部服务用。MCP 的认证和权限不在本页，以后到 MCP 服务里再定。' },
+    { title: '原型边界', body: '示例数据；指纹为脱敏展示，不生成真实密钥。' }
   ]
 };
 window.PCN_TAGS = {
-  'keys-priority': { title: '权限交集', body: '最终可执行的权限取平台发布状态、应用授权、Key 授权、适用的最终用户/服务身份授权及执行端资源策略的交集，任一环节显式拒绝即优先生效，不存在"高权限覆盖低权限"。' }
+  'key-type': { title: '只发 Key', body: '本页只把 Key 分出去，并标明给模型用还是给内部服务用。不在这里分配权限。MCP 以后单独做。' }
 };
-</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js"></script><script src="../assets/js/policies.js"></script><script src="../assets/js/keys.js"></script><script src="../assets/js/page-notes.js"></script></html>
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/keys-data.js"></script><script src="../assets/js/keys.js"></script><script src="../assets/js/page-notes.js"></script></html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>费用明细 · 企业 AI 网关</title>
+<link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/ui-v2-common.css">
+<link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav">
+<link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9 · 评审稿</small></header>
+<main>
+<div class="console">
+  <div class="ry-head" style="padding:0 0 10px">
+    <div class="ry-head__main">
+      <div class="ry-crumbs"><span>费用</span><i>›</i><span>费用明细</span></div>
+      <h1 class="ry-title">费用明细<span class="ry-title__note">财务</span></h1>
+      <p class="ry-subtitle">定时任务按价格策略和服务计价，从模型调用日志、应用调用日志算出的具体金额。内部调用也列出，标记免费。</p>
+    </div>
+    <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+  </div>
+  <div class="ry-filter"><div class="ry-filter__row">
+    <label class="ry-filter__item"><span>来源</span><select class="ry-input" id="cost-src"><option value="">全部</option><option>模型</option><option>DBMCP</option><option>GitMCP</option></select></label>
+    <label class="ry-filter__item"><span>标记</span><select class="ry-input" id="cost-mark"><option value="">全部</option><option>应收</option><option>免费</option></select></label>
+  </div></div>
+  <div class="ry-card"><div class="ry-card__body ry-card__body--flush">
+    <div class="ry-table__wrap"><table class="ry-table" data-detail="费用明细"><thead><tr>
+      <th>时间</th><th>主体</th><th>来源</th><th>出账方式</th><th>数量</th><th>金额</th><th>标记</th><th>状态</th><th>操作</th>
+    </tr></thead><tbody>
+      <tr data-note="内部 CRM。模型 chat-default，按价格策略峰谷算出成本 ¥78.00。标记免费，不写费用管理扣费。"><td>12/05 00:05</td><td>CRM（内部）</td><td>模型 · chat-default</td><td>月结</td><td>Token 1,820 万</td><td>¥78.00</td><td><span class="ry-tag ry-tag--muted">免费</span></td><td>已生成</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="预付客户示例科技。模型购买已写入费用管理 B2026-018。金额按该模型的已发布价格策略计算。"><td>12/05 00:10</td><td>示例科技</td><td>模型 · chat-default</td><td>满额出账</td><td>Token 420 万</td><td>¥186.40</td><td><span class="ry-tag ry-tag--ok">应收</span></td><td>已写入费用管理</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="DBMCP 按服务计价，每满 1000 次出一条。已写费用管理 B2026-044。"><td>12/06 00:10</td><td>示例科技</td><td>DBMCP</td><td>满 1000 次</td><td>1,000 次</td><td>¥20.00</td><td><span class="ry-tag ry-tag--ok">应收</span></td><td>已写入费用管理</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+      <tr data-note="月结客户集团客户 A。GitMCP 本月调用先累计，月底定时任务再生成这一条，不逐次扣钱包。"><td>12/07 00:05</td><td>集团客户 A</td><td>GitMCP</td><td>月结</td><td>调用累计中</td><td>待月底</td><td><span class="ry-tag ry-tag--warn">应收</span></td><td>待月结</td><td><button type="button" class="ry-btn ry-btn--sm key-open row-info">详情</button></td></tr>
+    </tbody></table></div>
+  </div></div>
+</div>
+<h2>怎么生成</h2>
+<div class="scroll"><table><thead><tr><th>规则</th><th>处理</th></tr></thead><tbody>
+  <tr><td>模型</td><td>定时任务读模型调用日志，按该模型绑定的价格策略算金额。内部主体照样算，标记免费。</td></tr>
+  <tr><td>对外服务</td><td>定时任务读应用调用日志，按「服务计价」算。预付客户达到次数就生成一条，并写入费用管理；月结客户到月底生成一条。</td></tr>
+  <tr><td>和费用管理的关系</td><td>本页是算出的金额。预付客户的应收行会再记一条费用管理流水，方便和充值放在一起对。免费行不进费用管理。</td></tr>
+</tbody></table></div>
+<p><a href="usage.html">查看模型调用日志 →</a>　<a href="service-prices.html">查看服务计价 →</a>　<a href="wallet.html">查看费用管理 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-COST-01', scope: 'PC', ref: '《定价与成本》',
+  coverage: '模型调用和 MCP 调用按策略生成的费用明细。内部标记免费，外部按满次或月结出账。',
+  sections: [
+    { title: '页面介绍', body: '不再按四个维度做卡片。一行就是一条已经或即将出账的费用。' }
+  ]
+};
+document.getElementById('cost-src').addEventListener('change', apply);
+document.getElementById('cost-mark').addEventListener('change', apply);
+function apply() {
+  const src = document.getElementById('cost-src').value;
+  const mark = document.getElementById('cost-mark').value;
+  document.querySelectorAll('table[data-detail="费用明细"] tbody tr').forEach((row) => {
+    row.hidden = (src && !row.cells[2].textContent.includes(src)) || (mark && !row.cells[6].textContent.includes(mark));
+  });
+}
+</script>
+</main>
+<script src="../assets/js/ui.js"></script>
+<script src="../assets/js/console.js?v=20260408-nav"></script>
+<script src="../assets/js/page-notes.js"></script>
+</html>

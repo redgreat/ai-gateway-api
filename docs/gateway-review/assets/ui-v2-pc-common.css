@@ -149,6 +149,7 @@
 .ry-page__btn:hover:not(:disabled) { border-color: var(--brand-line); color: var(--brand-ink); }
 .ry-page__btn.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .ry-page__btn:disabled { opacity: .45; cursor: not-allowed; }
+.gw-page-hide { display: none; }
 .ry-page__gap { color: var(--faint); padding: 0 2px; }
 .ry-standard-pager { justify-content: flex-end; flex-wrap: nowrap; }
 .ry-standard-pager .ry-pager__sum { white-space: nowrap; }
@@ -301,10 +302,7 @@
 
 /* ---- ai-gateway-api demo-shell 折叠适配（基于 ry-* 外壳） ---- */
 .ry-demo-app.ry-demo-sidebar-collapsed .ry-side { display: none; }
-.ry-demo-app .ry-side { z-index: 50; }
-/* 评审资料分组与系统菜单分组：不再各自 flex:1 争抢高度，避免产生侧边栏内部的二次滚动条。
-   侧边栏整体用 .ry-side 的 overflow:auto 一次性滚动即可。 */
-.ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { flex: none; padding: 6px 10px 4px; }
+.ry-demo-app #ry-demo-menu, .ry-demo-app #ry-demo-docnav { padding: 6px 10px 4px; }
 .ry-demo-app .ry-nav__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ry-demo-app .ry-side__foot { flex: none; }
 /* 评审资料分组与系统菜单的视觉衔接：加分隔线、浅底色块，并放大字号与间距，不再像误触的小字 */
@@ -335,9 +333,94 @@
 .ry-review-notes > p:first-child, .ry-review-notes .crumb, .ry-review-notes .lead { display: none; }
 
 /* ---- 防止子元素撑破容器造成整页横向溢出（会导致 fixed 定位的页面说明面板错位跑出视口） ---- */
-html, body { overflow-x: hidden; max-width: 100%; }
+/* 注意：给 html/body 同时写 overflow-x:hidden 时，未声明的 overflow-y 会变成 auto，
+ * 从而出现「页面右侧双滚动条」。文档页只让 html 纵向滚动；后台原型改用下方固定外壳。 */
+html { overflow-x: hidden; overflow-y: auto; max-width: 100%; }
+body { overflow: visible; max-width: 100%; }
 .ry-app, .ry-main, .ry-page { min-width: 0; max-width: 100%; }
 .screen, .screen-kpis, .screen-grid { min-width: 0; }
 
+/* 固定后台外壳：整页不滚；侧栏菜单与主内容区分开滚动，去掉「总览/概览」叠层观感 */
+html:has(.ry-demo-app),
+html:has(.ry-demo-app) body {
+  height: 100%;
+  overflow: hidden !important;
+  max-width: 100%;
+}
+.ry-demo-app {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  align-items: stretch;
+}
+.ry-demo-app .ry-side {
+  z-index: 50;
+  position: relative;
+  top: auto;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.ry-demo-app nav.ry-nav,
+.ry-demo-app nav {
+  position: static !important;
+  top: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: auto !important;
+  background: transparent;
+  border: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ry-demo-app .ry-main {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.ry-demo-app .ry-top {
+  position: relative;
+  top: auto;
+  flex: none;
+}
+.ry-demo-app .ry-page,
+.ry-demo-app #ry-demo-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
 .ry-demo-back-prd { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-ink); font-weight: 600; }
 .ry-demo-back-prd:hover { background: var(--brand); color: #fff; }
+
+/* ---- 模型调用候选链（优先级降级链）展示与编辑样式 ---- */
+.ry-chain-group { padding: 14px 16px; border-bottom: 1px solid var(--line-soft); }
+.ry-chain-group:last-child { border-bottom: 0; }
+.ry-chain-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ry-chain-head .ry-btn { margin-left: auto; }
+.ry-chain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ry-chain-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); }
+.ry-chain-item.is-active { border-color: var(--brand-line); background: var(--brand-soft); }
+.ry-chain-rank { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: var(--muted); line-height: 1.2; }
+.ry-chain-rank small { font-weight: 400; font-size: 9.5px; opacity: .85; }
+.ry-chain-item.is-active .ry-chain-rank { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ry-chain-body { flex: 1; min-width: 0; }
+.ry-chain-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ry-chain-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.ry-chain-cond { flex: none; font-size: 11.5px; color: var(--muted); background: var(--line-soft); padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+@media (max-width: 640px) { .ry-chain-item { flex-wrap: wrap; } .ry-chain-cond { margin-left: 42px; } }
+
+.ry-kv-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ry-kv-inline code { background: var(--line-soft); padding: 3px 8px; border-radius: 6px; font-size: 13px; }
+
+.ry-card--form { border-color: var(--brand); border-style: dashed; }
+
+.ry-chain-affinity { font-size: 12.5px; color: var(--muted); gap: 6px; }
+.ry-chain-affinity input { margin: 0; }
+
+.ry-origin { display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
+.ry-origin span { color: var(--muted); font-size: 12px; }
+.ry-origin code { font-size: 11px; color: var(--muted); }

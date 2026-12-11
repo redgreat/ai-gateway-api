@@ -1,10 +1,12 @@
 # AI 网关项目协作指南
 
-当前目标是梳理 AI 网关的能力与边界，明确验收场景，再决定从零开发还是改造开源网关。选型尚未决定。
+本仓库是主要修改对象。ZR 服务作为对照和联调对象。当前版本为 V0.1.0，首轮采用 LiteLLM Proxy 复用模型适配。
 
 面向 CRM-AI 和未来其他 Agent 服务设计可配置的模型 API 中转网关。直接调用方是 Agent 服务。以真实 Agent 调用链为起点展开设计，项目定位与首期建议见 [能力清单](docs/prd/capabilities.md)。
 
 ## 文档入口
+
+- [V0.1.0](docs/versions/V0.1.0/README.md)汇总版本范围、架构和联调计划。变更按月归档，同一天可关联多份文档。
 
 - [参考资料](docs/references/README.md)存放开源项目、方法论、技术点和参考文章，同时维护选型比较。
 - [PRD](docs/prd/README.md)维护需求入口、能力清单和待确认场景。原有 V0.9 评审稿及交互原型位于 [gateway-review](docs/gateway-review/index.html)。

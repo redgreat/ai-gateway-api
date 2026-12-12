@@ -222,3 +222,5 @@ __marimo__/
 # EdgeOne CLI credentials / local state
 .edgeone/
 docs/ai-gateway-api.zip
+
+gateway.sqlite3*

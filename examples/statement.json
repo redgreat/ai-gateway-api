@@ -1,0 +1,18 @@
+{
+  "currency": "CNY",
+  "recharge_cny": "100.00",
+  "lines": [
+    {
+      "row_id": "row-001",
+      "upstream_request_id": "sample-provider-request-01",
+      "amount_cny": "0.00000375",
+      "discount_cny": "0",
+      "tax_cny": "0"
+    },
+    {
+      "row_id": "row-002",
+      "upstream_request_id": "sample-provider-request-01",
+      "amount_cny": "0.000006"
+    }
+  ]
+}

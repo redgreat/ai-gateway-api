@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiteLLM Proxy · 跟一条日报请求</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #ecf4f2; --muted: #a3b7b8; --mint: #82f4cc; --amber: #ffd194;
+    --panel: #101d22; --line: #2b4248; --mono: Consolas, "SFMono-Regular", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); background: #0a1419;
+    background-image: radial-gradient(ellipse at 15% 0%, #173338 0%, transparent 48%);
+    font: 15px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+  }
+  main { width: min(1120px, 100% - 40px); margin: 45px auto 28px; }
+  h1, h2, p { margin: 0; }
+  header p:first-child { color: var(--mint); font: 13px var(--mono); }
+  h1 { margin: 9px 0 8px; font-size: clamp(34px, 6vw, 62px); line-height: 1.14; letter-spacing: -.04em; }
+  header p:last-child, .hint, footer, .progress, .stage small { color: var(--muted); }
+  .panel { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; }
+  .lab { margin-top: 26px; }
+  .toolbar, .controls, .code-tabs {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px;
+  }
+  .toolbar { border-bottom: 1px solid var(--line); }
+  .label { margin-right: 6px; color: var(--muted); }
+  button {
+    font: inherit; color: inherit; background: #16272d; border: 1px solid var(--line);
+    padding: 5px 12px; border-radius: 8px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--mint); }
+  button[aria-pressed="true"] { background: #20453e; border-color: #448c76; color: var(--mint); }
+  button:disabled { opacity: .42; cursor: default; }
+  button:focus-visible, a:focus-visible, pre:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+  .stage {
+    position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(87px, auto)); gap: 12px clamp(22px, 8vw, 104px);
+    align-items: center; padding: 23px clamp(14px, 4vw, 46px);
+    background: radial-gradient(circle, #345058 1px, transparent 1.5px) 0 0 / 19px 19px, #0b181e;
+  }
+  .node {
+    z-index: 2; min-width: 0; padding: 11px 13px; border: 1px solid #385158;
+    border-radius: 12px; background: #14242a; overflow-wrap: anywhere;
+  }
+  .node strong { display: block; font-size: clamp(13px, 2.1vw, 19px); line-height: 1.25; }
+  .node small { display: block; margin-top: 4px; line-height: 1.4; }
+  .node.active { border-color: var(--mint); box-shadow: 0 0 22px #82f4cc20; }
+  .node.timeout { border-color: var(--amber); }
+  #agent { grid-area: 1 / 1 / 3; }
+  #proxy { grid-area: 1 / 2 / 3; }
+  #bailian { grid-area: 1 / 3; }
+  #deepseek { grid-area: 2 / 3; }
+  .edge { position: absolute; height: 2px; background: #3e5d64; transform-origin: 0 50%; }
+  .edge.active { background: var(--mint); }
+  .edge.timeout { background: var(--amber); }
+  #packet {
+    position: absolute; top: 0; left: 0; z-index: 3; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px currentColor;
+    color: var(--mint); pointer-events: none;
+  }
+  #packet.timeout { background: var(--amber); color: var(--amber); }
+  .controls { border-top: 1px solid var(--line); }
+  #play { background: var(--mint); color: #0b281f; border-color: transparent; font-weight: 700; min-width: 84px; }
+  .progress { margin-left: auto; font: 13px var(--mono); }
+  .details { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; margin-top: 14px; }
+  .explain { padding: 16px 18px 19px; }
+  .event {
+    color: var(--mint); font: 13px var(--mono); margin-bottom: 8px; overflow-wrap: anywhere;
+  }
+  .event.timeout { color: var(--amber); }
+  h2 { font-size: 22px; line-height: 1.3; }
+  #explanation { margin-top: 8px; }
+  .hint { margin-top: 13px; font-size: 13px; }
+  .code-tabs { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .code-tabs button { font-size: 13px; }
+  pre {
+    margin: 0; min-height: 138px; max-height: 310px; overflow: auto; padding: 12px 16px;
+    color: #c6f1e8; background: #0b181e; font: 13px/1.6 var(--mono); tab-size: 2;
+  }
+  footer { margin: 18px 0 0; font-size: 13px; }
+  footer a { color: #b0e4d6; margin: 0 9px 0 0; white-space: nowrap; }
+  @media (max-width: 660px) {
+    main { width: calc(100% - 24px); margin-top: 24px; }
+    .details { grid-template-columns: 1fr; }
+    .node { padding: 10px 7px; }
+    .node small { font-size: 11px; }
+  }
+</style>
+<main>
+  <header>
+    <p>AI 网关 V0.1.0 / 交互演示</p>
+    <h1>一条请求如何穿过 LiteLLM Proxy</h1>
+    <p>CRM-AI 发起日报生成请求。跟着光点看 Proxy 如何选模型、转发请求、返回结果。</p>
+  </header>
+
+  <noscript>请启用 JavaScript 以播放动画和切换场景。</noscript>
+  <section class="panel lab" aria-label="请求链路">
+    <div class="toolbar" role="group" aria-label="选择请求场景">
+      <span class="label">场景</span>
+      <button type="button" data-scene="success" aria-pressed="true">百炼正常</button>
+      <button type="button" data-scene="fallback" aria-pressed="false">超时后回退</button>
+      <button type="button" data-scene="error" aria-pressed="false">超时且无回退</button>
+    </div>
+    <div class="stage" id="stage" aria-label="CRM-AI 通过 LiteLLM Proxy 调百炼，演示回退上游为 DeepSeek">
+      <div class="edge" data-from="agent" data-to="proxy" aria-hidden="true"></div>
+      <div class="edge" data-from="proxy" data-to="bailian" aria-hidden="true"></div>
+      <div class="edge" data-from="proxy" data-to="deepseek" aria-hidden="true"></div>
+      <div class="node" id="agent"><strong>CRM-AI</strong><small>Agent · 发起模型请求</small></div>
+      <div class="node" id="proxy"><strong>LiteLLM Proxy</strong><small>网关 · 鉴权 / 路由 / 适配</small></div>
+      <div class="node" id="bailian"><strong>百炼</strong><small>上游 · Qwen Plus</small></div>
+      <div class="node" id="deepseek"><strong>DeepSeek</strong><small>演示回退上游</small></div>
+      <div id="packet" aria-hidden="true" hidden></div>
+    </div>
+    <div class="controls" role="group" aria-label="动画播放控制">
+      <button type="button" id="play">▶ 播放</button>
+      <button type="button" id="previous">上一步</button>
+      <button type="button" id="next">下一步</button>
+      <button type="button" id="reset">重置</button>
+      <span class="progress" id="progress"></span>
+    </div>
+  </section>
+
+  <div class="details">
+    <section class="panel explain" aria-label="当前步骤">
+      <div aria-live="polite" aria-atomic="true">
+        <p class="event" id="event"></p>
+        <h2 id="step-title"></h2>
+        <p id="explanation"></p>
+      </div>
+      <p class="hint" id="assumption"></p>
+    </section>
+    <section class="panel" aria-label="请求与配置示例">
+      <div class="code-tabs" role="group" aria-label="选择示例">
+        <button type="button" data-code="request" aria-pressed="true">Agent 请求</button>
+        <button type="button" data-code="config" aria-pressed="false">Proxy 配置</button>
+        <button type="button" data-code="response" aria-pressed="false">Agent 看到的结果</button>
+      </div>
+      <pre id="code" tabindex="0" aria-label="示例内容"></pre>
+    </section>
+  </div>
+  <footer>
+    <p>本页模拟一次非流式聊天补全。日报输入、输出和超时事件均为示例。</p>
+    <a href="../docs/references/litellm-proxy.md">仓库源码导读</a>
+    <a href="https://docs.litellm.ai/docs/proxy/configs">LiteLLM 配置</a>
+    <a href="https://docs.litellm.ai/docs/proxy/reliability">回退策略</a>
+    <a href="https://docs.litellm.ai/docs/providers/dashscope">百炼适配</a>
+    <a href="https://docs.litellm.ai/docs/providers/deepseek">DeepSeek 适配</a>
+  </footer>
+</main>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const nodes = [...document.querySelectorAll(".node")];
+  const edges = [...document.querySelectorAll(".edge")];
+  const sceneButtons = [...document.querySelectorAll("[data-scene]")];
+  const codeButtons = [...document.querySelectorAll("[data-code]")];
+  const stage = byId("stage");
+  const packet = byId("packet");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const step = (from, to, event, title, explanation, code, timeout = false) =>
+    ({ from, to, event, title, explanation, code, timeout });
+  const start = step("agent", "agent", "准备请求", "Agent 配好地址、Key 和模型名",
+    "地址指向 Proxy。Agent 用网关 Key 发请求，model 填业务模型名 report-draft。提示词和日报原始数据由 Agent 准备。", "request");
+  const send = step("agent", "proxy", "POST /v1/chat/completions", "Proxy 接收请求并校验网关 Key",
+    "Agent 把 messages 和 model 交给统一的 HTTP 接口。这个例子假设 Key 有权调用 report-draft。", "request");
+  const route = step("proxy", "proxy", "report-draft → dashscope/qwen-plus", "用业务模型名找到百炼",
+    "路由器把请求的 model 和配置里的 model_name 对上，再用 litellm_params.model 选上游适配器和具体模型。", "config");
+  const call = step("proxy", "bailian", "调用 dashscope/qwen-plus", "Proxy 向百炼发请求",
+    "LiteLLM 使用百炼适配器整理上游请求，并从运行环境读取百炼凭据。网关 Key 用于进 Proxy，百炼 Key 用于出 Proxy。", "config");
+  const timeout = step("bailian", "proxy", "上游调用超时", "Proxy 等到超时",
+    "在这次模拟里，百炼调用超时，Agent 此时仍在等同一次 HTTP 请求的结果。", "config", true);
+  const bailianReply = step("bailian", "proxy", "百炼返回模型输出", "Proxy 收到日报草稿",
+    "Proxy 将上游结果整理为 OpenAI 兼容的聊天补全结构。", "response");
+  const deliver = step("proxy", "agent", "HTTP 200 · 聊天补全", "Agent 拿到日报草稿",
+    "Agent 从 choices[0].message.content 取出文本，再继续自己的业务流程。", "response");
+  const common = [start, send, route, call];
+  const scenes = {
+    success: [...common, bailianReply, deliver],
+    fallback: [...common, timeout,
+      step("proxy", "deepseek", "report-draft → report-backup", "按配置尝试 DeepSeek",
+        "本场景为主模型组配置了备用模型组，并假设 Agent 的等待时间充足。Proxy 在同一次 Agent 请求中尝试备用上游。", "config"),
+      step("deepseek", "proxy", "DeepSeek 返回模型输出", "Proxy 收到备用模型的草稿",
+        "备用上游成功时，Proxy 同样通过 OpenAI 兼容的聊天补全结构返回内容。草稿文字可能随上游而变化。", "response"),
+      deliver],
+    error: [...common, timeout,
+      step("proxy", "agent", "返回请求失败", "Agent 收到错误",
+        "本场景没有可用回退，也跳过重试。Proxy 返回错误，日报生成未完成。状态码和错误体以实际环境为准。", "response", true)]
+  };
+  const request = `POST /v1/chat/completions
+Authorization: Bearer <网关 Key>
+Content-Type: application/json
+
+{
+  "model": "report-draft",
+  "messages": [{
+    "role": "user",
+    "content": "用一句话写销售日报：新增 3 条线索，已跟进 2 条。"
+  }],
+  "stream": false
+}`;
+  const config = `model_list:
+  - model_name: report-draft
+    litellm_params:
+      model: dashscope/qwen-plus
+      api_key: os.environ/DASHSCOPE_API_KEY`;
+  const backupConfig = `
+  - model_name: report-backup
+    litellm_params:
+      model: deepseek/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY`;
+  const assumptions = {
+    success: "V0.1.0 首轮计划先验证单个真实上游。本页用百炼作示例。",
+    fallback: "回退策略待确认。演示跳过重试，并假设 DeepSeek 可用。",
+    error: "演示跳过重试，且未配置其他回退或默认路由。"
+  };
+  let scene = "success";
+  let index = 0;
+  let code = "request";
+  let timer;
+  let animation;
+
+  function renderCode() {
+    codeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.code === code)));
+    if (code === "request") {
+      byId("code").textContent = request;
+    } else if (code === "config") {
+      const withBackup = scene === "fallback";
+      byId("code").textContent = config + (withBackup ? backupConfig : "") +
+        "\nrouter_settings:\n  num_retries: 0" +
+        (withBackup ? "\n  fallbacks:\n    - report-draft: [report-backup]" : "");
+    } else {
+      const draft = scene === "fallback" ? "今日新增线索 3 条，完成跟进 2 条。" : "今日新增 3 条销售线索，已跟进 2 条。";
+      byId("code").textContent = scene === "error" ? "错误示意：百炼调用超时。\nAgent 未收到日报草稿。" :
+        "HTTP 200 · 响应节选\n" + JSON.stringify({ choices: [{ message: { role: "assistant", content: draft } }] }, null, 2);
+    }
+  }
+
+  function ports(from, to) {
+    const area = stage.getBoundingClientRect();
+    const left = byId(from).getBoundingClientRect();
+    const right = byId(to).getBoundingClientRect();
+    const forward = left.left < right.left;
+    return [
+      { x: (forward ? left.right : left.left) - area.left, y: left.top + left.height / 2 - area.top },
+      { x: (forward ? right.left : right.right) - area.left, y: right.top + right.height / 2 - area.top }
+    ];
+  }
+
+  function draw(animate = false) {
+    const current = scenes[scene][index];
+    edges.forEach((edge) => {
+      const { from, to } = edge.dataset;
+      const [a, b] = ports(from, to);
+      edge.style.left = a.x + "px";
+      edge.style.top = a.y + "px";
+      edge.style.width = Math.hypot(b.x - a.x, b.y - a.y) + "px";
+      edge.style.transform = "rotate(" + Math.atan2(b.y - a.y, b.x - a.x) + "rad)";
+      const active = (from === current.from && to === current.to) || (to === current.from && from === current.to);
+      edge.classList.toggle("active", active);
+      edge.classList.toggle("timeout", active && current.timeout);
+    });
+    animation?.cancel();
+    packet.hidden = current.from === current.to;
+    if (packet.hidden) return;
+    packet.classList.toggle("timeout", current.timeout);
+    const [a, b] = ports(current.from, current.to);
+    const move = ({ x, y }) => "translate(" + (x - 6) + "px," + (y - 6) + "px)";
+    packet.style.transform = move(b);
+    if (animate && !reduceMotion.matches) {
+      animation = packet.animate([{ transform: move(a) }, { transform: move(b) }], {
+        duration: 780, easing: "cubic-bezier(.25,.65,.45,1)"
+      });
+    }
+  }
+
+  function controls() {
+    const last = index === scenes[scene].length - 1;
+    byId("play").textContent = timer ? "Ⅱ 暂停" : last ? "↻ 重播" : "▶ 播放";
+    byId("previous").disabled = index === 0;
+    byId("next").disabled = last;
+    byId("progress").textContent = (index + 1) + " / " + scenes[scene].length;
+  }
+
+  function render(animate = false) {
+    const current = scenes[scene][index];
+    nodes.forEach((node) => {
+      node.classList.toggle("active", node.id === current.to);
+      node.classList.toggle("timeout", current.timeout && node.id === "bailian");
+    });
+    byId("event").textContent = current.event;
+    byId("event").classList.toggle("timeout", current.timeout);
+    byId("step-title").textContent = current.title;
+    byId("explanation").textContent = current.explanation;
+    byId("assumption").textContent = assumptions[scene];
+    code = current.code;
+    renderCode();
+    controls();
+    draw(animate);
+  }
+
+  function stop() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  sceneButtons.forEach((button) => button.addEventListener("click", () => {
+    stop();
+    scene = button.dataset.scene;
+    index = 0;
+    sceneButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    render();
+  }));
+  codeButtons.forEach((button) => button.addEventListener("click", () => {
+    code = button.dataset.code;
+    renderCode();
+  }));
+  byId("play").addEventListener("click", () => {
+    if (timer) {
+      stop();
+      animation?.finish();
+      controls();
+      return;
+    }
+    if (index === scenes[scene].length - 1) {
+      index = 0;
+      render();
+    }
+    timer = setInterval(() => {
+      index += 1;
+      if (index === scenes[scene].length - 1) stop();
+      render(true);
+    }, 2200);
+    controls();
+  });
+  [["previous", -1], ["next", 1]].forEach(([id, direction]) => {
+    byId(id).addEventListener("click", () => {
+      stop();
+      index += direction;
+      render(true);
+    });
+  });
+  byId("reset").addEventListener("click", () => {
+    stop();
+    index = 0;
+    render();
+  });
+  new ResizeObserver(() => draw()).observe(stage);
+  render();
+</script>
+</html>

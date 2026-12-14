@@ -1,11 +1,9 @@
-"""配置唯一入口：环境变量 > YAML > 默认值（YAML 内 `${VAR}` 占位符会展开）。
+"""配置唯一入口：环境变量 > 配置中心(可选) > YAML > 默认值（YAML 内 `${VAR}` 占位符会展开）。
 
 密钥项启动时非空校验；业务代码禁止 os.getenv。
 """
 
 from __future__ import annotations
-
-from functools import lru_cache
 
 from lunz.config import LunzSettings
 from pydantic import BaseModel, Field
@@ -159,10 +157,31 @@ class Settings(LunzSettings):
         return problems
 
 
-@lru_cache(maxsize=1)
+# 进程级配置实例：首访静态装载（YAML+env），入口初始化后可含配置中心 overlay。
+# 不直接用 lru_cache：需要「先 bootstrap、lifespan 里异步拉远程、再全局替换」两段式。
+_settings_instance: Settings | None = None
+
+
 def get_settings() -> Settings:
-    return Settings.load()  # type: ignore[return-value]
+    """读当前配置。init_settings() 之前的调用拿到的是静态层（YAML+env）。"""
+    global _settings_instance
+    if _settings_instance is None:
+        _settings_instance = Settings.load()  # type: ignore[assignment]
+    return _settings_instance
+
+
+async def init_settings() -> Settings:
+    """入口初始化（api lifespan / worker main 最早期调用）：
+
+    config_center.enabled=True 时从配置中心（Apollo/Nacos）拉取 overlay 并入，
+    替换进程级实例——此后所有 get_settings() 拿到的都是含远程配置的完整实例。
+    未启用时等价于静态 load，零开销零行为变化。
+    """
+    global _settings_instance
+    _settings_instance = await Settings.load_remote()  # type: ignore[assignment]
+    return _settings_instance
 
 
 def reset_settings_cache() -> None:
-    get_settings.cache_clear()
+    global _settings_instance
+    _settings_instance = None

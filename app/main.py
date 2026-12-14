@@ -17,7 +17,7 @@ from lunz.fastapi.middleware import RequestContextMiddleware
 from lunz.http import create_client
 from lunz.logging.config import configure_logging
 
-from app.config import Settings, get_settings
+from app.config import Settings, get_settings, init_settings
 from app.crypto import decode_master_key
 from app.gateway.breaker import BreakerConfig, CircuitBreaker
 from app.gateway.pipeline import GatewayPipeline
@@ -52,7 +52,7 @@ class AppState:
 
 async def startup_components(app: FastAPI) -> AppState:
     state = AppState()
-    settings = get_settings()
+    settings = await init_settings()  # 配置中心两阶段装载（未启用时等价静态 load）
     state.settings = settings
 
     problems = settings.validate_runtime_requirements(role="api")

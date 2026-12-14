@@ -9,7 +9,6 @@ from app.crypto import decode_master_key
 from app.repositories import settings_repo
 from app.services import settings_service
 
-
 # 与 conftest 相同的测试主密钥（base64 编码 32 字节）
 TEST_MASTER_KEY_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 

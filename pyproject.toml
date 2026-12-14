@@ -1,11 +1,125 @@
 [project]
 name = "ai-gateway-api"
 version = "0.1.0"
-requires-python = ">=3.14"
-dependencies = ["fastapi>=0.120,<1", "httpx>=0.28,<1", "pydantic>=2.11,<3", "uvicorn>=0.35,<1"]
+description = "企业 AI 网关：渠道 / 模型 / 路由 / Key / 调用日志 / UCS 身份"
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+dependencies = [
+    # Web / 校验 / 配置（版本与 sales-crm-ai 对齐）
+    "fastapi==0.141.1",
+    "uvicorn[standard]==0.52.4",
+    "pydantic==2.13.4",
+    "pydantic-settings>=2.8,<3",
+    "PyYAML>=6.0,<7",
+    # 数据库 / 迁移 / 后台任务
+    "psycopg[binary,pool]==3.3.4",
+    "alembic>=1.14,<2",
+    "SQLAlchemy>=2.0,<3",
+    "procrastinate[alembic]>=3.12,<4",
+    # 缓存 / 限流
+    "redis[hiredis]>=6,<9",
+    # 出站 HTTP / 上游适配
+    "httpx>=0.28,<1",
+    "tenacity>=9,<10",
+    "litellm==1.112.2",
+    "tiktoken>=0.8,<1",
+    # 安全
+    "PyJWT[crypto]>=2.10,<3",
+    "cryptography>=44,<52",
+    # 可观测 / 工具
+    "prometheus-client>=0.21,<1",
+    "uuid-utils>=0.10,<2",
+    # lunz 公共包（本地路径；镜像构建时按 Git 标签，见公共包文档 §6.4）
+    "lunz-core>=0.1.0.dev0,<0.2",
+    "lunz-config>=0.1.0.dev0,<0.2",
+    "lunz-logging>=0.1.0.dev0,<0.2",
+    "lunz-http>=0.1.0.dev0,<0.2",
+    "lunz-fastapi>=0.1.0.dev0,<0.2",
+    "lunz-db[jobs]>=0.1.0.dev0,<0.2",
+    "lunz-ucs[fastapi]>=0.1.0.dev0,<0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6",
+    "respx>=0.22",
+    "time-machine>=2.16",
+    "pgserver>=0.1.4,<0.2",
+    "fakeredis[lua]>=2.26,<3",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-PyYAML",
+    "ai-gateway-sdk>=0.1.0.dev0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "realpg: 需要真实 PostgreSQL 的测试（pgserver，无需 Docker）",
+    "realredis: 需要真实 Redis 的测试",
+    "ucslive: 需要真实用户中心的联调测试",
+    "upstreamlive: 需要真实上游模型的联调测试",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore:opening the async pool:RuntimeWarning",
+]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
+target-version = "py312"
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
-extend-select = ["I", "B", "ASYNC"]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 惯用法：Depends/Query/Path 必须写在参数默认值里
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body", "fastapi.Header", "app.api.deps.require_widget"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S106", "E501", "F811"]
+"db/migrations/versions/**" = ["E501"]
+# repositories：f-string 仅拼接白名单列名/固定 SQL，值全部参数化，S608 为误报
+"app/repositories/**" = ["S608", "E501"]
+"app/services/**" = ["S608"]
+"app/workers/partitions.py" = ["S608", "E501", "UP031"]
+"app/workers/probe.py" = ["E501"]
+"app/gateway/ratelimit.py" = ["S105"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["app"]
+ignore_missing_imports = true
+# 基线：抓真实类型错误；仓库层 dict-row 的 Any 噪音在 commons 已严格，网关侧逐步收紧（见 AGENTS.md 跟进项）
+warn_return_any = false
+disallow_untyped_defs = false
+check_untyped_defs = true
+strict_optional = true
+warn_unused_ignores = false
+
+[tool.setuptools]
+packages = { find = { include = ["app*"] } }
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.uv.sources]
+lunz-core = { path = "../lunz-python-commons/packages/lunz-core", editable = true }
+lunz-config = { path = "../lunz-python-commons/packages/lunz-config", editable = true }
+lunz-logging = { path = "../lunz-python-commons/packages/lunz-logging", editable = true }
+lunz-http = { path = "../lunz-python-commons/packages/lunz-http", editable = true }
+lunz-fastapi = { path = "../lunz-python-commons/packages/lunz-fastapi", editable = true }
+lunz-db = { path = "../lunz-python-commons/packages/lunz-db", editable = true }
+lunz-ucs = { path = "../lunz-python-commons/packages/lunz-ucs", editable = true }
+lunz-signing = { path = "../lunz-python-commons/packages/lunz-signing", editable = true }
+lunz-files = { path = "../lunz-python-commons/packages/lunz-files", editable = true }
+ai-gateway-sdk = { path = "../ai-gateway-sdk/python", editable = true }

@@ -1,0 +1,11 @@
+# Agent 使用 report-draft，网关把请求转给百炼。
+model_list:
+  - model_name: report-draft
+    litellm_params:
+      model: os.environ/BAILIAN_MODEL
+      api_base: os.environ/BAILIAN_BASE_URL
+      api_key: os.environ/DASHSCOPE_API_KEY
+
+# 本机练习使用管理 Key。真实 Agent 的专用 Key 留到联调时验证。
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

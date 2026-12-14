@@ -196,6 +196,7 @@ def create_app() -> FastAPI:
         routing,
         settings,
         staff,
+        stats,
         systems,
     )
 
@@ -207,6 +208,7 @@ def create_app() -> FastAPI:
     app.include_router(keys.router, prefix="/api/v1/admin/api-keys", tags=["api-keys"])
     app.include_router(routing.router, prefix="/api/v1/admin", tags=["routing"])
     app.include_router(staff.router, prefix="/api/v1/admin/staff", tags=["staff"])
+    app.include_router(stats.router, prefix="/api/v1/admin/stats", tags=["stats"])
     app.include_router(call_logs.router, prefix="/api/v1/admin/call-logs", tags=["call-logs"])
     app.include_router(settings.router, prefix="/api/v1/admin/settings", tags=["settings"])
     app.include_router(dicts.router, prefix="/api/v1/admin", tags=["dicts"])

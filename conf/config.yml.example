@@ -28,6 +28,28 @@ security:
 logging:
   level: INFO
 
+# 配置中心（可选）：启用后启动期从 Apollo/Nacos 拉取覆盖层，
+# 优先级【环境变量 > 配置中心 > 本文件 > 默认值】。
+# 定位：启动期硬性配置的外部化（与 sys_settings 运行期调参不重叠），不做热生效。
+# 引导参数本身属于本地硬性配置，只能写在这里或环境变量。
+# config_center:
+#   enabled: true
+#   provider: apollo          # 或 nacos
+#   required: true            # 拉取失败即中止启动（默认）；可选场景才关
+#   apollo:
+#     server_url: "http://apollo-configsvc.internal:8080"
+#     app_id: "ai-gateway"
+#     cluster: "default"
+#     secret: "${APOLLO_SECRET:-}"
+#     namespaces: ["application", "infra.yaml"]
+#   nacos:
+#     server_url: "http://nacos.internal:8848"
+#     username: "${NACOS_USERNAME:-}"
+#     password: "${NACOS_PASSWORD:-}"
+#     namespace_id: ""        # 命名空间 ID（不是名称），空 = public
+#     group: "DEFAULT_GROUP"
+#     data_ids: ["ai-gateway.yaml"]
+
 # OSS 对象存储（部署硬性配置，修改需重启；与 sys_settings 键不重叠）
 oss:
   enabled: false

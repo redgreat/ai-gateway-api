@@ -20,9 +20,9 @@ logger = logging.getLogger("aigw.worker")
 
 
 async def run_worker() -> None:
-    from app.config import get_settings
+    from app.config import init_settings
 
-    settings = get_settings()
+    settings = await init_settings()
     configure_logging(
         level=settings.logging.level,
         service=f"{settings.service_name}-worker",

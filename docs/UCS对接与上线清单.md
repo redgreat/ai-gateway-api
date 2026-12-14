@@ -25,6 +25,7 @@
 | API Key | `apikey:view` | `apikey:edit` |
 | 调用日志 | `log:view` | — |
 | 账号/角色 | `staff:view` | `staff:edit` |
+| 系统设置（含字典） | `setting:view` | `setting:edit` |
 
 **降级行为**（已内置，便于联调）：UCS 菜单为空时前端不隐藏按钮，但后端无 widget 快照时会拒绝写操作。所以正式使用前必须完成 §1-3，否则管理面写操作全部 403。
 

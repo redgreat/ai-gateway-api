@@ -50,6 +50,33 @@ def _check_system_contract(pipeline: GatewayPipeline, source) -> None:
         raise Forbidden(f"系统 {source.system_code} 已停用")
 
 
+async def _rewrite_attachments(request: Request, pipeline: GatewayPipeline, payload: dict[str, Any]) -> None:
+    """OSS 启用且消息内含 data URI 时：上传 + 改写 + 记录元数据（暂存 payload 供 ctx 拾取）。"""
+    state = request.app.state.aigw
+    if state.oss_storage is None:
+        return
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return
+    settings = state.settings
+    max_mb = pipeline.snapshot.setting("invoke.attachment_max_mb", 20)
+    allowed = pipeline.snapshot.setting("invoke.attachment_allowed_prefixes", ["image/", "audio/"])
+    if not isinstance(allowed, list):
+        allowed = ["image/", "audio/"]
+    from app.gateway.attachments import rewrite_attachments
+
+    _, metas = await rewrite_attachments(
+        messages,
+        storage=state.oss_storage,
+        key_prefix=settings.oss.normalized_key_prefix(),
+        signed_url_ttl=settings.oss.signed_url_ttl,
+        max_bytes=int(max_mb) * 1024 * 1024,
+        allowed_prefixes=[str(p) for p in allowed],
+    )
+    if metas:
+        payload["_gw_attachments"] = metas
+
+
 def _extract_alias(payload: dict[str, Any]) -> str:
     return str(payload.get("model") or "")
 
@@ -88,6 +115,9 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         _check_system_contract(pipeline, source)
         # 4. 限额
         await pipeline.check_limits(identity, source, alias)
+        # 5. 多模态附件：data URI 上传 OSS 并改写为签名 URL（未启用 OSS 则透传）
+        if endpoint == Endpoint.CHAT_COMPLETIONS:
+            await _rewrite_attachments(request, pipeline, payload)
     except ApiError as exc:
         # 拒绝也写日志（异步 sink）
         _emit_reject_log(request, request_id, endpoint, started, exc, payload, headers)
@@ -115,6 +145,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         started=started,
         alias_revision_no=int(alias_row["revision"]["revision_no"]),
     )
+    ctx.attachments = payload.pop("_gw_attachments", [])
 
     targets = await pipeline.build_targets(alias_row)
     if not targets:

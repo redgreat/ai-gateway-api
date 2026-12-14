@@ -32,6 +32,7 @@ class SnapshotStore:
         self._kills: dict[str, dict[str, Any]] = {}  # target_key -> row
         self._systems: dict[str, dict[str, Any]] = {}  # system_code -> row
         self._keys_by_hash: dict[str, dict[str, Any]] = {}
+        self._settings: dict[str, Any] = {}
         self.loaded = asyncio.Event()
         self.reload_requested = asyncio.Event()
 
@@ -65,6 +66,7 @@ class SnapshotStore:
         self._kills = kills
         self._systems = {row["system_code"]: dict(row) for row in rows.get("integrated_systems", [])}
         self._keys_by_hash = {row["key_hash"]: dict(row) for row in rows.get("api_keys", [])}
+        self._settings = {row["setting_key"]: row["setting_value"] for row in rows.get("sys_settings", [])}
         self.loaded.set()
 
     # ---- 查询（热路径） ----
@@ -125,6 +127,11 @@ class SnapshotStore:
             if rule["target_key"] == target_key and rule["action"] == "CIRCUIT_BREAK":
                 return rule
         return None
+
+    def setting(self, key: str, default: Any = None) -> Any:
+        """sys_settings 热生效配置读取。"""
+        value = self._settings.get(key)
+        return default if value is None else value
 
     def published_aliases(self) -> list[str]:
         return sorted(name for name, row in self._aliases.items() if row["status"] == "PUBLISHED")

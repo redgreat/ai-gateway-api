@@ -6,126 +6,15 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import time
 
 import pytest
 import respx
+from conftest import CHAT_PAYLOAD, CHAT_RESPONSE, UPSTREAM_BASE, invoke_headers, wait_sink
 from httpx import Response
 
-from app.crypto import decode_master_key
-from app.services import channels_service, keys_service, models_service, routing_service, systems_service
+from app.services import channels_service, keys_service, models_service, routing_service, systems_service  # noqa: F401
 
 pytestmark = pytest.mark.realpg
-
-MASTER_KEY = decode_master_key(base64.b64encode(b"k" * 32).decode())
-UPSTREAM_BASE = "https://upstream.test.local"
-
-CHAT_RESPONSE = {
-    "id": "chatcmpl-1",
-    "object": "chat.completion",
-    "created": 1,
-    "model": "gpt-real-1",
-    "choices": [{"index": 0, "message": {"role": "assistant", "content": "你好"}, "finish_reason": "stop"}],
-    "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
-}
-
-
-@pytest.fixture()
-async def gateway_env(app_client, pg_dsn):
-    """在已启动应用旁建数据：渠道 + 模型 + 别名发布 + 系统 + Key。返回关键句柄。"""
-    from lunz.db.pool import create_pool
-
-    pool = create_pool(pg_dsn, min_size=1, max_size=4)
-    async with pool.connection() as conn:
-        cur = await conn.execute("INSERT INTO staff (zr_employee_no, name) VALUES ('ZR00000001', 'op') RETURNING id")
-        operator = (await cur.fetchone())["id"]
-        await conn.commit()
-
-        channel = await channels_service.create_channel(
-            conn,
-            values={
-                "name": "ch-e2e",
-                "protocol": "OPENAI_COMPATIBLE",
-                "base_url": UPSTREAM_BASE,
-                "secret": "sk-upstream-secret",
-            },
-            master_key=MASTER_KEY,
-            operator_id=operator,
-        )
-        await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (channel["id"],))
-        await channels_service.activate_channel(conn, str(channel["id"]), operator_id=operator)
-        model = await channels_service.add_channel_model(
-            conn,
-            str(channel["id"]),
-            values={"upstream_model": "gpt-real-1", "modality": "CHAT", "capabilities": {"stream": True}},
-            operator_id=operator,
-        )
-        alias = await models_service.create_alias(
-            conn, values={"alias": "gpt-e2e", "modality": "CHAT"}, operator_id=operator
-        )
-        await models_service.add_route(
-            conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator
-        )
-        await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator)
-        system = await systems_service.create_system(
-            conn, values={"system_code": "crm", "name": "CRM", "access_mode": "SDK_PYTHON"}, operator_id=operator
-        )
-        key = await keys_service.create_key(
-            conn,
-            values={"name": "crm-key", "key_type": "MODEL", "owner_type": "SYSTEM", "bound_system_id": system["id"]},
-            pepper="test-pepper-0123456789",
-            key_prefix="sk-gw",
-            operator_id=operator,
-        )
-        await conn.commit()
-
-    # 等快照 NOTIFY 重载（去抖 200ms + 余量）
-    await asyncio.sleep(1.0)
-    yield {
-        "client": app_client,
-        "dsn": pg_dsn,
-        "pool": pool,
-        "operator": operator,
-        "channel": channel,
-        "model": model,
-        "alias": alias,
-        "system": system,
-        "key": key,
-    }
-    await pool.close()
-
-
-async def wait_sink(client, minimum: int = 1, timeout: float = 4.0) -> None:  # noqa: ASYNC109
-    """确定性等待 sink 写入，代替固定 sleep。"""
-    state = client.app.state.aigw
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if state.sink.written >= minimum:
-            return
-        await asyncio.sleep(0.1)
-    raise AssertionError(
-        f"sink 未在 {timeout}s 内写入（written={state.sink.written}, errors={state.sink.write_errors}）"
-    )
-
-
-def invoke_headers(key_plaintext: str, **extra: str) -> dict[str, str]:
-    headers = {
-        "Authorization": f"Bearer {key_plaintext}",
-        "X-GW-System": "crm",
-        "X-GW-Module": "visit",
-        "X-GW-User": "zr00000099",
-        "X-GW-Trace-Id": "trace-e2e-1",
-        "X-GW-Sdk-Version": "0.1.0",
-    }
-    headers.update(extra)
-    return headers
-
-
-CHAT_PAYLOAD = {
-    "model": "gpt-e2e",
-    "messages": [{"role": "user", "content": "hi"}],
-}
 
 
 class TestInvoke:

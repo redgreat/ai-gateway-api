@@ -9,8 +9,8 @@ database:
 
 ucs:
   token_url: "https://auth.example/oauth/token"
-  jwk_set_uri: "https://auth.example/.well-known/jwks.json"
-  issuer_uri: "https://auth.example"
+  jwks_url: "https://auth.example/.well-known/jwks.json"
+  issuer: "https://auth.example"
   client_id: "${UCS_CLIENT_ID}"
   client_secret: "${UCS_CLIENT_SECRET}"
   menus_url: "https://uc.example/api/v1/user/users/menus/applications/<APP_ID>"
@@ -27,3 +27,13 @@ security:
 
 logging:
   level: INFO
+
+# OSS 对象存储（部署硬性配置，修改需重启；与 sys_settings 键不重叠）
+oss:
+  enabled: false
+  endpoint: "${AIGW_OSS_ENDPOINT}"
+  bucket: "${AIGW_OSS_BUCKET}"
+  access_key_id: "${AIGW_OSS_ACCESS_KEY_ID}"
+  access_key_secret: "${AIGW_OSS_ACCESS_KEY_SECRET}"
+  key_prefix: "aigw/prod/"
+  signed_url_ttl: 3600

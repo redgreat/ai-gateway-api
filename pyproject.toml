@@ -37,6 +37,7 @@ dependencies = [
     "lunz-fastapi>=0.1.0.dev0,<0.2",
     "lunz-db[jobs]>=0.1.0.dev0,<0.2",
     "lunz-ucs[fastapi]>=0.1.0.dev0,<0.2",
+    "lunz-files[oss]>=0.1.0.dev0,<0.2",
 ]
 
 [project.optional-dependencies]
@@ -83,7 +84,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S106", "E501", "F811"]
-"db/migrations/versions/**" = ["E501"]
+"db/migrations/versions/**" = ["E501", "S608"]
 # repositories：f-string 仅拼接白名单列名/固定 SQL，值全部参数化，S608 为误报
 "app/repositories/**" = ["S608", "E501"]
 "app/services/**" = ["S608"]

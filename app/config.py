@@ -98,6 +98,24 @@ class MetricsSettings(BaseModel):
     path: str = "/metrics"
 
 
+class OssSettings(BaseModel):
+    """OSS 对象存储（config.yml 硬性配置，修改需重启）。附件 data URI 上传与签名改写。"""
+
+    enabled: bool = False
+    endpoint: str = ""
+    bucket: str = ""
+    access_key_id: str = ""
+    access_key_secret: str = ""
+    # 对象键环境前缀（如 aigw/fat/）；空则不加
+    key_prefix: str = ""
+    # 面向上游的签名 GET URL 有效期（秒），须覆盖上游拉取窗口
+    signed_url_ttl: int = 3600
+
+    def normalized_key_prefix(self) -> str:
+        raw = self.key_prefix.strip().lstrip("/")
+        return raw + "/" if raw and not raw.endswith("/") else raw
+
+
 class Settings(LunzSettings):
     model_config = LunzSettings.model_config.copy()
     model_config["env_prefix"] = "AIGW_"
@@ -116,6 +134,7 @@ class Settings(LunzSettings):
     ratelimit: RateLimitSettings = Field(default_factory=RateLimitSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     metrics: MetricsSettings = Field(default_factory=MetricsSettings)
+    oss: OssSettings = Field(default_factory=OssSettings)
 
     def validate_runtime_requirements(self, *, role: str) -> list[str]:
         """启动前校验：返回缺失 / 异常项列表（空 = 通过）。"""
@@ -124,6 +143,10 @@ class Settings(LunzSettings):
             problems.append("security.api_key_pepper 未配置（API Key 哈希 pepper）")
         if not self.security.channel_secret_key:
             problems.append("security.channel_secret_key 未配置（渠道凭据主密钥）")
+        if self.oss.enabled:
+            for field_name in ("endpoint", "bucket", "access_key_id", "access_key_secret"):
+                if not getattr(self.oss, field_name):
+                    problems.append(f"oss.{field_name} 未配置（oss.enabled=true 时必填）")
         if role == "api":
             if not self.ucs.token_url:
                 problems.append("ucs.token_url 未配置")

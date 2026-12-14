@@ -7,10 +7,14 @@ api:
 database:
   dsn: "${AIGW_DATABASE_DSN}"
 
+redis:
+  url: "${AIGW_REDIS_URL}"
+  key_prefix: "aigw:"
+
 ucs:
   token_url: "${UCS_TOKEN_URL}"
-  jwk_set_uri: "${UCS_JWK_SET_URI}"
-  issuer_uri: "${UCS_ISSUER_URI}"
+  jwks_url: "${UCS_JWK_SET_URI}"
+  issuer: "${UCS_ISSUER_URI}"
   client_id: "${UCS_CLIENT_ID}"
   client_secret: "${UCS_CLIENT_SECRET}"
   menus_url: "${UCS_MENUS_URL}"
@@ -25,3 +29,13 @@ security:
 
 logging:
   level: WARNING
+
+# OSS 对象存储（部署硬性配置，修改需重启；与 sys_settings 键不重叠）
+oss:
+  enabled: false
+  endpoint: "${AIGW_OSS_ENDPOINT}"
+  bucket: "${AIGW_OSS_BUCKET}"
+  access_key_id: "${AIGW_OSS_ACCESS_KEY_ID}"
+  access_key_secret: "${AIGW_OSS_ACCESS_KEY_SECRET}"
+  key_prefix: "aigw/prod/"
+  signed_url_ttl: 3600

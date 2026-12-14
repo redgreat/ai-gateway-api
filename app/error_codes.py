@@ -1,0 +1,26 @@
+"""网关业务错误码登记表。
+
+格式：UPPER_SNAKE_CASE + HTTP 状态 + 中文含义。发布后不改含义、不复用。
+通用码在 lunz-core，本表只放网关业务码。校验见 tests/test_error_codes.py。
+"""
+
+# 认证 / 授权
+INVALID_API_KEY = ("INVALID_API_KEY", 401, "API Key 无效或已停用")
+SOURCE_FIELD_REQUIRED = ("SOURCE_FIELD_REQUIRED", 400, "缺少必填来源字段")
+SYSTEM_MISMATCH = ("SYSTEM_MISMATCH", 403, "Key 与上报系统不一致")
+WIDGET_FORBIDDEN = ("WIDGET_FORBIDDEN", 403, "无此功能权限")
+SDK_VERSION_TOO_OLD = ("SDK_VERSION_TOO_OLD", 426, "SDK 版本过低，请升级")
+
+# 调用面
+MODEL_NOT_PUBLISHED = ("MODEL_NOT_PUBLISHED", 404, "模型别名未发布或不存在")
+NO_AVAILABLE_UPSTREAM = ("NO_AVAILABLE_UPSTREAM", 503, "无可用上游（全部熔断或停用）")
+KILLED = ("KILLED", 503, "调用已被关停")
+MODALITY_MISMATCH = ("MODALITY_MISMATCH", 400, "端点与模型类型不匹配")
+
+# 管理面
+CHANNEL_NOT_VERIFIED = ("CHANNEL_NOT_VERIFIED", 409, "渠道未通过测连，不能启用")
+CHANNEL_TEST_FAILED = ("CHANNEL_TEST_FAILED", 502, "渠道测连失败")
+ALIAS_HAS_NO_CANDIDATES = ("ALIAS_HAS_NO_CANDIDATES", 409, "别名没有候选线路，不能发布")
+REVISION_IMMUTABLE = ("REVISION_IMMUTABLE", 409, "已发布修订不可修改")
+KEY_SECRET_SHOWN_ONCE = ("KEY_SECRET_SHOWN_ONCE", 409, "密钥明文只在创建时返回一次")
+LAST_ACTIVE_ROUTE = ("LAST_ACTIVE_ROUTE", 409, "不能停用最后一条可用线路")

@@ -1,0 +1,108 @@
+"""认证服务：UCS 登录 / 刷新 / 菜单代拉 + 首次登录建档 staff。"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from lunz.core.errors import Unauthenticated, ValidationFailed
+from lunz.ucs.client import UcsClient, UcsError
+from psycopg import AsyncConnection
+
+from app.api.deps import widgets_cache_key
+from app.repositories import staff_repo
+
+logger = logging.getLogger("aigw.auth")
+
+
+def validate_employee_no(username: str) -> str:
+    username = (username or "").strip().upper()
+    if not username.startswith("ZR") or len(username) != 10 or not username[2:].isdigit():
+        raise ValidationFailed(fields={"username": "工号格式应为 ZR + 8 位数字"})
+    return username
+
+
+async def login(
+    conn: AsyncConnection,
+    ucs: UcsClient,
+    *,
+    username: str,
+    password: str,
+    redis: Any = None,
+    menus_authorization_fallback: str = "",
+) -> dict[str, Any]:
+    """密码登录：转发 UCS，成功后本地建档 / 更新 staff 与绑定。"""
+    username = validate_employee_no(username)
+    try:
+        token_body = await ucs.password_login(username, password)
+    except UcsError as exc:
+        message = str(exc.body.get("errorMessage") or exc.body.get("error") or "登录失败")
+        raise Unauthenticated(message) from exc
+
+    access_token = str(token_body.get("access_token") or "")
+    display_name = str(token_body.get("name") or token_body.get("user_name") or username)
+
+    # 建档 / 更新 staff（同事务）
+    staff = await staff_repo.find_staff_by_employee_no(conn, username)
+    if staff is None:
+        staff = await staff_repo.insert_staff(conn, zr_employee_no=username, name=display_name)
+    await staff_repo.touch_last_login(conn, str(staff["id"]))
+
+    # UCS 用户 id 绑定（如果令牌返回里有）
+    ucs_user_id = str(token_body.get("user_id") or token_body.get("userId") or "")
+    if ucs_user_id:
+        binding = await staff_repo.find_binding(conn, "UCS", ucs_user_id)
+        if binding is None:
+            await staff_repo.insert_binding(
+                conn, staff_id=str(staff["id"]), provider="UCS", external_id=ucs_user_id, external_login=username
+            )
+        else:
+            await staff_repo.touch_binding_sync(conn, str(binding["id"]), username)
+
+    # 菜单 + widget 缓存（登录时拿到 access_token，代拉菜单）
+    menus: Any = None
+    widgets: list[str] = []
+    if access_token and ucs.menus_url:
+        try:
+            status, menus = await ucs.fetch_menus(f"Bearer {access_token}")
+            if status == 200 and menus is not None:
+                from app.api.deps import _extract_widget_codes
+
+                widgets = sorted(_extract_widget_codes(menus))
+        except Exception:  # noqa: BLE001,S110,SIM105 - 菜单失败不阻断登录
+            menus = None
+    if redis is not None and widgets:
+        try:
+            await redis.set(widgets_cache_key(username), json.dumps(widgets), ex=3600)
+        except Exception:  # noqa: BLE001,S110 - 缓存失败不影响登录
+            logger.debug("widget 缓存写入失败")
+
+    return {
+        "access_token": access_token,
+        "refresh_token": token_body.get("refresh_token") or "",
+        "expires_in": token_body.get("expires_in"),
+        "staff": {
+            "id": staff["id"],
+            "zr_employee_no": staff["zr_employee_no"],
+            "name": staff["name"],
+            "status": staff["status"],
+        },
+        "menus": menus,
+    }
+
+
+async def refresh(ucs: UcsClient, *, refresh_token: str) -> dict[str, Any]:
+    try:
+        body = await ucs.refresh_token(refresh_token)
+    except UcsError as exc:
+        raise Unauthenticated(str(exc.body.get("errorMessage") or "刷新失败")) from exc
+    return {
+        "access_token": body.get("access_token") or "",
+        "refresh_token": body.get("refresh_token") or refresh_token,
+        "expires_in": body.get("expires_in"),
+    }
+
+
+async def menus(ucs: UcsClient, *, authorization: str) -> tuple[int, Any]:
+    return await ucs.fetch_menus(authorization)

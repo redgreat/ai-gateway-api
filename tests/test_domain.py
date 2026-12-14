@@ -1,0 +1,168 @@
+"""领域单元测试：crypto / target_key 规范化 / 状态机 / 来源字段 / 选路。"""
+
+from __future__ import annotations
+
+import base64
+
+import pytest
+from lunz.core.errors import Conflict, ValidationFailed
+
+from app.crypto import (
+    decode_master_key,
+    decrypt_secret,
+    encrypt_secret,
+    generate_api_key,
+    hash_api_key,
+    key_prefix_of,
+    secret_fingerprint,
+)
+from app.domain.rules import kill_lookup_keys, normalize_target_key, rate_limit_lookup_keys
+from app.domain.statemachines import channel_deletable, check_alias_transition, check_channel_transition
+from app.errors import SourceFieldRequired
+from app.gateway.selector import compile_candidates, weighted_pick
+from app.gateway.source_fields import extract_source_fields
+
+MASTER_KEY = base64.b64encode(b"k" * 32).decode()
+
+
+class TestCrypto:
+    def test_encrypt_roundtrip(self) -> None:
+        key = decode_master_key(MASTER_KEY)
+        blob = encrypt_secret("sk-live-secret-abc", key)
+        assert decrypt_secret(blob, key) == "sk-live-secret-abc"
+
+    def test_wrong_key_fails(self) -> None:
+        key = decode_master_key(MASTER_KEY)
+        blob = encrypt_secret("secret", key)
+        other = base64.b64encode(b"x" * 32).decode()
+        with pytest.raises(Exception):  # noqa: B017 - 解密失败类型由 cryptography 内部决定
+            decrypt_secret(blob, decode_master_key(other))
+
+    def test_fingerprint_no_plaintext(self) -> None:
+        fp = secret_fingerprint("sk-abcdef123456")
+        assert "abcdef" not in fp
+        assert fp.startswith("…")
+
+    def test_api_key_generation(self) -> None:
+        plaintext = generate_api_key("sk-gw")
+        assert plaintext.startswith("sk-gw-")
+        assert len(plaintext) > 30
+        assert key_prefix_of(plaintext) == plaintext[:12]
+        h1 = hash_api_key(plaintext, "pepper")
+        assert h1 == hash_api_key(plaintext, "pepper")
+        assert h1 != hash_api_key(plaintext, "other")
+
+
+class TestTargetKey:
+    def test_module_key(self) -> None:
+        assert normalize_target_key("MODULE", {"system_code": "crm", "module": "visit"}) == "MODULE:crm:visit"
+
+    def test_global_default(self) -> None:
+        assert normalize_target_key("GLOBAL_DEFAULT", {}) == "GLOBAL_DEFAULT"
+
+    def test_missing_field(self) -> None:
+        with pytest.raises(ValidationFailed):
+            normalize_target_key("MODULE", {"system_code": "crm"})
+
+    def test_unknown_field_rejected(self) -> None:
+        with pytest.raises(ValidationFailed):
+            normalize_target_key("SYSTEM", {"system_code": "crm", "module": "x"})
+
+    def test_user_key(self) -> None:
+        assert normalize_target_key("USER", {"system_code": "crm", "user": "zr00000001"}) == "USER:crm:zr00000001"
+
+
+class TestLookupKeys:
+    def test_kill_keys(self) -> None:
+        keys = kill_lookup_keys(alias="gpt", system_code="crm", module="m1", user="u1", key_prefix="sk-gw-abcde")
+        assert keys["MODEL"] == "MODEL:gpt"
+        assert keys["MODULE"] == "MODULE:crm:m1"
+        assert keys["USER"] == "USER:crm:u1"
+        assert keys["API_KEY"] == "API_KEY:sk-gw-abcde"
+
+    def test_rate_limit_priority_order(self) -> None:
+        keys = rate_limit_lookup_keys(alias="gpt", system_code="crm", module="m1", user="u1", key_prefix="pfx")
+        layers = [layer for layer, _ in keys]
+        assert layers == ["USER", "MODULE", "SYSTEM", "API", "MODEL", "GLOBAL_DEFAULT"]
+
+
+class TestStateMachines:
+    def test_channel_pending_to_active(self) -> None:
+        check_channel_transition("PENDING_VERIFY", "ACTIVE")  # 不抛
+
+    def test_channel_illegal(self) -> None:
+        with pytest.raises(Conflict):
+            check_channel_transition("PENDING_VERIFY", "DISABLED")
+
+    def test_channel_deletable(self) -> None:
+        assert channel_deletable("PENDING_VERIFY", False) is True
+        assert channel_deletable("ACTIVE", True) is False
+        assert channel_deletable("PENDING_VERIFY", True) is False
+
+    def test_alias_transitions(self) -> None:
+        check_alias_transition("DRAFT", "PUBLISHED")
+        check_alias_transition("PUBLISHED", "DISABLED")
+        with pytest.raises(Conflict):
+            check_alias_transition("DISABLED", "DRAFT")
+
+
+class TestSourceFields:
+    def test_full_headers(self) -> None:
+        source = extract_source_fields(
+            {
+                "x-gw-system": "crm",
+                "x-gw-module": "visit",
+                "x-gw-user": "zr00000001",
+                "x-gw-trace-id": "t-1",
+                "x-gw-sdk-version": "0.1.0",
+            }
+        )
+        assert source.system_code == "crm"
+        assert source.module == "visit"
+        assert source.user_login == "zr00000001"
+
+    def test_missing_required(self) -> None:
+        with pytest.raises(SourceFieldRequired) as exc_info:
+            extract_source_fields({"x-gw-system": "crm"})
+        assert "module" in exc_info.value.missing
+        assert "user" in exc_info.value.missing
+
+    def test_relaxed_contract(self) -> None:
+        source = extract_source_fields({"x-gw-system": "crm"}, required_fields={"module": False, "user": False})
+        assert source.system_code == "crm"
+
+    def test_missing_system_always_required(self) -> None:
+        with pytest.raises(SourceFieldRequired):
+            extract_source_fields({}, required_fields={"module": False, "user": False})
+
+    def test_invalid_format_rejected(self) -> None:
+        with pytest.raises(SourceFieldRequired):
+            extract_source_fields({"x-gw-system": "CRM_UPPER"}, required_fields={"module": False, "user": False})
+
+
+class TestSelector:
+    def test_weighted_pick_priority_order(self) -> None:
+        candidates = compile_candidates(
+            [
+                {"channel_model_id": "cm1", "channel_id": "c1", "upstream_model": "m", "priority": 1, "weight": 100},
+                {"channel_model_id": "cm2", "channel_id": "c2", "upstream_model": "m", "priority": 0, "weight": 100},
+            ]
+        )
+        ordered = weighted_pick(candidates)
+        assert ordered[0].channel_model_id == "cm2"  # priority 小者优先
+
+    def test_weighted_distribution(self) -> None:
+        candidates = compile_candidates(
+            [
+                {"channel_model_id": "heavy", "channel_id": "c1", "upstream_model": "m", "priority": 0, "weight": 900},
+                {"channel_model_id": "light", "channel_id": "c2", "upstream_model": "m", "priority": 0, "weight": 100},
+            ]
+        )
+        import random
+
+        rng = random.Random(42)  # noqa: S311 - 测试固定种子
+        counts = {"heavy": 0, "light": 0}
+        for _ in range(200):
+            ordered = weighted_pick(candidates, rng=rng)
+            counts[ordered[0].channel_model_id] += 1
+        assert counts["heavy"] > counts["light"] * 3  # 大致 9:1

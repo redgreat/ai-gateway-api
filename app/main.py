@@ -1,0 +1,193 @@
+"""FastAPI 应用组装：lifespan 管理连接池 / Redis / 快照 / 日志写入器 / 上游客户端。"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from contextlib import asynccontextmanager
+from typing import Any
+
+import redis.asyncio as aioredis
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from lunz.db.migrate import upgrade_on_startup
+from lunz.db.pool import create_pool
+from lunz.fastapi.errors import install_error_handlers
+from lunz.fastapi.middleware import RequestContextMiddleware
+from lunz.http import create_client
+from lunz.logging.config import configure_logging
+
+from app.config import Settings, get_settings
+from app.crypto import decode_master_key
+from app.gateway.breaker import BreakerConfig, CircuitBreaker
+from app.gateway.pipeline import GatewayPipeline
+from app.gateway.ratelimit import RateLimiter
+from app.gateway.sink import LogSink
+from app.runtime.snapshot import SnapshotReloader, SnapshotStore
+
+if sys.platform == "win32":
+    import asyncio
+
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+logger = logging.getLogger("aigw.main")
+
+
+class AppState:
+    """lifespan 组装出的运行时组件，挂 app.state。startup_components 完成后全部非空。"""
+
+    def __init__(self) -> None:
+        self.settings: Settings = None  # type: ignore[assignment]
+        self.pool: Any = None
+        self.redis: Any = None
+        self.snapshot: SnapshotStore = None  # type: ignore[assignment]
+        self.reloader: SnapshotReloader = None  # type: ignore[assignment]
+        self.sink: LogSink = None  # type: ignore[assignment]
+        self.pipeline: GatewayPipeline = None  # type: ignore[assignment]
+        self.http_client: Any = None
+        self.migration_head: str = ""
+        self.migrated_revisions: list[str] = []
+
+
+async def startup_components(app: FastAPI) -> AppState:
+    state = AppState()
+    settings = get_settings()
+    state.settings = settings
+
+    problems = settings.validate_runtime_requirements(role="api")
+    if problems:
+        for problem in problems:
+            logger.error("启动校验：%s", problem)
+        raise RuntimeError(f"启动校验失败：{'; '.join(problems)}")
+
+    # 1. 迁移先行（失败进程退出）
+    if settings.database.auto_migrate:
+        report = await upgrade_on_startup(
+            settings.database.dsn,
+            script_location="db/migrations",
+            lock_key=settings.database.migration_lock_key,
+        )
+        state.migrated_revisions = report.revisions_after
+        state.migration_head = ",".join(report.revisions_after)
+        logger.info("数据库迁移完成：%s", state.migration_head)
+
+    # 2. 连接池 / Redis
+    state.pool = create_pool(
+        settings.database.dsn,
+        min_size=settings.database.pool_min,
+        max_size=settings.database.pool_max,
+    )
+    state.redis = aioredis.from_url(settings.redis.url, decode_responses=True)
+
+    # 3. 上游 HTTP 客户端（长生命周期连接池）
+    state.http_client = create_client(
+        timeout_connect=settings.upstream.connect_timeout_ms / 1000,
+        timeout_read=settings.upstream.idle_timeout_ms / 1000,
+        max_connections=200,
+        headers={"User-Agent": settings.upstream.user_agent},
+    )
+
+    # 4. 快照（首载完成才收流量）
+    master_key = decode_master_key(settings.security.channel_secret_key)
+    state.snapshot = SnapshotStore(master_key=master_key)
+    state.reloader = SnapshotReloader(
+        state.pool,
+        state.snapshot,
+        poll_seconds=settings.runtime.snapshot_poll_seconds,
+        notify_channel=settings.runtime.notify_channel,
+    )
+    await state.reloader.start()
+
+    # 5. 日志写入器 / 限额 / 熔断 / pipeline
+    state.sink = LogSink(state.pool)
+    await state.sink.start()
+    limiter = RateLimiter(state.redis, prefix=settings.redis.key_prefix + "rl:")
+    breaker = CircuitBreaker(
+        state.redis,
+        BreakerConfig(
+            failure_threshold=settings.upstream.breaker_failure_threshold,
+            window_seconds=settings.upstream.breaker_window_seconds,
+            open_seconds=settings.upstream.breaker_open_seconds,
+        ),
+        prefix=settings.redis.key_prefix + "cb:",
+    )
+    state.pipeline = GatewayPipeline(
+        snapshot=state.snapshot,
+        limiter=limiter,
+        breaker=breaker,
+        sink=state.sink,
+        http_client=state.http_client,
+        pepper=settings.security.api_key_pepper,
+        max_retries=settings.upstream.max_retries_per_call,
+    )
+    return state
+
+
+async def shutdown_components(state: AppState) -> None:
+    if state.sink:
+        await state.sink.stop()
+    if state.reloader:
+        await state.reloader.stop()
+    if state.http_client:
+        await state.http_client.aclose()
+    if state.redis:
+        await state.redis.aclose()
+    if state.pool:
+        await state.pool.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    state = await startup_components(app)
+    app.state.aigw = state
+    logger.info("ai-gateway-api 启动完成")
+    try:
+        yield
+    finally:
+        await shutdown_components(state)
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(
+        level=settings.logging.level,
+        service=settings.service_name,
+        json_output=settings.logging.json_output,
+    )
+    app = FastAPI(
+        title="AI Gateway",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    install_error_handlers(app)
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    from app.api.routes import admin_auth, auth, call_logs, channels, invoke, keys, models, routing, staff, systems
+
+    app.include_router(auth.router, prefix="/api/v1/user", tags=["auth"])
+    app.include_router(admin_auth.router, prefix="/api/v1/admin", tags=["admin-auth"])
+    app.include_router(channels.router, prefix="/api/v1/admin/channels", tags=["channels"])
+    app.include_router(models.router, prefix="/api/v1/admin/model-aliases", tags=["models"])
+    app.include_router(systems.router, prefix="/api/v1/admin/systems", tags=["systems"])
+    app.include_router(keys.router, prefix="/api/v1/admin/api-keys", tags=["api-keys"])
+    app.include_router(routing.router, prefix="/api/v1/admin", tags=["routing"])
+    app.include_router(staff.router, prefix="/api/v1/admin/staff", tags=["staff"])
+    app.include_router(call_logs.router, prefix="/api/v1/admin/call-logs", tags=["call-logs"])
+    app.include_router(invoke.router, prefix="/v1", tags=["invoke"])
+
+    from app.api import meta
+
+    app.include_router(meta.router)
+    return app
+
+
+app = create_app()

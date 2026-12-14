@@ -1,0 +1,61 @@
+"""调用面快照装载查询：一次性取出运行所需全部配置。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from lunz.db.pool import DictConnection
+
+
+async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, Any]]]:
+    """加载快照全部数据。密钥密文只在内存快照用，不落地、不出接口。"""
+    out: dict[str, list[dict[str, Any]]] = {}
+
+    cur = await conn.execute(
+        """SELECT id, name, protocol, base_url, secret_ciphertext, secret_key_version, admin_status,
+                  timeout_config, extra_headers
+           FROM channels WHERE deleted IS FALSE"""
+    )
+    out["channels"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, channel_id, upstream_model, modality, capabilities, is_enabled
+           FROM channel_models WHERE deleted IS FALSE"""
+    )
+    out["channel_models"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, alias, modality, status, current_revision_id
+           FROM model_aliases WHERE deleted IS FALSE"""
+    )
+    out["model_aliases"] = list(await cur.fetchall())
+
+    cur = await conn.execute("SELECT id, alias_id, revision_no, candidates FROM model_alias_revisions")
+    out["model_alias_revisions"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, layer, target_key, metric, window_unit, threshold, action, is_enabled
+           FROM routing_rules WHERE deleted IS FALSE"""
+    )
+    out["routing_rules"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, layer, target_key, reason, expires_at
+           FROM routing_kills WHERE status = 'ACTIVE'"""
+    )
+    out["routing_kills"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, system_code, status, min_sdk_version, required_fields
+           FROM integrated_systems WHERE deleted IS FALSE"""
+    )
+    out["integrated_systems"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, key_prefix, key_hash, status, expires_at, rpm_override, tpm_override,
+                  bound_system_id, key_type, owner_type
+           FROM api_keys WHERE deleted IS FALSE"""
+    )
+    out["api_keys"] = list(await cur.fetchall())
+
+    return out

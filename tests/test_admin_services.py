@@ -1,0 +1,302 @@
+"""管理面服务层集成测试：真实 PG，覆盖渠道/模型/系统/Key/路由/账号全链路。"""
+
+from __future__ import annotations
+
+import base64
+
+import pytest
+import respx  # noqa: F401 - 保持导入一致性
+from lunz.core.errors import Conflict, NotFound
+
+from app.crypto import decode_master_key, hash_api_key
+from app.services import channels_service, keys_service, models_service, routing_service, staff_service, systems_service
+
+pytestmark = pytest.mark.realpg
+
+MASTER_KEY = decode_master_key(base64.b64encode(b"k" * 32).decode())
+OPERATOR = "ST0000000001"
+
+
+@pytest.fixture()
+async def conn(db_pool, migrated_dsn):
+    async with db_pool.connection() as connection:
+        yield connection
+
+
+@pytest.fixture()
+async def operator_id(conn):
+    """建档操作员。"""
+    cur = await conn.execute("INSERT INTO staff (zr_employee_no, name) VALUES ('ZR00000001', 'op') RETURNING id")
+    row = await cur.fetchone()
+    await conn.commit()
+    return row["id"]
+
+
+async def make_channel(conn, operator, name="ch-1") -> dict:
+    return await channels_service.create_channel(
+        conn,
+        values={
+            "name": name,
+            "protocol": "OPENAI_COMPATIBLE",
+            "base_url": "https://upstream.test.local",
+            "secret": "sk-upstream-secret",
+            "billing_mode": "PAYG",
+        },
+        master_key=MASTER_KEY,
+        operator_id=operator,
+    )
+
+
+async def make_published_alias(conn, operator, alias="gpt-test") -> dict:
+    channel = await make_channel(conn, operator, name=f"ch-{alias}")
+    # 测连通过后激活（直接置 last_test_ok 模拟）
+    await conn.execute("UPDATE channels SET last_test_ok = TRUE, last_test_at = now() WHERE id = %s", (channel["id"],))
+    await channels_service.activate_channel(conn, str(channel["id"]), operator_id=operator)
+    model = await channels_service.add_channel_model(
+        conn,
+        str(channel["id"]),
+        values={"upstream_model": "gpt-real-1", "modality": "CHAT", "capabilities": {"stream": True}},
+        operator_id=operator,
+    )
+    alias_row = await models_service.create_alias(
+        conn, values={"alias": alias, "modality": "CHAT", "display_name": "测试"}, operator_id=operator
+    )
+    await models_service.add_route(
+        conn,
+        str(alias_row["id"]),
+        values={"channel_model_id": model["id"], "priority": 0, "weight": 100},
+        operator_id=operator,
+    )
+    published = await models_service.publish_alias(conn, str(alias_row["id"]), operator_id=operator)
+    return {"channel": channel, "model": model, "alias": published}
+
+
+class TestChannels:
+    async def test_create_encrypts_secret(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        assert row["admin_status"] == "PENDING_VERIFY"
+        assert row["secret_fingerprint"].startswith("…")
+        assert "secret_ciphertext" not in row  # 默认查询不返回密文
+        # 审计同事务写入
+        cur = await conn.execute("SELECT count(*) AS n FROM admin_operation_logs WHERE resource_id = %s", (row["id"],))
+        assert (await cur.fetchone())["n"] == 1
+
+    async def test_activate_requires_test(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        with pytest.raises(Conflict):
+            await channels_service.activate_channel(conn, str(row["id"]), operator_id=operator_id)
+
+    async def test_full_lifecycle(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (row["id"],))
+        activated = await channels_service.activate_channel(conn, str(row["id"]), operator_id=operator_id)
+        assert activated["admin_status"] == "ACTIVE"
+        assert activated["ever_activated"] is True
+        # 启用过不可删除
+        with pytest.raises(Conflict):
+            await channels_service.delete_channel(conn, str(row["id"]), operator_id=operator_id)
+        disabled = await channels_service.disable_channel(conn, str(row["id"]), operator_id=operator_id)
+        assert disabled["admin_status"] == "DISABLED"
+
+    async def test_pending_channel_deletable(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        await channels_service.delete_channel(conn, str(row["id"]), operator_id=operator_id)
+        with pytest.raises(NotFound):
+            await channels_service.get_channel(conn, str(row["id"]))
+
+    async def test_secret_rotation_on_update(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        updated = await channels_service.update_channel(
+            conn,
+            str(row["id"]),
+            version=int(row["version"]),
+            changes={"secret": "sk-new-secret-2"},
+            master_key=MASTER_KEY,
+            operator_id=operator_id,
+        )
+        assert updated["secret_fingerprint"] != row["secret_fingerprint"]
+
+    async def test_version_conflict(self, conn, operator_id) -> None:
+        row = await make_channel(conn, operator_id)
+        await channels_service.update_channel(
+            conn,
+            str(row["id"]),
+            version=int(row["version"]),
+            changes={"name": "new-name"},
+            master_key=MASTER_KEY,
+            operator_id=operator_id,
+        )
+        with pytest.raises(Conflict):
+            await channels_service.update_channel(
+                conn,
+                str(row["id"]),
+                version=int(row["version"]),
+                changes={"name": "other"},
+                master_key=MASTER_KEY,
+                operator_id=operator_id,
+            )
+
+
+class TestModels:
+    async def test_publish_creates_revision(self, conn, operator_id) -> None:
+        bundle = await make_published_alias(conn, operator_id)
+        alias = bundle["alias"]
+        assert alias["status"] == "PUBLISHED"
+        assert alias["revision"]["revision_no"] == 1
+        candidates = alias["revision"]["candidates"]
+        assert len(candidates) == 1
+        assert candidates[0]["upstream_model"] == "gpt-real-1"
+
+    async def test_publish_without_candidates_fails(self, conn, operator_id) -> None:
+        alias = await models_service.create_alias(
+            conn, values={"alias": "empty-alias", "modality": "CHAT"}, operator_id=operator_id
+        )
+        with pytest.raises(Conflict):
+            await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator_id)
+
+    async def test_rollback_uses_history_candidates(self, conn, operator_id) -> None:
+        bundle = await make_published_alias(conn, operator_id, alias="gpt-rb")
+        alias = bundle["alias"]
+        first_revision_id = alias["revision"]["id"]
+        rolled = await models_service.publish_alias(
+            conn, str(alias["id"]), operator_id=operator_id, source_revision_id=str(first_revision_id)
+        )
+        assert rolled["revision"]["revision_no"] == 2
+        assert rolled["revision"]["source_revision_id"] == first_revision_id
+
+    async def test_modality_mismatch_rejected(self, conn, operator_id) -> None:
+        bundle = await make_published_alias(conn, operator_id, alias="gpt-mm")
+        channel = bundle["channel"]
+        embed_model = await channels_service.add_channel_model(
+            conn,
+            str(channel["id"]),
+            values={"upstream_model": "embed-1", "modality": "EMBEDDING"},
+            operator_id=operator_id,
+        )
+        from lunz.core.errors import BadRequest
+
+        with pytest.raises(BadRequest):
+            await models_service.add_route(
+                conn,
+                str(bundle["alias"]["id"]),
+                values={"channel_model_id": embed_model["id"]},
+                operator_id=operator_id,
+            )
+
+
+class TestSystemsAndKeys:
+    async def test_system_crud_and_key_binding(self, conn, operator_id) -> None:
+        system = await systems_service.create_system(
+            conn,
+            values={"system_code": "crm", "name": "CRM", "access_mode": "SDK_PYTHON"},
+            operator_id=operator_id,
+        )
+        assert system["status"] == "ACTIVE"
+        key = await keys_service.create_key(
+            conn,
+            values={
+                "name": "crm-prod",
+                "key_type": "MODEL",
+                "owner_type": "SYSTEM",
+                "bound_system_id": system["id"],
+            },
+            pepper="pepper",
+            key_prefix="sk-gw",
+            operator_id=operator_id,
+        )
+        assert key["plaintext"].startswith("sk-gw-")
+        assert key["key_prefix"] == key["plaintext"][:12]
+        # 明文不出现在存储行
+        stored = await keys_service.get_key(conn, str(key["id"]))
+        assert "plaintext" not in stored
+        # 哈希可检索
+        from app.repositories import keys_repo
+
+        found = await keys_repo.find_key_by_hash(conn, hash_api_key(key["plaintext"], "pepper"))
+        assert found is not None and found["id"] == key["id"]
+
+    async def test_delete_system_with_keys_rejected(self, conn, operator_id) -> None:
+        system = await systems_service.create_system(
+            conn, values={"system_code": "erp", "name": "ERP", "access_mode": "HTTP"}, operator_id=operator_id
+        )
+        await keys_service.create_key(
+            conn,
+            values={"name": "erp-key", "key_type": "MODEL", "owner_type": "SYSTEM", "bound_system_id": system["id"]},
+            pepper="pepper",
+            key_prefix="sk-gw",
+            operator_id=operator_id,
+        )
+        await systems_service.set_status(
+            conn, str(system["id"]), status="DISABLED", version=int(system["version"]), operator_id=operator_id
+        )
+        with pytest.raises(Conflict):
+            await systems_service.delete_system(conn, str(system["id"]), operator_id=operator_id)
+
+    async def test_duplicate_system_code_rejected(self, conn, operator_id) -> None:
+        await systems_service.create_system(
+            conn, values={"system_code": "dup", "name": "A", "access_mode": "HTTP"}, operator_id=operator_id
+        )
+        with pytest.raises(Conflict):
+            await systems_service.create_system(
+                conn, values={"system_code": "dup", "name": "B", "access_mode": "HTTP"}, operator_id=operator_id
+            )
+
+
+class TestRouting:
+    async def test_rule_target_key_normalized(self, conn, operator_id) -> None:
+        rule = await routing_service.create_rule(
+            conn,
+            values={
+                "layer": "MODULE",
+                "target": {"system_code": "crm", "module": "visit"},
+                "metric": "RPM",
+                "window_unit": "MINUTE",
+                "threshold": 100,
+                "action": "REJECT",
+            },
+            operator_id=operator_id,
+        )
+        assert rule["target_key"] == "MODULE:crm:visit"
+
+    async def test_kill_create_and_lift(self, conn, operator_id) -> None:
+        kill = await routing_service.create_kill(
+            conn,
+            values={"layer": "MODEL", "target": {"alias": "gpt-4o"}, "reason": "上游故障排查"},
+            operator_id=operator_id,
+        )
+        assert kill["status"] == "ACTIVE"
+        assert kill["target_key"] == "MODEL:gpt-4o"
+        # 重复关停同目标拒绝
+        with pytest.raises(Conflict):
+            await routing_service.create_kill(
+                conn,
+                values={"layer": "MODEL", "target": {"alias": "gpt-4o"}, "reason": "再次"},
+                operator_id=operator_id,
+            )
+        lifted = await routing_service.lift_kill(conn, str(kill["id"]), operator_id=operator_id)
+        assert lifted["status"] == "LIFTED"
+        # 解除后可再关停
+        again = await routing_service.create_kill(
+            conn,
+            values={"layer": "MODEL", "target": {"alias": "gpt-4o"}, "reason": "再次"},
+            operator_id=operator_id,
+        )
+        assert again["status"] == "ACTIVE"
+
+
+class TestStaff:
+    async def test_self_disable_rejected(self, conn, operator_id) -> None:
+        staff = await staff_service.get_staff(conn, operator_id)
+        with pytest.raises(Conflict):
+            await staff_service.set_status(
+                conn, operator_id, status="DISABLED", version=int(staff["version"]), operator_id=operator_id
+            )
+
+    async def test_disable_other(self, conn, operator_id) -> None:
+        cur = await conn.execute("INSERT INTO staff (zr_employee_no, name) VALUES ('ZR00000002', 'other') RETURNING id")
+        other = (await cur.fetchone())["id"]
+        staff = await staff_service.get_staff(conn, other)
+        updated = await staff_service.set_status(
+            conn, other, status="DISABLED", version=int(staff["version"]), operator_id=operator_id
+        )
+        assert updated["status"] == "DISABLED"

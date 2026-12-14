@@ -1,0 +1,446 @@
+# PostgreSQL 数据库规范（AI Gateway）
+
+> 2026-12-14 第二版。约定部分沿用 CRM 主库规范（`sales-crm-api-service/docs/知识库/开发文档/数据库说明.md`）并按网关场景调整；新增类型、索引、分区、迁移模板与一期表设计。  
+> DDL 事实源：`db/migrations/`。本文 §6 的表设计是**评审基线**，落迁移时以迁移文件 + `COMMENT` 为准，分歧回写本文 §9。  
+> 约定本身不因业务增减而放松。
+
+---
+
+## 1. 核心约定速览
+
+| 约定 | 含义 |
+| --- | --- |
+| 主键 | 配置 / 主数据表：`CHAR(12)`，两位大写前缀 + 10 位数字（`CH0000000001`），库内默认值发号；日志 / 事件大表：`BIGINT GENERATED ALWAYS AS IDENTITY`（见 §2.3） |
+| 展示号 ≠ 主键 | `system_code`、`alias`、`key_prefix` 等给人看的编码用独立唯一列，不当关联键（自然键例外须写明） |
+| 无物理外键 | 不建 `FOREIGN KEY`；`*_id` 列为逻辑指向，完整性由 service 层保证 |
+| 软删 | 配置表 `deleted BOOLEAN NOT NULL DEFAULT FALSE`；查询一律 `deleted IS FALSE`；日志表不软删，按分区保留期删除 |
+| 时间 | 一律 `TIMESTAMPTZ`，按 UTC 存；展示与自然日 / 月窗口按 `Asia/Shanghai` |
+| `updated_at` | 只由触发器 `set_last_update()` 维护，应用不写 |
+| 乐观锁 | 可编辑配置表带 `version INTEGER NOT NULL DEFAULT 0`，更新 `WHERE id = :id AND version = :v` 并 `version = version + 1`，影响 0 行返回 409 |
+| 人员 | 业务表只引用 `staff.id`；UCS 用户 id 只出现在 `identity_bindings` |
+| 命名 | 表复数 `snake_case`，无 `sys_` / `t_` / `biz_` / `basic_` 前缀；列 `snake_case` |
+| 注释 | 每张表、每一列中文 `COMMENT`；枚举列在 COMMENT 中列出全部取值与含义 |
+| 敏感数据 | 上游密钥只存密文（`BYTEA`）+ 指纹；API Key 只存 HMAC 哈希 + 前缀；prompt / completion 不入一期任何表 |
+
+---
+
+## 2. 主键与发号
+
+### 2.1 CHAR(12) 技术主键
+
+每张表一个序列，列默认值直接发号，应用不拼 id：
+
+```sql
+CREATE SEQUENCE channels_id_seq;
+CREATE TABLE channels (
+    id CHAR(12) PRIMARY KEY DEFAULT ('CH' || lpad(nextval('channels_id_seq')::text, 10, '0')),
+    ...
+);
+ALTER SEQUENCE channels_id_seq OWNED BY channels.id;
+```
+
+- 插入使用 `RETURNING id`。
+- 禁止 UUID 当业务主键；外部 id 只进绑定表。
+- 需要按月流水的展示号时，沿用 CRM 的 `biz_code_counters(prefix, yyyymm, last_value)` 思路。
+
+### 2.2 前缀登记（新增表先登记，禁止冲突）
+
+| 前缀 | 表 | 域 | 期 |
+| --- | --- | --- | --- |
+| OG | `organizations` | 身份 | 一期预留 |
+| ST | `staff` | 身份 | 一期 |
+| XB | `identity_bindings` | 身份 | 一期 |
+| SO | `staff_org_rels` | 身份 | 一期预留 |
+| CH | `channels` | 渠道 | 一期 |
+| CM | `channel_models` | 渠道（上游模型清单） | 一期 |
+| MA | `model_aliases` | 模型 | 一期 |
+| MR | `model_upstream_routes` | 模型（编辑态候选） | 一期 |
+| MV | `model_alias_revisions` | 模型（发布修订） | 一期 |
+| RR | `routing_rules` | 路由 | 一期 |
+| RK | `routing_kills` | 路由 | 一期 |
+| IS | `integrated_systems` | 系统对接 | 一期 |
+| SM | `system_modules` | 系统对接（模块统计） | 一期可选 |
+| AK | `api_keys` | API Key | 一期 |
+| OL | `admin_operation_logs` | 审计 | 一期（待技术文档 Q4 确认） |
+| — | `model_call_logs` | 调用日志 | 一期，BIGINT 主键 |
+
+### 2.3 日志 / 事件表主键
+
+调用日志单日可达百万行级，`CHAR(12)` 占 13 字节且 10 位数字上限偏紧；分区表的主键必须包含分区键。因此：
+
+```sql
+id          BIGINT GENERATED ALWAYS AS IDENTITY,
+created_at  TIMESTAMPTZ NOT NULL,
+PRIMARY KEY (id, created_at)
+```
+
+对外关联使用 `request_id`（UUIDv7 字符串，网关生成并通过 `X-Request-Id` 回传），不暴露 `id`。
+
+---
+
+## 3. 数据类型
+
+| 场景 | 类型 | 说明 |
+| --- | --- | --- |
+| 主键 / 逻辑外键 | `CHAR(12)` | 日志表引用配置表同样用 `CHAR(12)` |
+| 编码类 | `VARCHAR(n)` + `CHECK` 正则 | 如 `system_code VARCHAR(32) CHECK (system_code ~ '^[a-z][a-z0-9_]{1,31}$')` |
+| 名称 | `VARCHAR(64)` / `VARCHAR(128)` | 显式长度，与前端校验一致 |
+| 长文本 | `TEXT` | 备注、错误信息（应用侧截断到 2000 字符） |
+| 枚举 | `VARCHAR(16~32)` + `CHECK (col IN (...))`，大写下划线 | **不用** PG `ENUM` 类型（加值需 DDL 且不可删值） |
+| 布尔 | `BOOLEAN NOT NULL DEFAULT ...` | 命名 `is_xxx` / `deleted` |
+| 计数 / Token | `BIGINT` | |
+| 金额 | `NUMERIC(20,6)` + `currency CHAR(3) DEFAULT 'CNY'` | 二期价格 / 费用；禁止 `float` / `money` |
+| 阈值 | `NUMERIC(20,4)` | 限流阈值兼容次数与金额 |
+| 时长 | `INTEGER`，列名带单位 | `latency_ms`、`ttft_ms` |
+| 半结构化 | `JSONB` | 仅限：快照、扩展字段、契约配置、能力集；需要过滤 / 关联 / 统计的字段必须拆列 |
+| 密文 | `BYTEA` | 配套 `secret_key_version SMALLINT` 支持主密钥轮换 |
+| 哈希 | `CHAR(64)` | HMAC-SHA256 hex |
+| IP | `INET` | |
+
+---
+
+## 4. 公共列与触发器
+
+### 4.1 配置表公共列
+
+```text
+id              CHAR(12) PRIMARY KEY DEFAULT <发号>
+... 业务列 ...
+version         INTEGER     NOT NULL DEFAULT 0      -- 可编辑配置表
+remark          VARCHAR(500)                       -- 可选
+created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+created_by_id   CHAR(12)                            -- staff.id；系统任务为空
+updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+updated_by_id   CHAR(12)
+deleted         BOOLEAN     NOT NULL DEFAULT FALSE
+deleted_at      TIMESTAMPTZ
+deleted_by_id   CHAR(12)
+```
+
+不可变表（修订、审计、日志）不带 `version` / `updated_*` / `deleted*`。
+
+### 4.2 通用函数（V001 建立）
+
+```sql
+CREATE OR REPLACE FUNCTION set_last_update() RETURNS trigger AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION notify_config_changed() RETURNS trigger AS $$
+BEGIN
+    PERFORM pg_notify('config_changed', TG_TABLE_NAME || ':' || NEW.id);
+    RETURN NULL;
+END $$ LANGUAGE plpgsql;
+```
+
+- 所有带 `updated_at` 的表：`BEFORE UPDATE ... FOR EACH ROW EXECUTE FUNCTION set_last_update()`。
+- 调用面快照依赖的表（`channels` `channel_models` `model_aliases` `model_alias_revisions` `routing_rules` `routing_kills` `integrated_systems` `api_keys`）：`AFTER INSERT OR UPDATE ... FOR EACH ROW EXECUTE FUNCTION notify_config_changed()`（软删本质是 UPDATE，无需监听 DELETE）。
+
+---
+
+## 5. 索引、约束与查询
+
+| 规则 | 说明 |
+| --- | --- |
+| 命名 | 主键自动；唯一 `uk_<表>_<列>`；普通 `idx_<表>_<列>`；检查 `ck_<表>_<含义>`；触发器 `trg_<表>_<用途>` |
+| 软删唯一 | 部分唯一索引：`CREATE UNIQUE INDEX uk_channels_name ON channels (name) WHERE deleted IS FALSE;` |
+| 逻辑外键 | 高频按其查询的 `*_id` 必须建索引（无物理外键不代表不需要索引） |
+| 日志表 | 按查询入口建复合索引，时间列放最后：`(system_code, created_at)`；`created_at` 另建 BRIN |
+| JSONB | 默认不建 GIN；确有 `@>` 查询再加，并在迁移注明查询来源 |
+| 分页 | 配置表 offset 分页（`page_size` ≤ 100）；日志表 keyset：`WHERE (created_at, id) < (:t, :id) ORDER BY created_at DESC, id DESC` |
+| SQL | 参数化；禁止 `SELECT *`（列变更会破坏 `class_row` 映射）；禁止循环内逐条查询 |
+| 自然日窗口 | 按北京时间：`created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'` |
+| 状态流转 | 用条件更新保证并发正确：`UPDATE channels SET admin_status='ACTIVE' ... WHERE id=:id AND admin_status IN ('PENDING_VERIFY','DISABLED') AND last_test_ok` |
+
+---
+
+## 6. 一期表设计（评审基线）
+
+> 以下省略 §4.1 公共列，只列业务列。「→」表示逻辑指向。
+
+### 6.1 身份域
+
+**`staff`（ST）本系统人员**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| zr_employee_no | VARCHAR(10) NOT NULL | 工号 ← UCS `login_name`，`^ZR[0-9]{8}$`；有效行唯一 |
+| name | VARCHAR(64) NOT NULL | 姓名 |
+| status | VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' | `ACTIVE` 在职 / `DISABLED` 停用（同步自 UCS） |
+| last_login_at | TIMESTAMPTZ | 最近登录 |
+
+**`identity_bindings`（XB）外部身份绑定**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| staff_id | CHAR(12) NOT NULL | → staff.id；索引 |
+| provider | VARCHAR(16) NOT NULL | `UCS` |
+| external_id | VARCHAR(64) NOT NULL | UCS 用户 id；`uk (provider, external_id) WHERE deleted IS FALSE` |
+| external_login | VARCHAR(64) | UCS 登录名快照 |
+| last_synced_at | TIMESTAMPTZ | |
+
+`organizations` / `staff_org_rels` 结构与 CRM 同构，一期可只建表不同步。
+
+### 6.2 渠道域
+
+**`channels`（CH）上游渠道：一个端点 + 一个凭据**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| name | VARCHAR(64) NOT NULL | 有效行唯一 |
+| protocol | VARCHAR(32) NOT NULL | `OPENAI_COMPATIBLE` / `AZURE_OPENAI` / `ANTHROPIC` / `GEMINI` / `BEDROCK`；创建后不可改 |
+| base_url | VARCHAR(512) NOT NULL | 仅 https（内网白名单除外） |
+| secret_ciphertext | BYTEA NOT NULL | AES-256-GCM（nonce‖密文‖tag） |
+| secret_key_version | SMALLINT NOT NULL DEFAULT 1 | 加密主密钥版本 |
+| secret_fingerprint | VARCHAR(32) NOT NULL | 展示用：`…abcd#1a2b3c4d` |
+| admin_status | VARCHAR(16) NOT NULL DEFAULT 'PENDING_VERIFY' | `PENDING_VERIFY` 待验证 / `ACTIVE` 启用 / `DISABLED` 已停用 |
+| ever_activated | BOOLEAN NOT NULL DEFAULT FALSE | 启用过则不可回待验证、不可删 |
+| billing_mode | VARCHAR(16) | `PREPAID` 预付套餐 / `MONTHLY` 包月 / `PAYG` 按量 |
+| timeout_config | JSONB | `{"connect_ms":10000,"first_token_ms":60000,"idle_ms":120000}`，空则用默认 |
+| extra_headers | JSONB | 上游附加头（不得含密钥） |
+| last_test_at / last_test_ok / last_test_error | TIMESTAMPTZ / BOOLEAN / VARCHAR(2000) | 最近测连结果 |
+| balance_snapshot / balance_synced_at | NUMERIC(20,6) / TIMESTAMPTZ | 剩余额度预留（后台任务拉取） |
+
+**`channel_models`（CM）渠道下的上游模型**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| channel_id | CHAR(12) NOT NULL | → channels.id；索引 |
+| upstream_model | VARCHAR(128) NOT NULL | 上游模型 / 部署名；`uk (channel_id, upstream_model) WHERE deleted IS FALSE` |
+| modality | VARCHAR(16) NOT NULL | `CHAT` / `EMBEDDING` / `AUDIO` |
+| capabilities | JSONB NOT NULL DEFAULT '{}' | `{"stream":true,"tools":true,"json_schema":false,"vision":false}` |
+| context_window | INTEGER | 上下文长度 |
+| is_enabled | BOOLEAN NOT NULL DEFAULT TRUE | 停用规则同渠道 |
+
+运行状态（健康 / 降级 / 熔断）在 Redis，不落此表；探测历史二期按需建表。
+
+### 6.3 模型域
+
+**`model_aliases`（MA）模型别名**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| alias | VARCHAR(64) NOT NULL | 对外模型名，`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`；有效行唯一；发布后不可改 |
+| display_name | VARCHAR(128) | |
+| modality | VARCHAR(16) NOT NULL | `CHAT` / `EMBEDDING` / `AUDIO` |
+| required_capabilities | JSONB NOT NULL DEFAULT '{}' | 发布校验用 |
+| status | VARCHAR(16) NOT NULL DEFAULT 'DRAFT' | `DRAFT` 草稿 / `PUBLISHED` 已发布 / `DISABLED` 已停用 |
+| current_revision_id | CHAR(12) | → model_alias_revisions.id；运行时以此为准 |
+| published_at | TIMESTAMPTZ | 最近发布 |
+| price_policy_id | CHAR(12) | 二期价格策略，一期为空 |
+
+**`model_upstream_routes`（MR）候选线路（编辑态）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| alias_id | CHAR(12) NOT NULL | → model_aliases.id；索引 |
+| channel_model_id | CHAR(12) NOT NULL | → channel_models.id；索引（停用渠道时反查） |
+| priority | SMALLINT NOT NULL DEFAULT 0 | 小者优先 |
+| weight | SMALLINT NOT NULL DEFAULT 100 | 同优先级内权重，1–1000 |
+| is_enabled | BOOLEAN NOT NULL DEFAULT TRUE | |
+
+**`model_alias_revisions`（MV）发布修订（不可变）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| alias_id | CHAR(12) NOT NULL | → model_aliases.id |
+| revision_no | INTEGER NOT NULL | 别名内递增；`uk (alias_id, revision_no)` |
+| candidates | JSONB NOT NULL | 发布时候选快照：`[{"channel_model_id","channel_id","upstream_model","priority","weight"}]` |
+| source_revision_id | CHAR(12) | 回滚来源修订 |
+| published_by_id / published_at | CHAR(12) / TIMESTAMPTZ NOT NULL | |
+
+回滚 = 以历史修订的 `candidates` 生成新修订并发布，不改旧行。
+
+### 6.4 路由域
+
+**`routing_rules`（RR）限额规则**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| layer | VARCHAR(16) NOT NULL | `GLOBAL_DEFAULT` / `MODEL` / `API` / `SYSTEM` / `MODULE` / `USER` |
+| target | JSONB NOT NULL | 结构化标识：`{"alias":"gpt-4o"}`、`{"system_code":"crm","module":"visit_summary"}`、`{"system_code":"crm","user":"ZR00000001"}`；GLOBAL_DEFAULT 为 `{}` |
+| target_key | VARCHAR(256) NOT NULL | 由 target 规范化生成的查找键，如 `MODULE:crm:visit_summary` |
+| metric | VARCHAR(16) NOT NULL | `RPM` / `TPM` / `REQUESTS` / `TOKENS` / `COST` |
+| window_unit | VARCHAR(16) NOT NULL | `MINUTE` / `HOUR` / `DAY` / `MONTH` |
+| threshold | NUMERIC(20,4) NOT NULL | `CHECK (threshold > 0)` |
+| action | VARCHAR(16) NOT NULL DEFAULT 'REJECT' | `REJECT` / `CIRCUIT_BREAK`（仅 MODEL 层）/ `ALERT` |
+| is_enabled | BOOLEAN NOT NULL DEFAULT TRUE | |
+
+约束：`uk (target_key, metric, window_unit) WHERE deleted IS FALSE`；`ck_routing_rules_breaker CHECK (action <> 'CIRCUIT_BREAK' OR layer = 'MODEL')`。
+
+**`routing_kills`（RK）立即关停**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| layer | VARCHAR(16) NOT NULL | `MODEL` / `SYSTEM` / `MODULE` / `USER` / `API_KEY` |
+| target / target_key | JSONB / VARCHAR(256) NOT NULL | 同上；`target_key` 索引 |
+| reason | VARCHAR(500) NOT NULL | 必填 |
+| status | VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' | `ACTIVE` 生效 / `LIFTED` 已解除 |
+| expires_at | TIMESTAMPTZ | 为空表示须手动解除 |
+| lifted_at / lifted_by_id | TIMESTAMPTZ / CHAR(12) | |
+
+### 6.5 系统对接
+
+**`integrated_systems`（IS）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| system_code | VARCHAR(32) NOT NULL | `^[a-z][a-z0-9_]{1,31}$`；有效行唯一；创建后不可改 |
+| name | VARCHAR(64) NOT NULL | |
+| owner_staff_id | CHAR(12) | → staff.id，系统负责人 |
+| access_mode | VARCHAR(16) NOT NULL | `SDK_PYTHON` / `SDK_JAVA` / `HTTP` |
+| min_sdk_version | VARCHAR(32) | 语义化版本，低于返回 426 |
+| required_fields | JSONB NOT NULL DEFAULT '{"module":true,"user":true}' | 接入契约 |
+| status | VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' | `ACTIVE` / `DISABLED` |
+
+**`system_modules`（SM，可选）**：`system_code`、`module`、`first_seen_at`、`last_seen_at`、`is_registered`；`uk (system_code, module)`。由 worker 从调用日志聚合 upsert，供下拉与「未登记」标记（30 天无调用不展示）。
+
+### 6.6 API Key
+
+**`api_keys`（AK）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| name | VARCHAR(64) NOT NULL | |
+| key_type | VARCHAR(16) NOT NULL | `MODEL` 模型转发 / `INTERNAL_SERVICE` 内部服务（二期 MCP） |
+| owner_type | VARCHAR(16) NOT NULL DEFAULT 'SYSTEM' | `SYSTEM` / `PERSONAL` / `CUSTOMER`（Q1/Q2 待定，先建列） |
+| bound_system_id | CHAR(12) | → integrated_systems.id，可空 |
+| bound_staff_id | CHAR(12) | → staff.id，个人 Key 必填 |
+| key_prefix | VARCHAR(16) NOT NULL | 明文前 12 位，展示与日志 |
+| key_hash | CHAR(64) NOT NULL | HMAC-SHA256(pepper, 明文)；**全表唯一**（含已删除行，普通唯一索引） |
+| status | VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' | `ACTIVE` / `DISABLED` |
+| expires_at | TIMESTAMPTZ | 为空不过期 |
+| rpm_override / tpm_override | INTEGER | 覆盖网关默认 RPM/TPM，空则继承 |
+| last_used_at | TIMESTAMPTZ | 日志写入器批量回写 |
+
+### 6.7 调用日志
+
+**`model_call_logs`（按月 RANGE 分区，无软删）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| id | BIGINT IDENTITY | `PRIMARY KEY (id, created_at)` |
+| created_at | TIMESTAMPTZ NOT NULL | 请求到达时间，分区键 |
+| request_id | VARCHAR(36) NOT NULL | UUIDv7 |
+| finished_at | TIMESTAMPTZ | |
+| api_key_id / key_prefix | CHAR(12) / VARCHAR(16) | |
+| alias / alias_revision_no | VARCHAR(64) / INTEGER | |
+| channel_id / channel_model_id / upstream_model | CHAR(12) / CHAR(12) / VARCHAR(128) | 最终（成功或最后一次）尝试 |
+| attempts | JSONB | `[{"channel_model_id","status","http_status","latency_ms","error_code"}]` |
+| endpoint | VARCHAR(32) NOT NULL | `chat.completions` / `embeddings` |
+| is_stream | BOOLEAN NOT NULL | |
+| system_code / module / user_login | VARCHAR(32) / VARCHAR(64) / VARCHAR(64) | 来源字段；未传为 NULL |
+| source_missing | VARCHAR(16)[] | 未传字段列表，如 `{module,user}` |
+| trace_id / is_retry | VARCHAR(64) / BOOLEAN | |
+| sdk_version / client_ip | VARCHAR(32) / INET | |
+| attachments / ext | JSONB / JSONB | 附件元数据、扩展字段 |
+| status | VARCHAR(24) NOT NULL | `SUCCESS` / `UPSTREAM_ERROR` / `REJECTED_AUTH` / `REJECTED_SOURCE` / `REJECTED_LIMIT` / `REJECTED_KILL` / `CLIENT_ABORTED` / `GATEWAY_ERROR` |
+| http_status / error_code / error_message | SMALLINT / VARCHAR(64) / VARCHAR(2000) | 错误信息截断，不含密钥 |
+| reject_layer | VARCHAR(16) | 限流 / 关停命中层级 |
+| prompt_tokens / completion_tokens / cached_tokens / total_tokens | BIGINT | |
+| usage_source | VARCHAR(16) | `UPSTREAM` / `ESTIMATED` / `MISSING`（后两者界面显示「待核对」） |
+| latency_ms / ttft_ms | INTEGER | 总耗时 / 首 token |
+
+索引（建在父表，自动下推到分区）：`BRIN (created_at)`、`(system_code, created_at)`、`(api_key_id, created_at)`、`(alias, created_at)`、`(user_login, created_at)`、`(request_id)`、`(trace_id)`。
+
+分区维护：worker 每日预建未来 2 个月分区（命名 `model_call_logs_y2026m12`）；超过保留期（默认 180 天，见技术文档 Q7）的分区 `DETACH PARTITION ... CONCURRENTLY` 后 `DROP`。可用 `pg_partman` 扩展时优先用它，托管库不支持则由 worker 实现。另建 `DEFAULT` 分区兜底，并对其非空告警。
+
+### 6.8 审计
+
+**`admin_operation_logs`（OL，只增不改）**
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| staff_id | CHAR(12) NOT NULL | 操作人 |
+| action | VARCHAR(64) NOT NULL | 如 `channel.activate`、`model_alias.publish` |
+| resource_type / resource_id | VARCHAR(32) / CHAR(12) | |
+| before_data / after_data | JSONB | 脱敏；密钥字段只记 `"***changed***"` |
+| request_id / client_ip | VARCHAR(36) / INET | |
+| created_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+
+索引 `(resource_type, resource_id, created_at)`、`(staff_id, created_at)`。与业务写操作在**同一事务**写入。
+
+### 6.9 迁移台账
+
+版本台账由 Alembic 的 **`alembic_version`** 表维护（Alembic 自建，不得手工修改）。procrastinate 的 schema 在其独立分支上迁移（revision id 以 `procrastinate_` 前缀），与业务分支一起 `upgrade heads`。
+
+---
+
+## 7. 迁移规范（Alembic）
+
+> 执行方式与启动自动迁移的完整约定见 [Python公共包与SDK规划](./Python公共包与SDK规划.md) §4.3；本节是写迁移文件时的表结构纪律。
+
+### 7.1 文件
+
+- 目录：`db/migrations/`（`alembic.ini`、`env.py`、`versions/`）。`env.py` 复用 `lunz.db` 的标准配置。
+- 命名：`alembic revision --rev-id 0001 -m "identity_and_common"` → `versions/0001_identity_and_common.py`；`rev-id` 四位递增，只增不改。
+- 一个文件一个主题。一期建议：`0001` 公共函数 + 身份；`0002` 渠道 / 模型；`0003` 系统 / Key；`0004` 路由；`0005` 调用日志与审计。
+- 已发布到共享环境（测试 / 正式）的文件**禁止修改**，只能新增 revision。
+- 迁移里用 `op.execute()` 写原生 SQL（DDL 与 COMMENT 是事实源）；`downgrade()` 可写可空，但生产从不执行 downgrade，回滚通过新增迁移实现。
+
+### 7.2 建表模板（`versions/0002_channels_and_models.py` 内）
+
+```python
+def upgrade() -> None:
+    op.execute("""
+CREATE SEQUENCE channels_id_seq;
+CREATE TABLE channels (
+    id                 CHAR(12)     PRIMARY KEY DEFAULT ('CH' || lpad(nextval('channels_id_seq')::text, 10, '0')),
+    name               VARCHAR(64)  NOT NULL,
+    protocol           VARCHAR(32)  NOT NULL,
+    admin_status       VARCHAR(16)  NOT NULL DEFAULT 'PENDING_VERIFY',
+    -- ... 其他业务列 ...
+    version            INTEGER      NOT NULL DEFAULT 0,
+    created_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by_id      CHAR(12),
+    updated_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_by_id      CHAR(12),
+    deleted            BOOLEAN      NOT NULL DEFAULT FALSE,
+    deleted_at         TIMESTAMPTZ,
+    deleted_by_id      CHAR(12),
+    CONSTRAINT ck_channels_admin_status CHECK (admin_status IN ('PENDING_VERIFY', 'ACTIVE', 'DISABLED'))
+);
+ALTER SEQUENCE channels_id_seq OWNED BY channels.id;
+CREATE UNIQUE INDEX uk_channels_name ON channels (name) WHERE deleted IS FALSE;
+CREATE TRIGGER trg_channels_updated BEFORE UPDATE ON channels
+    FOR EACH ROW EXECUTE FUNCTION set_last_update();
+CREATE TRIGGER trg_channels_notify AFTER INSERT OR UPDATE ON channels
+    FOR EACH ROW EXECUTE FUNCTION notify_config_changed();
+COMMENT ON TABLE  channels              IS '上游渠道：一个端点 + 一个凭据';
+COMMENT ON COLUMN channels.admin_status IS '管理状态：PENDING_VERIFY 待验证 / ACTIVE 启用 / DISABLED 已停用';
+-- 每一列都要 COMMENT
+""")
+```
+
+### 7.3 变更纪律
+
+1. 执行：应用启动自动 `upgrade heads`（advisory lock 单实例执行，失败进程退出）；本地可用 `alembic upgrade heads` 手工执行。
+2. 加列：可空或带常量默认值（PG 11+ 不重写表）；加 `NOT NULL` 分两步（加列回填 → 下一版本加约束）。
+3. 大表加索引：`CREATE INDEX CONCURRENTLY`，必须放在 `op.get_context().autocommit_block()` 中执行。
+4. **滚动兼容**：发布时新旧版本同时运行，迁移必须向后兼容（先扩后缩：加列 → 双写 → 切读 → 下一版本再删旧列）；不兼容变更先发「兼容旧结构」的版本。
+5. 删列 / 改名：先发版本停止读写，下一版本再迁移删除。
+6. 生产执行前在测试环境用同量级数据评估锁时长。
+7. 规范与已上线结构冲突时，以**已评审迁移**为准，并回写 §9。
+
+---
+
+## 8. 红线
+
+1. 建物理 `FOREIGN KEY`；用 UCS / 企微 id 作业务关联键。
+2. 密钥、Token、API Key 明文、prompt 正文写入任何表。
+3. 用 `float` / `money` 存金额；用 PG `ENUM` 类型。
+4. 修改已发布迁移；在应用请求路径里执行 DDL；绕过 Alembic 手工改库（紧急修复须登记到 §9 并补迁移对齐）。
+5. 未授权对生产库执行迁移或手工改数。
+6. 新表不登记前缀、不写 COMMENT。
+
+---
+
+## 9. 分歧记录
+
+| 日期 | 条目 | 结论 |
+| --- | --- | --- |
+| 2026-12-14 | 日志表主键由「推荐 CHAR(12)」改为 `BIGINT IDENTITY + PRIMARY KEY (id, created_at)` | 分区表主键必须含分区键；量级与存储考虑 |
+| 2026-12-14 | 新增 `channel_models`、`model_alias_revisions`、`admin_operation_logs` | 支撑「上游模型停用」「别名切换与回滚」「后台操作日志」需求 |
+| 2026-12-14 | 配置表新增 `version` 乐观锁列 | 管理台多人并发编辑防覆盖 |

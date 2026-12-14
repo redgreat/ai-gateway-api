@@ -60,7 +60,8 @@ async def list_channels(
     keyword: str = "",
     admin_status: str = "",
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_channel_list 视图（已排除逻辑删除、附模型统计）
+    where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR base_url ILIKE %s)"
@@ -69,10 +70,10 @@ async def list_channels(
     if admin_status:
         where += " AND admin_status = %s"
         params.append(admin_status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM channels {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_channel_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {CHANNEL_COLS} FROM channels {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_channel_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total
@@ -188,7 +189,7 @@ async def find_channel_model(conn: DictConnection, model_id: str) -> dict[str, A
 
 async def list_channel_models(conn: DictConnection, channel_id: str) -> list[dict[str, Any]]:
     cur = await conn.execute(
-        f"SELECT {MODEL_COLS} FROM channel_models WHERE channel_id = %s AND deleted IS FALSE ORDER BY upstream_model",
+        "SELECT * FROM v_channel_model_list WHERE channel_id = %s ORDER BY upstream_model",
         (channel_id,),
     )
     return list(await cur.fetchall())

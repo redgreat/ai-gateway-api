@@ -31,16 +31,17 @@ async def find_staff_by_id(conn: DictConnection, staff_id: str) -> dict[str, Any
 async def list_staff(
     conn: DictConnection, *, offset: int, limit: int, keyword: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_staff_list 视图（附 UCS 绑定登录名）
+    where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR zr_employee_no ILIKE %s)"
         like = f"%{keyword}%"
         params += [like, like]
-    cur = await conn.execute(f"SELECT count(*) AS total FROM staff {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_staff_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {STAFF_COLS} FROM staff {where} ORDER BY zr_employee_no LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_staff_list {where} ORDER BY zr_employee_no LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total

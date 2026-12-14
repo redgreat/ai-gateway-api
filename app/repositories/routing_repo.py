@@ -45,7 +45,8 @@ async def find_rule(conn: DictConnection, rule_id: str) -> dict[str, Any] | None
 async def list_rules(
     conn: DictConnection, *, offset: int, limit: int, layer: str = "", target_key: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_routing_rule_list 视图
+    where = "WHERE TRUE"
     params: list[Any] = []
     if layer:
         where += " AND layer = %s"
@@ -53,10 +54,10 @@ async def list_rules(
     if target_key:
         where += " AND target_key LIKE %s"
         params.append(f"{target_key}%")
-    cur = await conn.execute(f"SELECT count(*) AS total FROM routing_rules {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_rule_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {RULE_COLS} FROM routing_rules {where} ORDER BY layer, target_key LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_routing_rule_list {where} ORDER BY layer, target_key LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total
@@ -129,10 +130,10 @@ async def list_kills(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM routing_kills {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_kill_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {KILL_COLS} FROM routing_kills {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_routing_kill_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total

@@ -7,7 +7,7 @@ from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
-from app.api.deps import db_conn, require_widget
+from app.api.deps import current_user, db_conn, require_widget
 from app.services import dict_service
 
 router = APIRouter()
@@ -93,9 +93,9 @@ async def list_items(
 async def list_enabled(
     type_code: str = Query(..., min_length=1),
     conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(require_widget("setting:view")),
+    user: CurrentUser = Depends(current_user),
 ):
-    """启用字典项（下拉数据源）。任何登录用户可读——用 setting:view 兜底，后续按需放宽。"""
+    """启用字典项（下拉数据源）。各页面表单公用，登录即可读——枚举值非敏感数据。"""
     return {"items": await dict_service.list_enabled_items(conn, type_code)}
 
 

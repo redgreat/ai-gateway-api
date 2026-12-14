@@ -1,0 +1,149 @@
+"""model_call_logs 数据访问：批量写入（COPY）与 keyset 分页查询。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from lunz.db.pool import DictConnection
+
+from app.persistence.sqlutil import jb
+
+LOG_COLS = (
+    "id, created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no, "
+    "channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module, "
+    "user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status, "
+    "http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens, "
+    "total_tokens, usage_source, latency_ms, ttft_ms"
+)
+
+INSERT_SQL = """
+INSERT INTO model_call_logs (
+    created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no,
+    channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module,
+    user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status,
+    http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens,
+    total_tokens, usage_source, latency_ms, ttft_ms
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
+
+def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        row["created_at"],
+        row["request_id"],
+        row.get("finished_at"),
+        row.get("api_key_id"),
+        row.get("key_prefix"),
+        row.get("alias"),
+        row.get("alias_revision_no"),
+        row.get("channel_id"),
+        row.get("channel_model_id"),
+        row.get("upstream_model"),
+        jb(row.get("attempts")),
+        row["endpoint"],
+        row["is_stream"],
+        row.get("system_code"),
+        row.get("module"),
+        row.get("user_login"),
+        row.get("source_missing"),
+        row.get("trace_id"),
+        row.get("is_retry"),
+        row.get("sdk_version"),
+        row.get("client_ip"),
+        jb(row.get("attachments")),
+        jb(row.get("ext")),
+        row["status"],
+        row.get("http_status"),
+        row.get("error_code"),
+        row.get("error_message"),
+        row.get("reject_layer"),
+        row.get("prompt_tokens"),
+        row.get("completion_tokens"),
+        row.get("cached_tokens"),
+        row.get("total_tokens"),
+        row.get("usage_source"),
+        row.get("latency_ms"),
+        row.get("ttft_ms"),
+    )
+
+
+async def insert_logs_batch(conn: DictConnection, rows: list[dict[str, Any]]) -> int:
+    """批量写入调用日志。返回写入行数。"""
+    if not rows:
+        return 0
+    count = 0
+    async with conn.cursor() as cur:
+        for row in rows:
+            await cur.execute(INSERT_SQL, log_to_params(row))
+            count += 1
+    return count
+
+
+async def query_logs(
+    conn: DictConnection,
+    *,
+    limit: int = 50,
+    cursor_created_at: Any = None,
+    cursor_id: int | None = None,
+    system_code: str = "",
+    module: str = "",
+    user_login: str = "",
+    api_key_id: str = "",
+    alias: str = "",
+    status: str = "",
+    request_id: str = "",
+    trace_id: str = "",
+    channel_id: str = "",
+    time_from: Any = None,
+    time_to: Any = None,
+) -> list[dict[str, Any]]:
+    """keyset 分页：按 (created_at, id) 倒序。cursor 为上一页最后一行的 (created_at, id)。"""
+    where = "WHERE TRUE"
+    params: list[Any] = []
+    if cursor_created_at is not None and cursor_id is not None:
+        where += " AND (created_at, id) < (%s, %s)"
+        params += [cursor_created_at, cursor_id]
+    for column, value in (
+        ("system_code", system_code),
+        ("module", module),
+        ("user_login", user_login),
+        ("api_key_id", api_key_id),
+        ("alias", alias),
+        ("status", status),
+        ("request_id", request_id),
+        ("trace_id", trace_id),
+        ("channel_id", channel_id),
+    ):
+        if value:
+            where += f" AND {column} = %s"
+            params.append(value)
+    if time_from is not None:
+        where += " AND created_at >= %s"
+        params.append(time_from)
+    if time_to is not None:
+        where += " AND created_at < %s"
+        params.append(time_to)
+    cur = await conn.execute(
+        f"SELECT {LOG_COLS} FROM model_call_logs {where} ORDER BY created_at DESC, id DESC LIMIT %s",
+        [*params, limit],
+    )
+    return list(await cur.fetchall())
+
+
+async def find_by_request_id(conn: DictConnection, request_id: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"SELECT {LOG_COLS} FROM model_call_logs WHERE request_id = %s ORDER BY created_at DESC LIMIT 1",
+        (request_id,),
+    )
+    return await cur.fetchone()
+
+
+async def aggregate_module_stats(conn: DictConnection, since_minutes: int = 15) -> list[dict[str, Any]]:
+    """worker 用：最近窗口内 (system_code, module) 去重，供 system_modules upsert。"""
+    cur = await conn.execute(
+        """SELECT DISTINCT system_code, module FROM model_call_logs
+           WHERE created_at >= now() - make_interval(mins => %s)
+             AND system_code IS NOT NULL AND module IS NOT NULL""",
+        (since_minutes,),
+    )
+    return list(await cur.fetchall())

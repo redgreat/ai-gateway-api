@@ -1,0 +1,39 @@
+"""管理台会话：/api/v1/admin/me（当前用户 + widget 权限）+ 操作日志查询。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+from lunz.ucs.fastapi import CurrentUser
+from psycopg import AsyncConnection
+
+from app.api.deps import current_user, db_conn
+from app.services import staff_service
+
+router = APIRouter()
+
+
+@router.get("/me")
+async def me(user: CurrentUser = Depends(current_user)):
+    return {
+        "staff_id": user.staff_id,
+        "username": user.identity.username,
+        "display_name": user.identity.display_name,
+        "roles": user.identity.roles,
+        "widgets": sorted(user.widgets),
+    }
+
+
+@router.get("/operation-logs")
+async def operation_logs(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=200),
+    resource_type: str = "",
+    resource_id: str = "",
+    staff_id: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    rows, total = await staff_service.list_operation_logs(
+        conn, page=page, size=size, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
+    )
+    return {"total": total, "page": page, "size": size, "items": rows}

@@ -1,0 +1,170 @@
+"""系统对接路由。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query, Request
+from lunz.ucs.fastapi import CurrentUser
+from psycopg import AsyncConnection
+from pydantic import BaseModel, Field
+
+from app.api.deps import db_conn, require_widget
+from app.domain.enums import AccessMode
+from app.services import systems_service
+
+router = APIRouter()
+
+
+class RequiredFields(BaseModel):
+    module: bool = True
+    user: bool = True
+
+
+class SystemCreate(BaseModel):
+    system_code: str = Field(pattern=r"^[a-z][a-z0-9_]{1,31}$")
+    name: str = Field(min_length=1, max_length=64)
+    owner_staff_id: str | None = Field(default=None, min_length=12, max_length=12)
+    access_mode: AccessMode = AccessMode.SDK_PYTHON
+    min_sdk_version: str | None = None
+    required_fields: RequiredFields = RequiredFields()
+    remark: str | None = Field(default=None, max_length=500)
+
+
+class SystemUpdate(BaseModel):
+    version: int
+    name: str | None = Field(default=None, max_length=64)
+    owner_staff_id: str | None = None
+    access_mode: AccessMode | None = None
+    min_sdk_version: str | None = None
+    required_fields: RequiredFields | None = None
+    remark: str | None = Field(default=None, max_length=500)
+
+
+class StatusBody(BaseModel):
+    version: int
+
+
+class ModuleRegisterBody(BaseModel):
+    registered: bool = True
+
+
+@router.get("")
+async def list_systems(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=200),
+    keyword: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:view")),
+):
+    rows, total = await systems_service.list_systems(conn, page=page, size=size, keyword=keyword)
+    return {"total": total, "page": page, "size": size, "items": rows}
+
+
+@router.post("", status_code=201)
+async def create_system(
+    body: SystemCreate,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    values = body.model_dump()
+    values["required_fields"] = dict(values["required_fields"])
+    return await systems_service.create_system(
+        conn, values=values, operator_id=user.staff_id, request_id=request.headers.get("x-request-id", "")
+    )
+
+
+@router.get("/modules")
+async def list_modules(
+    system_code: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:view")),
+):
+    return {"items": await systems_service.list_modules(conn, system_code)}
+
+
+@router.post("/modules/{module_id}/register")
+async def register_module(
+    module_id: str,
+    body: ModuleRegisterBody,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    return await systems_service.set_module_registered(conn, module_id, registered=body.registered)
+
+
+@router.get("/{system_id}")
+async def get_system(
+    system_id: str,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:view")),
+):
+    return await systems_service.get_system(conn, system_id)
+
+
+@router.put("/{system_id}")
+async def update_system(
+    system_id: str,
+    body: SystemUpdate,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    changes = body.model_dump(exclude={"version"}, exclude_unset=True)
+    if isinstance(changes.get("required_fields"), dict):
+        changes["required_fields"] = dict(changes["required_fields"])
+    return await systems_service.update_system(
+        conn,
+        system_id,
+        version=body.version,
+        changes=changes,
+        operator_id=user.staff_id,
+        request_id=request.headers.get("x-request-id", ""),
+    )
+
+
+@router.post("/{system_id}/enable")
+async def enable_system(
+    system_id: str,
+    body: StatusBody,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    return await systems_service.set_status(
+        conn,
+        system_id,
+        status="ACTIVE",
+        version=body.version,
+        operator_id=user.staff_id,
+        request_id=request.headers.get("x-request-id", ""),
+    )
+
+
+@router.post("/{system_id}/disable")
+async def disable_system(
+    system_id: str,
+    body: StatusBody,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    return await systems_service.set_status(
+        conn,
+        system_id,
+        status="DISABLED",
+        version=body.version,
+        operator_id=user.staff_id,
+        request_id=request.headers.get("x-request-id", ""),
+    )
+
+
+@router.delete("/{system_id}", status_code=204)
+async def delete_system(
+    system_id: str,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    await systems_service.delete_system(
+        conn, system_id, operator_id=user.staff_id, request_id=request.headers.get("x-request-id", "")
+    )

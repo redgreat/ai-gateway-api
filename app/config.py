@@ -1,0 +1,145 @@
+"""配置唯一入口：环境变量 > YAML > 默认值（YAML 内 `${VAR}` 占位符会展开）。
+
+密钥项启动时非空校验；业务代码禁止 os.getenv。
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from lunz.config import LunzSettings
+from pydantic import BaseModel, Field
+
+
+class ApiSettings(BaseModel):
+    host: str = "0.0.0.0"  # noqa: S104 - 容器内必须监听所有接口
+    port: int = 8080
+    workers: int = 1
+
+
+class DatabaseSettings(BaseModel):
+    dsn: str = "postgresql://ai_gateway:change-me@127.0.0.1:5432/ai_gateway"
+    pool_min: int = 1
+    pool_max: int = 8
+    auto_migrate: bool = True
+    migration_lock_key: int = 727001
+
+
+class RedisSettings(BaseModel):
+    url: str = "redis://127.0.0.1:6379/0"
+    key_prefix: str = "aigw:"
+
+
+class UcsSettings(BaseModel):
+    token_url: str = ""
+    jwks_url: str = ""
+    issuer: str = ""
+    menus_url: str = ""
+    client_id: str = ""
+    client_secret: str = ""
+    scopes: str = ""
+    # UCS 角色码 -> 本系统角色码
+    role_map: dict[str, str] = Field(default_factory=dict)
+    # 至少持有其一才允许登录管理台；空 = 不限制
+    required_roles: list[str] = Field(default_factory=list)
+    jwks_cache_ttl: int = 300
+
+
+class SecuritySettings(BaseModel):
+    # API Key 哈希 pepper（HMAC 密钥）；必须配置
+    api_key_pepper: str = ""
+    # 渠道凭据 AES-256-GCM 主密钥（base64 编码 32 字节）；必须配置
+    channel_secret_key: str = ""
+    key_prefix: str = "sk-gw"
+    admin_hmac_secrets: dict[str, str] = Field(default_factory=dict)
+
+
+class LoggingSettings(BaseModel):
+    level: str = "INFO"
+    json_output: bool = True
+
+
+class RuntimeSettings(BaseModel):
+    # 配置快照：LISTEN/NOTIFY + 兜底轮询
+    snapshot_poll_seconds: int = 60
+    notify_channel: str = "config_changed"
+    snapshot_load_timeout: float = 10.0
+
+
+class UpstreamSettings(BaseModel):
+    connect_timeout_ms: int = 10000
+    first_token_timeout_ms: int = 60000
+    idle_timeout_ms: int = 120000
+    max_retries_per_call: int = 2
+    breaker_failure_threshold: int = 5
+    breaker_window_seconds: int = 60
+    breaker_open_seconds: int = 30
+    user_agent: str = "ai-gateway/0.1"
+
+
+class RateLimitSettings(BaseModel):
+    enabled: bool = True
+    default_rpm: int = 600
+    default_tpm: int = 1_000_000
+
+
+class WorkerSettings(BaseModel):
+    probe_interval_seconds: int = 60
+    probe_timeout_ms: int = 8000
+    probe_enabled: bool = True
+    partition_ahead_months: int = 2
+    partition_retention_days: int = 180
+    module_stats_interval_minutes: int = 10
+    queues: str = "default,probe"
+
+
+class MetricsSettings(BaseModel):
+    enabled: bool = True
+    path: str = "/metrics"
+
+
+class Settings(LunzSettings):
+    model_config = LunzSettings.model_config.copy()
+    model_config["env_prefix"] = "AIGW_"
+
+    service_name: str = "ai-gateway-api"
+    environment: str = "dev"
+
+    api: ApiSettings = Field(default_factory=ApiSettings)
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    redis: RedisSettings = Field(default_factory=RedisSettings)
+    ucs: UcsSettings = Field(default_factory=UcsSettings)
+    security: SecuritySettings = Field(default_factory=SecuritySettings)
+    logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    runtime: RuntimeSettings = Field(default_factory=RuntimeSettings)
+    upstream: UpstreamSettings = Field(default_factory=UpstreamSettings)
+    ratelimit: RateLimitSettings = Field(default_factory=RateLimitSettings)
+    worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    metrics: MetricsSettings = Field(default_factory=MetricsSettings)
+
+    def validate_runtime_requirements(self, *, role: str) -> list[str]:
+        """启动前校验：返回缺失 / 异常项列表（空 = 通过）。"""
+        problems: list[str] = []
+        if not self.security.api_key_pepper:
+            problems.append("security.api_key_pepper 未配置（API Key 哈希 pepper）")
+        if not self.security.channel_secret_key:
+            problems.append("security.channel_secret_key 未配置（渠道凭据主密钥）")
+        if role == "api":
+            if not self.ucs.token_url:
+                problems.append("ucs.token_url 未配置")
+            if not self.ucs.jwks_url:
+                problems.append("ucs.jwks_url 未配置")
+            if not self.ucs.client_id:
+                problems.append("ucs.client_id 未配置")
+            if not self.ucs.client_secret:
+                problems.append("ucs.client_secret 未配置")
+        return problems
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings.load()  # type: ignore[return-value]
+
+
+def reset_settings_cache() -> None:
+    get_settings.cache_clear()

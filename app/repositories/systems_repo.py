@@ -1,0 +1,147 @@
+"""integrated_systems + system_modules 数据访问。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from lunz.db.pool import DictConnection
+
+from app.persistence.sqlutil import jb
+
+SYSTEM_COLS = (
+    "id, system_code, name, owner_staff_id, access_mode, min_sdk_version, required_fields, status, "
+    "version, remark, created_at, created_by_id, updated_at, updated_by_id"
+)
+MODULE_COLS = "id, system_code, module, first_seen_at, last_seen_at, is_registered, created_at"
+
+
+async def insert_system(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
+    cur = await conn.execute(
+        f"""INSERT INTO integrated_systems (system_code, name, owner_staff_id, access_mode, min_sdk_version, required_fields, remark, created_by_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING {SYSTEM_COLS}""",
+        (
+            values["system_code"],
+            values["name"],
+            values.get("owner_staff_id"),
+            values["access_mode"],
+            values.get("min_sdk_version"),
+            jb(values.get("required_fields") or {"module": True, "user": True}),
+            values.get("remark"),
+            values.get("created_by_id"),
+        ),
+    )
+    return await cur.fetchone()
+
+
+async def find_system(conn: DictConnection, system_id: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"SELECT {SYSTEM_COLS} FROM integrated_systems WHERE id = %s AND deleted IS FALSE", (system_id,)
+    )
+    return await cur.fetchone()
+
+
+async def find_system_by_code(conn: DictConnection, system_code: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"SELECT {SYSTEM_COLS} FROM integrated_systems WHERE system_code = %s AND deleted IS FALSE",
+        (system_code,),
+    )
+    return await cur.fetchone()
+
+
+async def list_systems(
+    conn: DictConnection, *, offset: int, limit: int, keyword: str = ""
+) -> tuple[list[dict[str, Any]], int]:
+    where = "WHERE deleted IS FALSE"
+    params: list[Any] = []
+    if keyword:
+        where += " AND (name ILIKE %s OR system_code ILIKE %s)"
+        like = f"%{keyword}%"
+        params += [like, like]
+    cur = await conn.execute(f"SELECT count(*) AS total FROM integrated_systems {where}", params)
+    total = (await cur.fetchone())["total"]
+    cur = await conn.execute(
+        f"SELECT {SYSTEM_COLS} FROM integrated_systems {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        [*params, limit, offset],
+    )
+    return list(await cur.fetchall()), total
+
+
+async def update_system(
+    conn: DictConnection, system_id: str, version: int, changes: dict[str, Any], operator_id: str
+) -> dict[str, Any] | None:
+    allowed = {"name", "owner_staff_id", "access_mode", "min_sdk_version", "required_fields", "remark"}
+    sets: list[str] = []
+    params: list[Any] = []
+    for key, value in changes.items():
+        if key not in allowed:
+            continue
+        sets.append(f"{key} = %s")
+        params.append(jb(value) if key == "required_fields" else value)
+    if not sets:
+        return await find_system(conn, system_id)
+    sets.append("version = version + 1")
+    sets.append("updated_by_id = %s")
+    params.append(operator_id)
+    params += [system_id, version]
+    cur = await conn.execute(
+        f"""UPDATE integrated_systems SET {", ".join(sets)}
+            WHERE id = %s AND version = %s AND deleted IS FALSE
+            RETURNING {SYSTEM_COLS}""",
+        params,
+    )
+    return await cur.fetchone()
+
+
+async def set_system_status(
+    conn: DictConnection, system_id: str, status: str, version: int, operator_id: str
+) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"""UPDATE integrated_systems SET status = %s, version = version + 1, updated_by_id = %s
+            WHERE id = %s AND version = %s AND deleted IS FALSE
+            RETURNING {SYSTEM_COLS}""",
+        (status, operator_id, system_id, version),
+    )
+    return await cur.fetchone()
+
+
+async def soft_delete_system(conn: DictConnection, system_id: str, operator_id: str) -> bool:
+    cur = await conn.execute(
+        """UPDATE integrated_systems SET deleted = TRUE, deleted_at = now(), deleted_by_id = %s
+           WHERE id = %s AND deleted IS FALSE AND status = 'DISABLED'""",
+        (operator_id, system_id),
+    )
+    return cur.rowcount > 0
+
+
+# ---- system_modules ----
+
+
+async def list_modules(conn: DictConnection, system_code: str = "", *, limit: int = 200) -> list[dict[str, Any]]:
+    if system_code:
+        cur = await conn.execute(
+            f"SELECT {MODULE_COLS} FROM system_modules WHERE system_code = %s ORDER BY module LIMIT %s",
+            (system_code, limit),
+        )
+    else:
+        cur = await conn.execute(
+            f"SELECT {MODULE_COLS} FROM system_modules ORDER BY system_code, module LIMIT %s", (limit,)
+        )
+    return list(await cur.fetchall())
+
+
+async def upsert_module(conn: DictConnection, system_code: str, module: str) -> None:
+    await conn.execute(
+        """INSERT INTO system_modules (system_code, module, first_seen_at, last_seen_at)
+           VALUES (%s, %s, now(), now())
+           ON CONFLICT (system_code, module) DO UPDATE SET last_seen_at = now()""",
+        (system_code, module),
+    )
+
+
+async def set_module_registered(conn: DictConnection, module_id: str, registered: bool) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"UPDATE system_modules SET is_registered = %s WHERE id = %s RETURNING {MODULE_COLS}",
+        (registered, module_id),
+    )
+    return await cur.fetchone()

@@ -224,3 +224,6 @@ __marimo__/
 docs/ai-gateway-api.zip
 
 gateway.sqlite3*
+
+# Local config with possible secrets
+conf/config.yml

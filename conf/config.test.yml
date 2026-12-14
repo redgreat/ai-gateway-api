@@ -1,0 +1,27 @@
+# 测试环境非敏感配置；密钥由集群 Secret / 环境变量注入。
+
+api:
+  host: "0.0.0.0"
+  port: 8080
+
+database:
+  dsn: "${AIGW_DATABASE_DSN}"
+
+ucs:
+  token_url: "${UCS_TOKEN_URL}"
+  jwk_set_uri: "${UCS_JWK_SET_URI}"
+  issuer_uri: "${UCS_ISSUER_URI}"
+  client_id: "${UCS_CLIENT_ID}"
+  client_secret: "${UCS_CLIENT_SECRET}"
+  menus_url: "${UCS_MENUS_URL}"
+  role_map:
+    platform_admin: []
+    operator: []
+    viewer: []
+
+security:
+  api_key_pepper: "${AIGW_API_KEY_PEPPER}"
+  channel_secret_key: "${AIGW_CHANNEL_SECRET_KEY}"
+
+logging:
+  level: INFO

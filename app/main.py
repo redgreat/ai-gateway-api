@@ -45,6 +45,7 @@ class AppState:
         self.sink: LogSink = None  # type: ignore[assignment]
         self.pipeline: GatewayPipeline = None  # type: ignore[assignment]
         self.http_client: Any = None
+        self.oss_storage: Any = None  # AliyunOssStorage | None（oss.enabled 时装配）
         self.migration_head: str = ""
         self.migrated_revisions: list[str] = []
 
@@ -120,6 +121,18 @@ async def startup_components(app: FastAPI) -> AppState:
         pepper=settings.security.api_key_pepper,
         max_retries=settings.upstream.max_retries_per_call,
     )
+
+    # 6. OSS 存储（config.yml 硬性配置；启用才装配，启动即验证凭据格式）
+    if settings.oss.enabled:
+        from lunz.files.storage import AliyunOssStorage
+
+        state.oss_storage = AliyunOssStorage(
+            access_key_id=settings.oss.access_key_id,
+            access_key_secret=settings.oss.access_key_secret,
+            endpoint=settings.oss.endpoint,
+            bucket=settings.oss.bucket,
+        )
+        logger.info("OSS 存储已装配：bucket=%s prefix=%s", settings.oss.bucket, settings.oss.normalized_key_prefix())
     return state
 
 
@@ -171,7 +184,20 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    from app.api.routes import admin_auth, auth, call_logs, channels, invoke, keys, models, routing, staff, systems
+    from app.api.routes import (
+        admin_auth,
+        auth,
+        call_logs,
+        channels,
+        dicts,
+        invoke,
+        keys,
+        models,
+        routing,
+        settings,
+        staff,
+        systems,
+    )
 
     app.include_router(auth.router, prefix="/api/v1/user", tags=["auth"])
     app.include_router(admin_auth.router, prefix="/api/v1/admin", tags=["admin-auth"])
@@ -182,6 +208,8 @@ def create_app() -> FastAPI:
     app.include_router(routing.router, prefix="/api/v1/admin", tags=["routing"])
     app.include_router(staff.router, prefix="/api/v1/admin/staff", tags=["staff"])
     app.include_router(call_logs.router, prefix="/api/v1/admin/call-logs", tags=["call-logs"])
+    app.include_router(settings.router, prefix="/api/v1/admin/settings", tags=["settings"])
+    app.include_router(dicts.router, prefix="/api/v1/admin", tags=["dicts"])
     app.include_router(invoke.router, prefix="/v1", tags=["invoke"])
 
     from app.api import meta

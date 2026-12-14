@@ -58,4 +58,9 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
     )
     out["api_keys"] = list(await cur.fetchall())
 
+    cur = await conn.execute(
+        "SELECT setting_key, setting_value FROM sys_settings WHERE deleted IS FALSE"
+    )
+    out["sys_settings"] = list(await cur.fetchall())
+
     return out

@@ -52,16 +52,17 @@ async def find_system_by_code(conn: DictConnection, system_code: str) -> dict[st
 async def list_systems(
     conn: DictConnection, *, offset: int, limit: int, keyword: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_system_list 视图（附负责人/模块数/Key 数）
+    where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR system_code ILIKE %s)"
         like = f"%{keyword}%"
         params += [like, like]
-    cur = await conn.execute(f"SELECT count(*) AS total FROM integrated_systems {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_system_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {SYSTEM_COLS} FROM integrated_systems {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_system_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total

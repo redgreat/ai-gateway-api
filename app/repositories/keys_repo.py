@@ -59,7 +59,8 @@ async def list_keys(
     bound_system_id: str = "",
     status: str = "",
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_api_key_list 视图（关联系统/人员名，绝不含 key_hash）
+    where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR key_prefix ILIKE %s)"
@@ -71,10 +72,10 @@ async def list_keys(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM api_keys {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_api_key_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {KEY_COLS} FROM api_keys {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_api_key_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total

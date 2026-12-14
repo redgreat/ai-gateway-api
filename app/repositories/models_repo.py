@@ -46,7 +46,8 @@ async def find_alias_by_name(conn: DictConnection, alias: str) -> dict[str, Any]
 async def list_aliases(
     conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    # DBFirst：列表走 v_model_alias_list 视图（附线路数/最新修订号）
+    where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (alias ILIKE %s OR display_name ILIKE %s)"
@@ -55,10 +56,10 @@ async def list_aliases(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM model_aliases {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_model_alias_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {ALIAS_COLS} FROM model_aliases {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_model_alias_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
         [*params, limit, offset],
     )
     return list(await cur.fetchall()), total
@@ -146,7 +147,7 @@ async def insert_route(conn: DictConnection, values: dict[str, Any]) -> dict[str
 
 async def list_routes(conn: DictConnection, alias_id: str) -> list[dict[str, Any]]:
     cur = await conn.execute(
-        f"SELECT {ROUTE_COLS} FROM model_upstream_routes WHERE alias_id = %s AND deleted IS FALSE ORDER BY priority, id",
+        "SELECT * FROM v_alias_route_list WHERE alias_id = %s ORDER BY priority, id",
         (alias_id,),
     )
     return list(await cur.fetchall())

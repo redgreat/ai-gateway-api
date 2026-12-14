@@ -9,3 +9,4 @@
 - [产品需求与功能设计](prd/README.md)
 - [开源参考资料](../../references/README.md)
 - [2026 年 12 月变更记录](../../changelog/2026-12.md)
+- [网关代码开发规范](coding-style.md)约定正式代码的位置、Python 与 Vue 3 的写法和评审方式。

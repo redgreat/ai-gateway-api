@@ -9,7 +9,6 @@ from app.crypto import decode_master_key
 from app.repositories import settings_repo
 from app.services import settings_service
 
-pytestmark = pytest.mark.asyncio
 
 # 与 conftest 相同的测试主密钥（base64 编码 32 字节）
 TEST_MASTER_KEY_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
@@ -99,6 +98,8 @@ class TestMasking:
 
 
 class TestServiceDb:
+    pytestmark = pytest.mark.asyncio
+
     """真实库：种子键存在、更新流转、审计落库。"""
 
     async def test_seed_keys_present(self, conn):

@@ -6,8 +6,8 @@ import asyncio
 
 import pytest
 import respx
+from conftest import CHAT_PAYLOAD, MASTER_KEY, UPSTREAM_BASE, invoke_headers, wait_sink
 from httpx import Response
-from test_invoke_flow import CHAT_PAYLOAD, UPSTREAM_BASE, gateway_env, invoke_headers, wait_sink  # noqa: F401,F811
 
 pytestmark = pytest.mark.realpg
 
@@ -88,7 +88,7 @@ class TestFailover:
                     "base_url": "https://backup.test.local",
                     "secret": "sk-backup-secret",
                 },
-                master_key=__import__("test_invoke_flow", fromlist=["MASTER_KEY"]).MASTER_KEY,
+                master_key=MASTER_KEY,
                 operator_id=gateway_env["operator"],
             )
             await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (channel2["id"],))

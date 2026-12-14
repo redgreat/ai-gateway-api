@@ -54,6 +54,7 @@ class CallContext:
     final_channel_id: str | None = None
     final_channel_model_id: str | None = None
     final_upstream_model: str | None = None
+    attachments: list[dict[str, Any]] = field(default_factory=list)
 
 
 class GatewayPipeline:
@@ -206,6 +207,7 @@ class GatewayPipeline:
                 "channel_model_id": ctx.final_channel_model_id,
                 "upstream_model": ctx.final_upstream_model,
                 "attempts": ctx.attempts or None,
+                "attachments": ctx.attachments or None,
                 "endpoint": ctx.endpoint.value,
                 "is_stream": ctx.is_stream,
                 "system_code": ctx.source.system_code or None,

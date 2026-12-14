@@ -18,7 +18,7 @@
 | `updated_at` | 只由触发器 `set_last_update()` 维护，应用不写 |
 | 乐观锁 | 可编辑配置表带 `version INTEGER NOT NULL DEFAULT 0`，更新 `WHERE id = :id AND version = :v` 并 `version = version + 1`，影响 0 行返回 409 |
 | 人员 | 业务表只引用 `staff.id`；UCS 用户 id 只出现在 `identity_bindings` |
-| 命名 | 表复数 `snake_case`，无 `sys_` / `t_` / `biz_` / `basic_` 前缀；列 `snake_case` |
+| 命名 | 表复数 `snake_case`，无 `t_` / `biz_` / `basic_` 前缀（`sys_` 仅用于平台级元表：字典/设置/过程日志）；列 `snake_case`；视图 `v_`、函数 `fn_get<对象>by<入参>`、过程 `proc_`（§8） |
 | 注释 | 每张表、每一列中文 `COMMENT`；枚举列在 COMMENT 中列出全部取值与含义 |
 | 敏感数据 | 上游密钥只存密文（`BYTEA`）+ 指纹；API Key 只存 HMAC 哈希 + 前缀；prompt / completion 不入一期任何表 |
 
@@ -426,7 +426,109 @@ COMMENT ON COLUMN channels.admin_status IS '管理状态：PENDING_VERIFY 待验
 
 ---
 
-## 8. 红线
+## 8. 可编程对象（DBFirst）
+
+> 2026-12-15 新增。列表页查询 SQL 下沉数据库，**视图/函数/过程是性能优化的主阵地**：
+> 查询条件变多、关联变复杂时，只允许在「迁移里的视图/函数定义」和「仓储层」两处改 SQL，禁止在 service/api 层拼查询。
+> 命名与模版对齐 eadm 项目实践（`D:\github\eadm\script\postgres`）。
+
+### 8.1 命名
+
+| 对象 | 规则 | 示例 |
+| --- | --- | --- |
+| 视图 | `v_<对象>_list`（列表）/ `v_<对象>_<用途>` | `v_channel_list`、`v_call_log_list` |
+| 查询函数 | `fn_get<对象>by<入参>`，全小写，总长 ≤ 40 字符 | `fn_getitemsbytype`（按类型取字典项）、`fn_getstatzbysince`（按起始时间取统计） |
+| 过程 | `proc_<动词短语>`，全小写，总长 ≤ 40 字符 | `proc_aggregate_logs`、`proc_sync_alarm` |
+| 触发器函数 | 语义动词，例外沿用 | `set_last_update`、`notify_config_changed` |
+| 临时表 | `tm_<用途>` | `tm_alarmstatus` |
+
+- 函数只做**查询与轻量计算**（`STABLE`/`IMMUTABLE`），不写业务表；写库批处理一律用过程。
+- 一个函数一个入参主题；入参超过 3 个时改用 JSONB 单参数并在注释里列字段。
+- 过程只允许被 worker / 运维手工 `CALL`，禁止出现在 HTTP 请求路径。
+
+### 8.2 过程模版（强制）
+
+所有 `proc_*` 必须按此模版写：变量定义 → 步骤编号 → 异常捕获 → 耗时与结果落 `sys_procedurelog`。
+
+```sql
+-- ============================================================
+-- proc_aggregate_logs  调用日志聚合（示例骨架）
+-- author: <姓名>   created: 2026-12-15
+-- change-log:
+--   2026-12-15 姓名  初版：按系统/模块聚合 15 分钟窗口
+-- ============================================================
+CREATE OR REPLACE PROCEDURE proc_aggregate_logs()
+LANGUAGE plpgsql
+AS $procedure$
+DECLARE
+    -- ---- 模版固定变量（不得改名） ----
+    sys_starttime  timestamp := clock_timestamp();   -- 过程起始时间（算耗时）
+    sys_errcode    varchar(10) := '00000';           -- '00000'=成功；其余为 SQLSTATE
+    sys_errmessage varchar(500);                     -- 异常文本
+    -- ---- 业务变量（按字母序，写注释） ----
+    v_window_start timestamptz;                      -- 聚合窗口起点
+BEGIN
+    -- 1.0 初始化（截断时间、准备临时表）
+    v_window_start := now() - interval '15 minutes';
+
+    -- 2.0 业务步骤：每步编号 + 一句话目的注释
+    INSERT INTO module_call_stats (system_code, module, window_start, total, success)
+    SELECT system_code, module, v_window_start, count(*), count(*) FILTER (WHERE status = 'SUCCESS')
+    FROM model_call_logs
+    WHERE created_at >= v_window_start
+    GROUP BY system_code, module
+    ON CONFLICT (system_code, module, window_start) DO NOTHING;
+
+EXCEPTION WHEN OTHERS THEN
+    -- plpgsql 子事务已自动回滚，无需手写 rollback（手写反而报错）
+    GET STACKED DIAGNOSTICS sys_errcode = RETURNED_SQLSTATE, sys_errmessage = MESSAGE_TEXT;
+END;
+
+-- 3.0 日志记录（成功/失败都写；放 EXCEPTION 块外，保证异常后仍能执行）
+INSERT INTO sys_procedurelog (procname, timespan, is_success, errcode, errmessage)
+VALUES ('proc_aggregate_logs',
+        floor(extract(epoch FROM clock_timestamp() - sys_starttime))::int,
+        sys_errcode = '00000',
+        CASE WHEN sys_errcode = '00000' THEN NULL ELSE sys_errcode END,
+        CASE WHEN sys_errcode = '00000' THEN NULL ELSE sys_errmessage END);
+$procedure$;
+
+COMMENT ON PROCEDURE proc_aggregate_logs() IS '调用日志 15 分钟窗口聚合到 module_call_stats';
+```
+
+模版纪律：
+
+1. `sys_*` 三个固定变量不得改名、不得省略；业务变量前缀 `v_`。
+2. 临时表用 `tm_` 前缀，用完 `DROP TABLE IF EXISTS`（PG 会话结束也会自动清，但显式删防连接池复用残留）。
+3. **禁止**在 EXCEPTION 块里写 `rollback`——plpgsql 异常块自动回滚子事务；过程只有在 `CALL` 处于非原子上下文时才允许显式事务控制，本系统一律不用。
+4. 日志表 `sys_procedurelog` 记录：过程名/耗时秒/是否成功/错误码/错误文本/时间；失败告警由 worker 侧巡检（二期）。
+5. 过程体内步骤用 `-- N.0 目的` 编号注释；大段逻辑变更在头部 change-log 追加一行（日期/姓名/摘要）。
+6. 过程与函数必须带 `COMMENT ON`，说明用途与关键口径。
+
+### 8.3 过程日志表（0006 已建）
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| id | BIGINT IDENTITY | 主键 |
+| procname | VARCHAR(64) NOT NULL | 过程名 |
+| timespan | INTEGER | 耗时秒 |
+| is_success | BOOLEAN NOT NULL | 是否成功 |
+| errcode | VARCHAR(10) | 失败时 SQLSTATE |
+| errmessage | VARCHAR(500) | 失败时错误文本 |
+| created_at | TIMESTAMPTZ NOT NULL DEFAULT now() | 执行时间 |
+
+### 8.4 列表查询分层
+
+| 层 | 职责 |
+| --- | --- |
+| 视图 `v_*` | 固定关联、衍生列（统计/冗余名）、排除逻辑删除；复杂 SQL 只允许在这里优化 |
+| 函数 `fn_get*` | 跨分区聚合、取字典等带参查询逻辑 |
+| 仓储层 | 只写 `SELECT * FROM v_xx WHERE <动态条件> ORDER BY … LIMIT/OFFSET`；禁止再写 JOIN |
+| service/api | 不拼 SQL |
+
+---
+
+## 9. 红线
 
 1. 建物理 `FOREIGN KEY`；用 UCS / 企微 id 作业务关联键。
 2. 密钥、Token、API Key 明文、prompt 正文写入任何表。
@@ -437,7 +539,7 @@ COMMENT ON COLUMN channels.admin_status IS '管理状态：PENDING_VERIFY 待验
 
 ---
 
-## 9. 分歧记录
+## 10. 分歧记录
 
 | 日期 | 条目 | 结论 |
 | --- | --- | --- |

@@ -351,7 +351,7 @@ lunz-fastapi ── lunz-core, lunz-logging
 | 项 | 约定 |
 | --- | --- |
 | 构建 | hatchling 后端；`uv build --package lunz-ucs` 产出 wheel + sdist |
-| Python 版本 | ≥ 3.12（procrastinate 要求 ≥ 3.11；CRM AI 与网关均为 3.12，统一） |
+| Python 版本 | ≥ 3.12（网关运行态 3.13；procrastinate 要求 ≥ 3.11，公共包保持下限兼容） |
 | 类型 | 每个包带 `py.typed`，公开 API 完整注解，`mypy --strict` 通过 |
 | 依赖 | 核心依赖最少化，可选能力放 extras；第三方只写有上界区间，不写 `==`；包间依赖写同主版本区间（如 `lunz-core>=0.1,<0.2`） |
 | 公开 API | 只从包顶层 `__init__.py` 导出；下划线模块为内部实现，不承诺兼容 |

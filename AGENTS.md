@@ -46,7 +46,7 @@
 
 ## 验证命令
 
-- `uv run pytest`——73+ 测试全量（pgserver 真实 PG + fakeredis，无需外部服务；约 60s）
+- `uv run pytest`——125 个测试全量（pgserver 真实 PG + fakeredis，无需外部服务；约 60s）
 - `uv run ruff check .` + `uv run ruff format --check .`——必须全绿
 - `uv run python scripts/build_dist.py`——镜像依赖产物（wheels + requirements.lock）
 - mypy strict 为跟进项（§9.2），目前不要求通过

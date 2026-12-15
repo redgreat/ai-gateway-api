@@ -14,8 +14,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # 依赖分两层（见 docs/技术实现文档.md 部署章）：
-# 1. dist/wheels/*.whl —— lunz-* 公共包，构建前由 scripts/build_dist.py 生成；
-#    lunz-* 已可发布云效 PyPI（scripts/publish.py），切 index 安装后本层可移除；
+# 1. dist/wheels/*.whl —— lunz-* 公共包，构建前由 scripts/build_dist.py 从云效制品库下载（--local 退回旁仓构建）；
+#    凭据不进镜像构建（避免 docker history 泄漏），下载在 CI 构建机完成；
 # 2. requirements.lock —— 其余全部三方依赖（uv export --no-emit-local，钉版带哈希）。
 # 缺 wheels 时构建直接失败，不回退 pyproject（路径引用在镜像上下文里不存在，装了也是坏的）。
 COPY requirements.lock ./

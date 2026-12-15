@@ -32,7 +32,8 @@ pipeline {
         ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
         NAMESPACE = 'lunz-bod'
         DOCKERFILE = 'Dockerfile'
-        PYTHON_IMAGE = 'm.daocloud.io/docker.io/library/python:3.12-slim'
+        // TODO: SRE 内网 registry 就绪后换成内网地址（当前为 DaoCloud 公共镜像源）
+        PYTHON_IMAGE = 'docker.m.daocloud.io/library/python:3.13.18-slim'
         PIP_INDEX_URL = 'https://mirrors.aliyun.com/pypi/simple'
         PIP_DEFAULT_TIMEOUT = '120'
         PIP_RETRIES = '10'
@@ -90,16 +91,15 @@ pipeline {
         stage('Prepare Wheels') {
             steps {
                 script {
-                    // 镜像 COPY dist/wheels 的前提：lunz-* 本地路径包必须先构建 wheel，否则 COPY 必失败。
-                    // TODO: 迁 GitLab 后替换 url/credentialsId 为真实值；分支与主仓对齐。
-                    // pyproject 引用 ../lunz-python-commons 平级路径，必须签出到工作区外一层
-                    dir('../lunz-python-commons') {
-                        git branch: env.BRANCH_NAME ?: 'main',
-                            url: 'TODO-GITLAB/lunz-python-commons.git',
-                            credentialsId: 'TODO-GITLAB-CRED'
-                    }
-                    docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache') {
-                        sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
+                    // lunz-* wheel 从云效制品库下载（凭据不进镜像构建，避免 docker history 泄漏）。
+                    // 需在 Jenkins 凭据中添加 Username with password，ID = LUNZ_PYPI（云效 PyPI 仓账号）。
+                    // LUNZ_VERSION 环境变量钉版，dev/预发布自动路由 snapshot 仓、正式版路由 release 仓。
+                    withCredentials([usernamePassword(credentialsId: 'LUNZ_PYPI',
+                                                      usernameVariable: 'LUNZ_PYPI_USERNAME',
+                                                      passwordVariable: 'LUNZ_PYPI_PASSWORD')]) {
+                        docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD -e LUNZ_VERSION') {
+                            sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
+                        }
                     }
                 }
             }
@@ -110,6 +110,13 @@ pipeline {
                 script {
                     // pytest 全量：真实 PG 由 pgserver 嵌入式提供，无需外部服务；
                     // 数据库对象备注强制规则（test_db_comments.py）在此拦截漏注释的迁移。
+                    // uv sync 解析 pyproject 的 ../lunz-python-commons 路径引用，需旁签出 dev 分支；
+                    // TODO: credentialsId 待 Jenkins 添加 GitLab 只读凭据后填入。
+                    dir('../lunz-python-commons') {
+                        git branch: 'dev',
+                            url: 'https://gitlab.lunz.cn/AIGW/lunz-python-commons.git'// ,
+                            // credentialsId: 'TODO-GITLAB-CRED'
+                    }
                     docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache') {
                         sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && uv sync --frozen && uv run python -m pytest tests/ -q'
                     }

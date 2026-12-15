@@ -15,11 +15,11 @@ from app.repositories import staff_repo
 
 logger = logging.getLogger("aigw.auth")
 
-# OAuth 错误码 → 用户可读文案。UCS（FAT）密码错误时返回 unauthorized_client，
-# 原始错误码不能直接透传给前端用户。
+# OAuth 错误码 → 用户可读文案（FAT 实测：客户端未开通 password 授权类型时
+# 返回 unauthorized_client，错误密码为 invalid_grant）。
 _LOGIN_ERROR_MESSAGES = {
     "invalid_grant": "账号或密码错误",
-    "unauthorized_client": "账号或密码错误",
+    "unauthorized_client": "登录服务配置异常，请联系管理员",
 }
 
 

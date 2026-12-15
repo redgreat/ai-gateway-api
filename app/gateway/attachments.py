@@ -9,13 +9,10 @@ from __future__ import annotations
 import base64
 import binascii
 import mimetypes
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from lunz.core.errors import ValidationFailed
-from lunz.files.storage import content_digest, object_key
-
-if TYPE_CHECKING:
-    from lunz.files.storage import AliyunOssStorage
+from lunz.files.storage import Storage, content_digest, object_key
 
 _DATA_URI_PREFIX = "data:"
 _MAX_INLINE_SCAN_PARTS = 200
@@ -69,7 +66,7 @@ def iter_image_parts(messages: list[Any]) -> list[tuple[dict[str, Any], dict[str
 async def rewrite_attachments(
     messages: list[Any],
     *,
-    storage: AliyunOssStorage,
+    storage: Storage,
     key_prefix: str,
     signed_url_ttl: int,
     max_bytes: int,

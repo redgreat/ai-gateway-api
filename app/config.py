@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from lunz.config import LunzSettings
 from pydantic import BaseModel, Field
 
@@ -97,17 +99,30 @@ class MetricsSettings(BaseModel):
 
 
 class OssSettings(BaseModel):
-    """OSS 对象存储（config.yml 硬性配置，修改需重启）。附件 data URI 上传与签名改写。"""
+    """OSS 对象存储（config.yml 硬性配置，修改需重启）。附件 data URI 上传与签名改写。
+
+    provider=direct：长效 AK/SK 直连（AliyunOssStorage）；
+    provider=sts：公司 sre-open-api 签发 STS 临时凭证（StsOssStorage），内网推荐。
+    """
 
     enabled: bool = False
-    endpoint: str = ""
-    bucket: str = ""
-    access_key_id: str = ""
-    access_key_secret: str = ""
+    provider: Literal["direct", "sts"] = "direct"
     # 对象键环境前缀（如 aigw/fat/）；空则不加
     key_prefix: str = ""
     # 面向上游的签名 GET URL 有效期（秒），须覆盖上游拉取窗口
     signed_url_ttl: int = 3600
+    # direct 模式
+    endpoint: str = ""
+    bucket: str = ""
+    access_key_id: str = ""
+    access_key_secret: str = ""
+    # sts 模式（公司 sre-open-api）
+    identity_url: str = ""
+    client_id: str = ""
+    client_secret: str = ""
+    scope: str = ""
+    sts_url: str = ""
+    app_code: str = ""
 
     def normalized_key_prefix(self) -> str:
         raw = self.key_prefix.strip().lstrip("/")
@@ -142,9 +157,21 @@ class Settings(LunzSettings):
         if not self.security.channel_secret_key:
             problems.append("security.channel_secret_key 未配置（渠道凭据主密钥）")
         if self.oss.enabled:
-            for field_name in ("endpoint", "bucket", "access_key_id", "access_key_secret"):
+            if self.oss.provider == "sts":
+                required = (
+                    "identity_url",
+                    "client_id",
+                    "client_secret",
+                    "scope",
+                    "sts_url",
+                    "app_code",
+                    "bucket",
+                )
+            else:
+                required = ("endpoint", "bucket", "access_key_id", "access_key_secret")
+            for field_name in required:
                 if not getattr(self.oss, field_name):
-                    problems.append(f"oss.{field_name} 未配置（oss.enabled=true 时必填）")
+                    problems.append(f"oss.{field_name} 未配置（oss.enabled=true/{self.oss.provider} 时必填）")
         if role == "api":
             if not self.ucs.token_url:
                 problems.append("ucs.token_url 未配置")

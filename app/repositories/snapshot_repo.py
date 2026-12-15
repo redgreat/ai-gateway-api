@@ -25,7 +25,7 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
     out["channel_models"] = list(await cur.fetchall())
 
     cur = await conn.execute(
-        """SELECT id, alias, modality, status, current_revision_id
+        """SELECT id, alias, modality, status, current_revision_id, price_policy_id
            FROM model_aliases WHERE deleted IS FALSE"""
     )
     out["model_aliases"] = list(await cur.fetchall())
@@ -57,6 +57,20 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
            FROM api_keys WHERE deleted IS FALSE"""
     )
     out["api_keys"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT id, status, current_version_id FROM price_policies
+           WHERE deleted IS FALSE AND status = 'PUBLISHED'"""
+    )
+    out["price_policies"] = list(await cur.fetchall())
+
+    cur = await conn.execute(
+        """SELECT v.id, v.policy_id, v.version_no, v.periods
+           FROM price_policy_versions v
+           JOIN price_policies p ON p.id = v.policy_id
+           WHERE p.deleted IS FALSE AND p.status = 'PUBLISHED'"""
+    )
+    out["price_policy_versions"] = list(await cur.fetchall())
 
     cur = await conn.execute("SELECT setting_key, setting_value FROM sys_settings WHERE deleted IS FALSE")
     out["sys_settings"] = list(await cur.fetchall())

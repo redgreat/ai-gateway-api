@@ -211,6 +211,7 @@ def create_app() -> FastAPI:
         invoke,
         keys,
         models,
+        pricing,
         routing,
         settings,
         staff,
@@ -225,6 +226,7 @@ def create_app() -> FastAPI:
     app.include_router(systems.router, prefix="/api/v1/admin/systems", tags=["systems"])
     app.include_router(keys.router, prefix="/api/v1/admin/api-keys", tags=["api-keys"])
     app.include_router(routing.router, prefix="/api/v1/admin", tags=["routing"])
+    app.include_router(pricing.router, prefix="/api/v1/admin/price-policies", tags=["pricing"])
     app.include_router(staff.router, prefix="/api/v1/admin/staff", tags=["staff"])
     app.include_router(stats.router, prefix="/api/v1/admin/stats", tags=["stats"])
     app.include_router(call_logs.router, prefix="/api/v1/admin/call-logs", tags=["call-logs"])

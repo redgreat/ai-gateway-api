@@ -137,3 +137,50 @@ async def lift_kill(
     return await routing_service.lift_kill(
         conn, kill_id, operator_id=user.staff_id, request_id=request.headers.get("x-request-id", "")
     )
+
+
+# ---- 试算与当前用量 ----
+
+
+@router.get("/routing-rules/trial")
+async def trial_rules(
+    request: Request,
+    alias: str = "",
+    system_code: str = "",
+    module: str = "",
+    user: str = "",
+    key_prefix: str = "",
+    user_: CurrentUser = Depends(require_widget("routing:view")),
+):
+    """生效上限试算：按运行时同一条目解析适用规则，列出各层命中、当前用量与最严生效值。"""
+    state = request.app.state.aigw
+    items = await routing_service.trial_calc(
+        state.snapshot,
+        state.pipeline.limiter,
+        alias=alias,
+        system_code=system_code,
+        module=module,
+        user=user,
+        key_prefix=key_prefix,
+    )
+    return {"items": items}
+
+
+class UsageQuery(BaseModel):
+    rule_ids: list[str] = Field(min_length=1, max_length=100)
+
+
+@router.post("/routing-rules/usage")
+async def rules_usage(
+    body: UsageQuery,
+    request: Request,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("routing:view")),
+):
+    """规则列表「当前用量」批量读取。"""
+    rules = []
+    for rule_id in body.rule_ids:
+        row = await routing_service.get_rule(conn, rule_id)
+        rules.append(row)
+    state = request.app.state.aigw
+    return {"usage": await routing_service.batch_usage(state.pipeline.limiter, rules)}

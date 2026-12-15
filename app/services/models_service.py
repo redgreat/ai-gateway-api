@@ -9,8 +9,19 @@ from psycopg import AsyncConnection
 
 from app.domain.enums import AliasStatus
 from app.errors import AliasHasNoCandidates
-from app.repositories import admin_logs_repo, channels_repo, models_repo
+from app.repositories import admin_logs_repo, channels_repo, models_repo, pricing_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
+
+
+async def _validate_price_policy(conn: AsyncConnection, policy_id: str | None) -> None:
+    """模型只能选择已发布的价格策略（原型：草稿与已停用不可选）。"""
+    if not policy_id:
+        return
+    policy = await pricing_repo.find_policy(conn, policy_id)
+    if policy is None:
+        raise BadRequest("价格策略不存在")
+    if policy["status"] != "PUBLISHED":
+        raise BadRequest("只能选择已发布的价格策略")
 
 
 async def create_alias(
@@ -19,6 +30,7 @@ async def create_alias(
     existing = await models_repo.find_alias_by_name(conn, str(values["alias"]))
     if existing is not None:
         raise Conflict(f"别名 {values['alias']} 已存在")
+    await _validate_price_policy(conn, values.get("price_policy_id"))
     values["created_by_id"] = operator_id
     async with conn.transaction():
         row = await models_repo.insert_alias(conn, values)
@@ -59,10 +71,15 @@ async def update_alias(
     request_id: str = "",
 ) -> dict[str, Any]:
     before = await get_alias(conn, alias_id)
-    row = await models_repo.update_alias(conn, alias_id, version, changes, operator_id)
-    if row is None:
-        raise Conflict("版本冲突，请刷新后重试")
+    if "price_policy_id" in changes:
+        # 已发布别名必须始终有计价策略：允许换绑，不允许解绑（否则新请求费用落空）
+        if not changes["price_policy_id"] and before.get("status") == "PUBLISHED":
+            raise BadRequest("已发布模型必须绑定价格策略，请先停用再解绑")
+        await _validate_price_policy(conn, changes["price_policy_id"])
     async with conn.transaction():
+        row = await models_repo.update_alias(conn, alias_id, version, changes, operator_id)
+        if row is None:
+            raise Conflict("版本冲突，请刷新后重试")
         await admin_logs_repo.insert_operation_log(
             conn,
             {
@@ -167,6 +184,12 @@ async def publish_alias(
     alias = await get_alias(conn, alias_id)
     if alias["status"] == AliasStatus.DISABLED and source_revision_id is None:
         pass  # 停用后重新发布走正常发布流程
+    # 原型验收：计价策略必填且为已发布——发布门槛，不满足拒绝并说明
+    if not alias.get("price_policy_id"):
+        raise BadRequest("发布前必须选择计价策略（在编辑中绑定已发布的价格策略）")
+    policy = await pricing_repo.find_policy(conn, str(alias["price_policy_id"]))
+    if policy is None or policy["status"] != "PUBLISHED":
+        raise BadRequest("绑定的价格策略不是已发布状态，请更换后发布")
     async with conn.transaction():
         revision_no = await models_repo.next_revision_no(conn, alias_id)
         if source_revision_id:

@@ -32,6 +32,8 @@ class SnapshotStore:
         self._kills: dict[str, dict[str, Any]] = {}  # target_key -> row
         self._systems: dict[str, dict[str, Any]] = {}  # system_code -> row
         self._keys_by_hash: dict[str, dict[str, Any]] = {}
+        self._price_policies: dict[str, dict[str, Any]] = {}  # policy_id -> row（仅已发布）
+        self._price_versions: dict[str, dict[str, Any]] = {}  # version_id -> row
         self._settings: dict[str, Any] = {}
         self.loaded = asyncio.Event()
         self.reload_requested = asyncio.Event()
@@ -66,6 +68,8 @@ class SnapshotStore:
         self._kills = kills
         self._systems = {row["system_code"]: dict(row) for row in rows.get("integrated_systems", [])}
         self._keys_by_hash = {row["key_hash"]: dict(row) for row in rows.get("api_keys", [])}
+        self._price_policies = {row["id"]: dict(row) for row in rows.get("price_policies", [])}
+        self._price_versions = {row["id"]: dict(row) for row in rows.get("price_policy_versions", [])}
         self._settings = {row["setting_key"]: row["setting_value"] for row in rows.get("sys_settings", [])}
         self.loaded.set()
 
@@ -107,18 +111,31 @@ class SnapshotStore:
         return None
 
     def rules_for(self, lookup_keys: list[tuple[str, str]]) -> list[dict[str, Any]]:
-        """按查找键顺序匹配限额规则：每个 (metric, window) 组合取最高优先级命中的规则。"""
+        """按查找键匹配限额规则（§5.6 + 原型「各层独立，取最严；默认兜底」）。
+
+        语义：
+        - 同 (metric, window) 组合下所有命中的非默认层规则**全部生效**——任一超限即拒
+          （等价于取最严），且用量向全部命中计数器累加（保证单层规则增删后其余层用量连续）；
+        - GLOBAL_DEFAULT 仅在该组合无任何非默认规则命中时兜底（原型：没有任何规则命中时生效）。
+        """
         key_rank = {target_key: index for index, (_, target_key) in enumerate(lookup_keys)}
-        best: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
+        matched: list[dict[str, Any]] = []
+        layered_combos: set[tuple[str, str]] = set()
+        defaults: dict[tuple[str, str], dict[str, Any]] = {}
         for rule in self._rules:
             rank = key_rank.get(rule["target_key"])
             if rank is None:
                 continue
             combo = (rule["metric"], rule["window_unit"])
-            current = best.get(combo)
-            if current is None or rank < current[0]:
-                best[combo] = (rank, rule)
-        return [item[1] for item in best.values()]
+            if rule["layer"] == "GLOBAL_DEFAULT":
+                defaults[combo] = rule  # 唯一索引保证同组合至多一条
+                continue
+            layered_combos.add(combo)
+            matched.append(rule)
+        for combo, rule in defaults.items():
+            if combo not in layered_combos:
+                matched.append(rule)
+        return matched
 
     def model_breaker_rule(self, alias: str) -> dict[str, Any] | None:
         """MODEL 层 CIRCUIT_BREAK 规则（熔断触发器）。"""
@@ -132,6 +149,22 @@ class SnapshotStore:
         """sys_settings 热生效配置读取。"""
         value = self._settings.get(key)
         return default if value is None else value
+
+    def pricing_for_alias(self, alias_row: dict[str, Any]) -> dict[str, Any] | None:
+        """别名当前的计价上下文：生效版本 periods。未绑策略 / 策略未发布 / 无版本返回 None。
+
+        返回 {price_version_id, periods}；准入时捕获，响应后按此时冻结口径计价。
+        """
+        policy_id = alias_row.get("price_policy_id")
+        if not policy_id:
+            return None
+        policy = self._price_policies.get(policy_id)
+        if not policy or not policy.get("current_version_id"):
+            return None
+        version = self._price_versions.get(policy["current_version_id"])
+        if not version:
+            return None
+        return {"price_version_id": version["id"], "periods": version["periods"]}
 
     def published_aliases(self) -> list[str]:
         return sorted(name for name, row in self._aliases.items() if row["status"] == "PUBLISHED")

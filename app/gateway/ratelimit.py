@@ -69,17 +69,17 @@ end
 return 0
 """
 
-# 固定窗口计数
+# 固定窗口计数（INCRBYFLOAT：请求数为整、成本为小数，两者兼容；限流是治理口径非记账，浮点精度可接受）
 FIXED_LUA = """
 local key = KEYS[1]
 local ttl_seconds = tonumber(ARGV[1])
 local increment = tonumber(ARGV[2])
 local current = tonumber(redis.call('GET', key) or '0')
 if increment > 0 then
-    current = redis.call('INCRBY', key, increment)
+    current = tonumber(redis.call('INCRBYFLOAT', key, increment))
     redis.call('EXPIRE', key, ttl_seconds)
 end
-return current
+return tostring(current)
 """
 
 
@@ -171,38 +171,65 @@ class RateLimiter:
             return False, applicable[hit_index - 1]
         return True, None
 
-    async def record_tokens(self, rules: list[dict[str, Any]], tokens: int) -> None:
-        """响应后补记 token 消耗（TPM/TOKENS）。"""
-        if tokens <= 0:
+    async def record_post_usage(self, rules: list[dict[str, Any]], *, tokens: int = 0, cost: float = 0.0) -> None:
+        """响应后补记后置类指标：TPM/TOKENS 计 token 数，COST 计成本金额（费用在请求结束后累加，req6）。"""
+        if tokens <= 0 and cost <= 0:
             return
         now_ms = int(time.time() * 1000)
         for raw in rules:
-            if raw["metric"] not in ("TPM", "TOKENS"):
+            metric = raw["metric"]
+            if metric in ("TPM", "TOKENS"):
+                amount: float = float(tokens)
+            elif metric == "COST":
+                amount = cost
+            else:
+                continue
+            if amount <= 0:
                 continue
             rule = compile_rule(raw, prefix=self.prefix)
-            # token 记账：每次调用一个成员项，值为 token 数（滑动窗口）或incrby（固定窗口）
+            # 滑动窗成员内嵌数值、固定窗 INCRBYFLOAT，均兼容整数与小数
             if rule.window_unit in ("MINUTE", "HOUR"):
-                await self.redis.eval(TOKEN_SLIDING_LUA, 1, rule.redis_key, now_ms, rule.window_ms, tokens)
+                await self.redis.eval(TOKEN_SLIDING_LUA, 1, rule.redis_key, now_ms, rule.window_ms, amount)
             else:
-                await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, tokens)
+                await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, amount)
+
+    # 兼容旧名（invoke 已迁移后无引用即可删）
+    async def record_tokens(self, rules: list[dict[str, Any]], tokens: int) -> None:
+        await self.record_post_usage(rules, tokens=tokens)
+
+    async def usage_exceeded(
+        self, rules: list[dict[str, Any]], *, metrics: tuple[str, ...], est: float = 0
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """准入预检：当前用量 + 估算 > 阈值则拒。COST 按设计不带估算（est=0，达到阈值后下一个请求被拒）。"""
+        for raw in rules:
+            if raw["metric"] not in metrics:
+                continue
+            current = await self.read_usage(raw)
+            # est>0：估算后超阈值才拒（恰好用满放行）；est=0（COST）：达到阈值即拒下一个请求（req6）
+            threshold = float(raw["threshold"])
+            if (est > 0 and current + est > threshold) or (est == 0 and current >= threshold):
+                return True, raw
+        return False, None
 
     async def token_usage_exceeded(
         self, rules: list[dict[str, Any]], *, est_tokens: int = 0
     ) -> tuple[bool, dict[str, Any] | None]:
         """准入时的 token 类预检：当前用量 + 估算 > 阈值则拒。"""
-        for raw in rules:
-            if raw["metric"] not in ("TPM", "TOKENS"):
-                continue
-            rule = compile_rule(raw, prefix=self.prefix)
-            if rule.window_unit in ("MINUTE", "HOUR"):
-                current = await self.redis.eval(
-                    TOKEN_SUM_LUA, 1, rule.redis_key, int(time.time() * 1000), rule.window_ms
-                )
-            else:
-                current = int(await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, 0) or 0)
-            if current + est_tokens > rule.threshold:
-                return True, raw
-        return False, None
+        return await self.usage_exceeded(rules, metrics=("TPM", "TOKENS"), est=est_tokens)
+
+    async def read_usage(self, raw: dict[str, Any]) -> float:
+        """单规则当前窗口用量读取（试算 / 规则列表当前用量展示）。"""
+        rule = compile_rule(raw, prefix=self.prefix)
+        if rule.window_unit in ("MINUTE", "HOUR"):
+            if rule.metric in ("TPM", "TOKENS", "COST"):
+                value = await self.redis.eval(TOKEN_SUM_LUA, 1, rule.redis_key, int(time.time() * 1000), rule.window_ms)
+                return float(value or 0)
+            # RPM/REQUESTS 滑动窗：成员固定 1 次一个，ZCARD 即计数
+            now_ms = int(time.time() * 1000)
+            await self.redis.zremrangebyscore(rule.redis_key, 0, now_ms - rule.window_ms)
+            return float(await self.redis.zcard(rule.redis_key))
+        value = await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, 0)
+        return float(value or 0)
 
 
 # token 滑动窗口：成员值即 token 数，ZCARD 不适用，需要求和；用 hash+zset 双写太重，
@@ -228,8 +255,8 @@ redis.call('ZREMRANGEBYSCORE', key, 0, now_ms - window_ms)
 local members = redis.call('ZRANGE', key, 0, -1)
 local sum = 0
 for i, member in ipairs(members) do
-    local count = tonumber(string.match(member, '^(%d+):'))
+    local count = tonumber(string.match(member, '^([^:]+):'))
     if count then sum = sum + count end
 end
-return sum
+return tostring(sum)
 """

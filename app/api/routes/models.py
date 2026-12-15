@@ -21,6 +21,7 @@ class AliasCreate(BaseModel):
     display_name: str | None = Field(default=None, max_length=128)
     modality: Modality = Modality.CHAT
     required_capabilities: dict[str, Any] | None = None
+    price_policy_id: str | None = Field(default=None, min_length=12, max_length=12)
     remark: str | None = Field(default=None, max_length=500)
 
 
@@ -28,6 +29,7 @@ class AliasUpdate(BaseModel):
     version: int
     display_name: str | None = None
     required_capabilities: dict[str, Any] | None = None
+    price_policy_id: str | None = Field(default=None, min_length=12, max_length=12)
     remark: str | None = Field(default=None, max_length=500)
 
 

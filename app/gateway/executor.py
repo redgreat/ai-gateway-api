@@ -6,12 +6,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+
+from app.gateway.tokens import estimate_usage, extract_completion_text
 
 CHAT_PATH = "/v1/chat/completions"
 EMBEDDINGS_PATH = "/v1/embeddings"
@@ -120,6 +123,10 @@ async def call_non_stream(
                 "cached_tokens": int((raw_usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0),
             }
             usage_source = "UPSTREAM"
+    if response.status_code == 200 and not usage:
+        # 上游未返回 usage：按请求 + 响应正文估算（账仍以上游为准，此处兜底防费用漏记）
+        usage = estimate_usage(payload, extract_completion_text(body))
+        usage_source = "ESTIMATED"
     return CallResult(
         http_status=response.status_code,
         body=body,
@@ -214,15 +221,22 @@ async def call_stream(
     async def iterate() -> AsyncIterator[StreamChunk]:
         first = True
         usage_seen: dict[str, int] = {}
+        content_parts: list[str] = []
+        produced = False
         try:
             async for line in response.aiter_lines():
+                stripped = line.strip()
                 if first and line.startswith("data:"):
                     result.ttft_ms = int((time.perf_counter() - started) * 1000)
                     first = False
-                if line.startswith("data:") and '"usage"' in line:
+                if line.startswith("data:") and stripped != "data: [DONE]":
+                    produced = True
                     try:
                         chunk_obj = json.loads(line[5:].strip())
-                        chunk_usage = chunk_obj.get("usage") if isinstance(chunk_obj, dict) else None
+                    except ValueError:
+                        chunk_obj = None
+                    if isinstance(chunk_obj, dict):
+                        chunk_usage = chunk_obj.get("usage")
                         if isinstance(chunk_usage, dict) and chunk_usage.get("total_tokens") is not None:
                             usage_seen = {
                                 "prompt_tokens": int(chunk_usage.get("prompt_tokens") or 0),
@@ -232,19 +246,30 @@ async def call_stream(
                                     (chunk_usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
                                 ),
                             }
-                    except ValueError:
-                        pass
-                if line.strip():
+                        # 累积增量正文供缺 usage 时估算（断流按已产出结算的口径）
+                        for choice in chunk_obj.get("choices") or []:
+                            if isinstance(choice, dict):
+                                delta = choice.get("delta") or {}
+                                if isinstance(delta, dict) and isinstance(delta.get("content"), str):
+                                    content_parts.append(delta["content"])
+                if stripped:
                     yield StreamChunk(
                         data=(line + "\n\n").encode(), is_first=result.ttft_ms is not None and first is False
                     )
-                if line.strip() == "data: [DONE]":
+                if stripped == "data: [DONE]":
                     break
         finally:
             result.latency_ms = int((time.perf_counter() - started) * 1000)
             if usage_seen:
                 result.usage = usage_seen
                 result.usage_source = "UPSTREAM"
+            elif produced:
+                # 上游未报 usage（含客户端中断）：按已产出正文估算，标记 ESTIMATED 待核对
+                try:
+                    result.usage = estimate_usage(payload, "".join(content_parts))
+                    result.usage_source = "ESTIMATED"
+                except Exception:  # noqa: BLE001 - 估算失败不得影响流收尾
+                    logging.getLogger("aigw.executor").warning("usage 估算失败", exc_info=True)
             await response.aclose()
 
     return result, iterate()

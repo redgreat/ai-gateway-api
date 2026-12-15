@@ -58,8 +58,13 @@ async def make_published_alias(conn, operator, alias="gpt-test") -> dict:
         values={"upstream_model": "gpt-real-1", "modality": "CHAT", "capabilities": {"stream": True}},
         operator_id=operator,
     )
+    from conftest import make_published_price_policy
+
+    policy = await make_published_price_policy(conn, operator, name=f"计价-{alias}")
     alias_row = await models_service.create_alias(
-        conn, values={"alias": alias, "modality": "CHAT", "display_name": "测试"}, operator_id=operator
+        conn,
+        values={"alias": alias, "modality": "CHAT", "display_name": "测试", "price_policy_id": policy["id"]},
+        operator_id=operator,
     )
     await models_service.add_route(
         conn,
@@ -148,10 +153,25 @@ class TestModels:
         assert candidates[0]["upstream_model"] == "gpt-real-1"
 
     async def test_publish_without_candidates_fails(self, conn, operator_id) -> None:
+        from conftest import make_published_price_policy
+
+        policy = await make_published_price_policy(conn, operator_id, name="计价-empty")
         alias = await models_service.create_alias(
-            conn, values={"alias": "empty-alias", "modality": "CHAT"}, operator_id=operator_id
+            conn,
+            values={"alias": "empty-alias", "modality": "CHAT", "price_policy_id": policy["id"]},
+            operator_id=operator_id,
         )
         with pytest.raises(Conflict):
+            await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator_id)
+
+    async def test_publish_requires_price_policy(self, conn, operator_id) -> None:
+        """发布门槛：未绑价格策略拒绝（原型验收：计价策略必填且已发布）。"""
+        from lunz.core.errors import BadRequest
+
+        alias = await models_service.create_alias(
+            conn, values={"alias": "no-policy-alias", "modality": "CHAT"}, operator_id=operator_id
+        )
+        with pytest.raises(BadRequest, match="计价策略"):
             await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator_id)
 
     async def test_rollback_uses_history_candidates(self, conn, operator_id) -> None:
@@ -244,6 +264,9 @@ class TestSystemsAndKeys:
 
 class TestRouting:
     async def test_rule_target_key_normalized(self, conn, operator_id) -> None:
+        await systems_service.create_system(
+            conn, values={"system_code": "crm", "name": "CRM", "access_mode": "SDK_PYTHON"}, operator_id=operator_id
+        )
         rule = await routing_service.create_rule(
             conn,
             values={

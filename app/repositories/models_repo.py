@@ -18,14 +18,15 @@ REVISION_COLS = "id, alias_id, revision_no, candidates, source_revision_id, publ
 
 async def insert_alias(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
     cur = await conn.execute(
-        f"""INSERT INTO model_aliases (alias, display_name, modality, required_capabilities, remark, created_by_id)
-            VALUES (%s, %s, %s, %s, %s, %s)
+        f"""INSERT INTO model_aliases (alias, display_name, modality, required_capabilities, price_policy_id, remark, created_by_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING {ALIAS_COLS}""",
         (
             values["alias"],
             values.get("display_name"),
             values["modality"],
             jb(values.get("required_capabilities") or {}),
+            values.get("price_policy_id"),
             values.get("remark"),
             values.get("created_by_id"),
         ),
@@ -68,7 +69,7 @@ async def list_aliases(
 async def update_alias(
     conn: DictConnection, alias_id: str, version: int, changes: dict[str, Any], operator_id: str
 ) -> dict[str, Any] | None:
-    allowed = {"display_name", "required_capabilities", "remark"}
+    allowed = {"display_name", "required_capabilities", "price_policy_id", "remark"}
     sets: list[str] = []
     params: list[Any] = []
     for key, value in changes.items():

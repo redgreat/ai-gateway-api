@@ -35,14 +35,20 @@ def _spawn_background(coro) -> None:
 async def _finalize_call(
     ctx: CallContext, pipeline: GatewayPipeline, final_status: str, *, http_status: int | None = None
 ) -> None:
-    """响应后收尾：token 补记 + 日志。Redis 故障只告警——限额偏松可接受，响应成功不可推翻。"""
+    """响应后收尾：计价 + token/成本补记 + 日志。Redis 故障只告警——限额偏松可接受，响应成功不可推翻。"""
+    # 计价先于日志：成本列随行入库；失败/无用量不计费、流中断按已产出计费待核对（行为固定）
+    pipeline.compute_cost(ctx, status=final_status)
     try:
         if ctx.usage:
-            await pipeline.limiter.record_tokens(ctx.limit_rules, ctx.usage.get("total_tokens", 0))
+            await pipeline.limiter.record_post_usage(
+                ctx.limit_rules,
+                tokens=ctx.usage.get("total_tokens", 0),
+                cost=float(ctx.total_cost) if ctx.total_cost is not None else 0.0,
+            )
     except Exception as exc:  # noqa: BLE001
         import logging
 
-        logging.getLogger("aigw.invoke").warning("token 补记失败（限额将偏松）：%s", type(exc).__name__)
+        logging.getLogger("aigw.invoke").warning("用量补记失败（限额将偏松）：%s", type(exc).__name__)
     pipeline.emit_log(ctx, status=final_status, http_status=http_status)
 
 
@@ -115,6 +121,9 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     pipeline = _pipeline(request)
     request_id = context.get_request_id() or new_request_id()
     started = time.perf_counter()
+    from lunz.core.timeutil import utcnow
+
+    request_start_wall = utcnow()  # 墙钟时刻：计价时段归属（北京时间峰谷按请求发生时）
 
     try:
         payload = await request.json()
@@ -157,6 +166,9 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             started=started,
             alias_revision_no=int(alias_row["revision"]["revision_no"]),
         )
+        # 计价上下文准入时捕获：改价后历史请求仍按发生时版本口径（版本冻结）
+        ctx.pricing = pipeline.snapshot.pricing_for_alias(alias_row)
+        ctx.started_wall = request_start_wall
         # 5. 限额（规则挂 ctx，供响应后 token 补记；token 类准入按估算预检）+ trace 重试标记
         await pipeline.check_limits(ctx, est_tokens=estimate_request_tokens(payload))
         await pipeline.mark_trace_retry(ctx)

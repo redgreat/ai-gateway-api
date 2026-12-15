@@ -129,10 +129,15 @@ async def contract_env(pg_dsn, fake_redis) -> AsyncIterator[dict]:
                 values={"upstream_model": "gpt-real-1", "modality": "CHAT", "capabilities": {"stream": True}},
                 operator_id=operator,
             )
+            from conftest import make_published_price_policy
+
             from app.services import routing_service  # noqa: F401 - 保证模块装配一致
 
+            policy = await make_published_price_policy(conn, operator)
             alias = await models_service.create_alias(
-                conn, values={"alias": "gpt-contract", "modality": "CHAT"}, operator_id=operator
+                conn,
+                values={"alias": "gpt-contract", "modality": "CHAT", "price_policy_id": str(policy["id"])},
+                operator_id=operator,
             )
             await models_service.add_route(
                 conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator

@@ -13,7 +13,7 @@ LOG_COLS = (
     "channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module, "
     "user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status, "
     "http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens, "
-    "total_tokens, usage_source, latency_ms, ttft_ms"
+    "total_tokens, usage_source, latency_ms, ttft_ms, price_version_id, input_cost, output_cost, total_cost, cost_status"
 )
 
 INSERT_SQL = """
@@ -22,8 +22,8 @@ INSERT INTO model_call_logs (
     channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module,
     user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status,
     http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens,
-    total_tokens, usage_source, latency_ms, ttft_ms
-) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    total_tokens, usage_source, latency_ms, ttft_ms, price_version_id, input_cost, output_cost, total_cost, cost_status
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -64,6 +64,11 @@ def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("usage_source"),
         row.get("latency_ms"),
         row.get("ttft_ms"),
+        row.get("price_version_id"),
+        row.get("input_cost"),
+        row.get("output_cost"),
+        row.get("total_cost"),
+        row.get("cost_status"),
     )
 
 

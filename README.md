@@ -33,7 +33,7 @@ pwsh scripts/dev.ps1 -ApiPort 9000 -UiPort 5174
 ## 测试与质量
 
 ```bash
-uv run pytest                # 137 个测试：pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
+uv run pytest                # 153 个测试：pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
 uv run ruff check .          # lint（全绿）
 ```
 

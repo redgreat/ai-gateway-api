@@ -20,7 +20,18 @@ from typing import Any
 import pytest
 
 from app.crypto import decode_master_key
-from app.services import channels_service, keys_service, models_service, systems_service
+from app.services import channels_service, keys_service, models_service, pricing_service, systems_service
+
+ALL_DAY_PERIODS = [{"day_type": "ALL", "start_min": 0, "end_min": 1440, "input_price": 10.0, "output_price": 30.0}]
+
+
+async def make_published_price_policy(conn, operator: str, name: str = "默认计价", periods: list | None = None) -> dict:
+    """创建并发布价格策略，返回策略行（含 current_version_id）。"""
+    policy = await pricing_service.create_policy(
+        conn, values={"name": name, "periods": periods or ALL_DAY_PERIODS}, operator_id=operator
+    )
+    return await pricing_service.publish_policy(conn, str(policy["id"]), version=0, operator_id=operator)
+
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -277,8 +288,9 @@ async def gateway_env(app_client, pg_dsn):
             values={"upstream_model": "gpt-real-1", "modality": "CHAT", "capabilities": {"stream": True}},
             operator_id=operator,
         )
+        policy = await make_published_price_policy(conn, operator)
         alias = await models_service.create_alias(
-            conn, values={"alias": "gpt-e2e", "modality": "CHAT"}, operator_id=operator
+            conn, values={"alias": "gpt-e2e", "modality": "CHAT", "price_policy_id": policy["id"]}, operator_id=operator
         )
         await models_service.add_route(
             conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator
@@ -308,6 +320,7 @@ async def gateway_env(app_client, pg_dsn):
         "alias": alias,
         "system": system,
         "key": key,
+        "price_policy": policy,
     }
     await pool.close()
 

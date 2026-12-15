@@ -38,7 +38,11 @@ class RateLimited(Exception):
 
 
 def _apply_key_overrides(rules: list[dict[str, Any]], identity: KeyIdentity) -> list[dict[str, Any]]:
-    """Key 上的 rpm/tpm_override 编译为虚拟规则，覆盖同指标同窗口的快照命中规则。"""
+    """Key 上的 rpm/tpm_override 编译为虚拟规则（req6「Key 上的单独设置只覆盖该 Key」）。
+
+    语义：覆盖**网关默认限额**——同 (metric, MINUTE) 组合下剔除 GLOBAL_DEFAULT 命中，
+    Key 规则作为独立一层并入取最严集合（系统/模块/人员等治理层规则不受 Key 覆盖影响）。
+    """
     overrides = [
         ("RPM", identity.rpm_override),
         ("TPM", identity.tpm_override),
@@ -47,8 +51,11 @@ def _apply_key_overrides(rules: list[dict[str, Any]], identity: KeyIdentity) -> 
     for metric, value in overrides:
         if not value:
             continue
-        # 覆盖语义：剔除同 (metric, MINUTE) 的快照规则，以 Key 自身定额为准
-        out = [r for r in out if not (r["metric"] == metric and r["window_unit"] == "MINUTE")]
+        out = [
+            r
+            for r in out
+            if not (r["metric"] == metric and r["window_unit"] == "MINUTE" and r["layer"] == "GLOBAL_DEFAULT")
+        ]
         out.append(
             {
                 "layer": "API",
@@ -84,6 +91,13 @@ class CallContext:
     # 本次请求命中的限流规则（请求级状态，必须挂 ctx——pipeline 是单例，挂实例会被并发请求互相污染）
     limit_rules: list[dict[str, Any]] = field(default_factory=list)
     is_retry: bool = False
+    # 计价：准入时从快照捕获的计价上下文 {price_version_id, periods}（改价版本冻结——按请求发生时版本计价）
+    pricing: dict[str, Any] | None = None
+    started_wall: Any = None  # 请求发生的墙钟时刻（计价时段归属），invoke 创建 ctx 时注入
+    cost_status: str | None = None
+    input_cost: Any = None
+    output_cost: Any = None
+    total_cost: Any = None
 
 
 class GatewayPipeline:
@@ -175,6 +189,15 @@ class GatewayPipeline:
                     str(hit["metric"]),
                     window_unit=str(hit.get("window_unit") or ""),
                 )
+            # COST：费用在请求结束后累加、达到阈值后的下一个请求被拒（req6），准入只查当前不带估算
+            exceeded, hit = await self.limiter.usage_exceeded(rules, metrics=("COST",), est=0)
+            if exceeded and hit is not None:
+                raise RateLimited(
+                    str(hit["layer"]),
+                    str(hit["target_key"]),
+                    str(hit["metric"]),
+                    window_unit=str(hit.get("window_unit") or ""),
+                )
         except RateLimited:
             raise
         except Exception as exc:
@@ -243,6 +266,47 @@ class GatewayPipeline:
             )
         return targets
 
+    # ---- 计价 ----
+
+    def compute_cost(self, ctx: CallContext, *, status: str) -> None:
+        """响应后计价（结果写 ctx）。规则（原型 price-policy，行为固定）：
+
+        - 无用量 / 上游失败 / 超时：不计费（NO_USAGE）
+        - 模型未绑价格策略或策略无生效版本：NO_POLICY
+        - 正常完成：PRICED；流中断 / 客户端中断等按已产出计费并标记 PENDING_REVIEW（待核对）
+        计价口径：准入时捕获的版本（改价冻结）+ 请求发生时段（北京时间峰谷）。
+        """
+        from app.domain.pricing import compute_cost
+
+        prompt = int(ctx.usage.get("prompt_tokens") or 0)
+        completion = int(ctx.usage.get("completion_tokens") or 0)
+        if prompt + completion <= 0:
+            ctx.cost_status = "NO_USAGE" if status in ("SUCCESS", "CLIENT_ABORTED") else None
+            return
+        if ctx.pricing is None:
+            ctx.cost_status = "NO_POLICY"
+            return
+        moment = ctx.started_wall
+        if moment is None:
+            from lunz.core.timeutil import utcnow
+
+            moment = utcnow()
+        result = compute_cost(
+            ctx.pricing["periods"],
+            moment,
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+        )
+        if result is None:
+            ctx.cost_status = "NO_POLICY"
+            return
+        ctx.input_cost, ctx.output_cost, ctx.total_cost = result
+        # 估算用量（ESTIMATED）与中断都按已产出计费但标记待核对（schema 注释口径：ESTIMATED/MISSING 界面显示待核对）
+        if status == "SUCCESS" and ctx.usage_source == "UPSTREAM":
+            ctx.cost_status = "PRICED"
+        else:
+            ctx.cost_status = "PENDING_REVIEW"
+
     # ---- 日志 ----
 
     def emit_log(
@@ -297,6 +361,13 @@ class GatewayPipeline:
                 "cached_tokens": ctx.usage.get("cached_tokens"),
                 "total_tokens": ctx.usage.get("total_tokens"),
                 "usage_source": ctx.usage_source if ctx.usage else None,
+                "price_version_id": (ctx.pricing or {}).get("price_version_id")
+                if ctx.cost_status in ("PRICED", "PENDING_REVIEW")
+                else None,
+                "input_cost": ctx.input_cost,
+                "output_cost": ctx.output_cost,
+                "total_cost": ctx.total_cost,
+                "cost_status": ctx.cost_status,
                 "latency_ms": latency_ms,
                 "ttft_ms": ctx.ttft_ms,
             }

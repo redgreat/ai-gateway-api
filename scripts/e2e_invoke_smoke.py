@@ -30,7 +30,7 @@ async def seed(settings) -> dict:
     from psycopg.rows import dict_row
 
     from app.crypto import decode_master_key
-    from app.services import channels_service, keys_service, models_service, systems_service
+    from app.services import channels_service, keys_service, models_service, pricing_service, systems_service
 
     conn = await psycopg.AsyncConnection.connect(settings.database.dsn, autocommit=False, row_factory=dict_row)
     try:
@@ -59,6 +59,11 @@ async def seed(settings) -> dict:
         await conn.execute("DELETE FROM model_aliases WHERE alias = %s", (ALIAS,))
         await conn.execute("DELETE FROM api_keys WHERE name = 'e2e_smoke-key'")
         await conn.execute("DELETE FROM integrated_systems WHERE system_code = 'e2e_smoke'")
+        await conn.execute(
+            "DELETE FROM price_policy_versions"
+            " WHERE policy_id IN (SELECT id FROM price_policies WHERE name = 'e2e计价')"
+        )
+        await conn.execute("DELETE FROM price_policies WHERE name = 'e2e计价'")
 
         channel = await channels_service.create_channel(
             conn,
@@ -79,8 +84,19 @@ async def seed(settings) -> dict:
             values={"upstream_model": "mock-model-1", "modality": "CHAT", "capabilities": {"stream": True}},
             operator_id=operator,
         )
+        policy = await pricing_service.create_policy(
+            conn,
+            values={
+                "name": "e2e计价",
+                "periods": [
+                    {"day_type": "ALL", "start_min": 0, "end_min": 1440, "input_price": 10.0, "output_price": 30.0}
+                ],
+            },
+            operator_id=operator,
+        )
+        await pricing_service.publish_policy(conn, str(policy["id"]), version=0, operator_id=operator)
         alias = await models_service.create_alias(
-            conn, values={"alias": ALIAS, "modality": "CHAT"}, operator_id=operator
+            conn, values={"alias": ALIAS, "modality": "CHAT", "price_policy_id": policy["id"]}, operator_id=operator
         )
         await models_service.add_route(
             conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator

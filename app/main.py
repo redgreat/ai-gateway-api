@@ -189,7 +189,7 @@ def create_app() -> FastAPI:
         title="AI Gateway",
         version="0.1.0",
         lifespan=lifespan,
-        docs_url=None,
+        docs_url="/docs" if settings.api.docs_enabled else None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )

@@ -15,6 +15,8 @@ class ApiSettings(BaseModel):
     host: str = "0.0.0.0"  # noqa: S104 - 容器内必须监听所有接口
     port: int = 8080
     workers: int = 1
+    # Swagger UI 默认关闭（生产不暴露交互式文档）；本地联调置 true 开 /docs
+    docs_enabled: bool = False
 
 
 class DatabaseSettings(BaseModel):

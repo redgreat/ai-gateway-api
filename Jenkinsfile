@@ -13,7 +13,9 @@
 //   2. 凭据：Username with password，ID = GFSAliyunImageRegistry；
 //   3. 镜像：registry.cn-hangzhou.aliyuncs.com/<命名空间>/<仓库名>:<tag>；
 //   4. 下游 job ../redeploy-pipeline 已存在；
-//   5. 测试默认不在流水线跑（本地 pytest），需要时自行加 stage；
+//   5. Prepare Wheels / Test 两 stage 在 python 容器内执行：依赖旁签出 lunz-python-commons
+//      （pyproject 本地路径包）——TODO: 迁 GitLab 后填真实仓地址与凭据；
+//      pytest 含 tests/test_db_comments.py 数据库对象备注强制规则；
 //   6. k8s 清单与 Secret 由运维维护。
 pipeline {
     agent { label 'linux' }
@@ -81,6 +83,36 @@ pipeline {
                     env.IMAGE_REPO = "${ALI_REGISTRY}/${NAMESPACE}/${env.JOB_NAMES}"
                     env.IMAGE_URL = "${env.IMAGE_REPO}:${imageTag}"
                     echo "镜像：${env.IMAGE_URL}（推送=${env.PUSH_IMAGE} 发布环境=${env.DEPLOY_ENV ?: '无'}）"
+                }
+            }
+        }
+
+        stage('Prepare Wheels') {
+            steps {
+                script {
+                    // 镜像 COPY dist/wheels 的前提：lunz-* 本地路径包必须先构建 wheel，否则 COPY 必失败。
+                    // TODO: 迁 GitLab 后替换 url/credentialsId 为真实值；分支与主仓对齐。
+                    // pyproject 引用 ../lunz-python-commons 平级路径，必须签出到工作区外一层
+                    dir('../lunz-python-commons') {
+                        git branch: env.BRANCH_NAME ?: 'main',
+                            url: 'TODO-GITLAB/lunz-python-commons.git',
+                            credentialsId: 'TODO-GITLAB-CRED'
+                    }
+                    docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache') {
+                        sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
+                    }
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                script {
+                    // pytest 全量：真实 PG 由 pgserver 嵌入式提供，无需外部服务；
+                    // 数据库对象备注强制规则（test_db_comments.py）在此拦截漏注释的迁移。
+                    docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache') {
+                        sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && uv sync --frozen && uv run python -m pytest tests/ -q'
+                    }
                 }
             }
         }

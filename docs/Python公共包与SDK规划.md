@@ -407,7 +407,7 @@ lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0
 
 制品库选型：**阿里云云效 Packages**（Maven 仓库已在用，`~/.m2/settings.xml` 的 `repo-snapshot`/`repo-release` 同企业实例下新建 PyPI 仓库即可；不自建）。
 
-**仓库准备**（一次性，控制台操作）：云效 Packages → 新建制品仓库 → 类型 **PyPI** → 记录「仓库指南」里的推送端点（形如 `https://packages.aliyun.com/<id>/pypi/repo-xxx`）和访问令牌（只显示一次）。
+**仓库准备**（一次性，控制台操作）：云效 Packages → 新建制品仓库 → 类型 **PyPI**。对齐 Maven release/snapshot 语义，**建议建两个仓**：`lunz-pypi-snapshot`（开发/联调消费）与 `lunz-pypi-release`（生产消费）；只建一个也行（脚本兼容单仓模式）。记录各仓「仓库指南」里的推送端点和访问令牌（只显示一次）。
 
 **发布脚本**（已就绪）：
 
@@ -419,10 +419,16 @@ lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0
 环境变量契约（两脚本一致，凭据只走环境变量不进仓）：
 
 ```bash
-export LUNZ_PYPI_URL="https://packages.aliyun.com/<id>/pypi/repo-xxx"   # 推送端点（不带 /simple/）
+# 双仓模式（推荐）：按 PEP 440 版本自动路由——dev/a/b/rc → snapshot，正式版 → release
+export LUNZ_PYPI_SNAPSHOT_URL="https://packages.aliyun.com/<id>/pypi/repo-snapshot"
+export LUNZ_PYPI_RELEASE_URL="https://packages.aliyun.com/<id>/pypi/repo-release"
+# 单仓模式（兼容）：所有版本发同一仓库
+# export LUNZ_PYPI_URL="https://packages.aliyun.com/<id>/pypi/repo-xxx"
 export LUNZ_PYPI_PASSWORD="<仓库访问令牌>"                              # 控制台生成
 export LUNZ_PYPI_USERNAME="__token__"                                  # 默认值，一般不用改
-export LUNZ_PYPI_INDEX_URL="https://packages.aliyun.com/<id>/pypi/repo-xxx/simple/"  # 可选，上传前查重
+# 可选：上传前查重（simple 索引地址，双仓各配各的）
+# export LUNZ_PYPI_SNAPSHOT_INDEX_URL="https://packages.aliyun.com/<id>/pypi/repo-snapshot/simple/"
+# export LUNZ_PYPI_RELEASE_INDEX_URL="https://packages.aliyun.com/<id>/pypi/repo-release/simple/"
 ```
 
 ```bash

@@ -1,6 +1,7 @@
 # PostgreSQL 数据库规范（AI Gateway）
 
 > 2026-12-14 第二版。约定部分沿用 CRM 主库规范（`sales-crm-api-service/docs/知识库/开发文档/数据库说明.md`）并按网关场景调整；新增类型、索引、分区、迁移模板与一期表设计。  
+> 逐表逐字段权威清单见 [数据字典.md](数据字典.md)——由 `scripts/export_data_dictionary.py` 从库目录 COMMENT 自动生成，结构变更后重跑。  
 > DDL 事实源：`db/migrations/`。本文 §6 的表设计是**评审基线**，落迁移时以迁移文件 + `COMMENT` 为准，分歧回写本文 §9。  
 > 约定本身不因业务增减而放松。
 
@@ -19,7 +20,7 @@
 | 乐观锁 | 可编辑配置表带 `version INTEGER NOT NULL DEFAULT 0`，更新 `WHERE id = :id AND version = :v` 并 `version = version + 1`，影响 0 行返回 409 |
 | 人员 | 业务表只引用 `staff.id`；UCS 用户 id 只出现在 `identity_bindings` |
 | 命名 | 表复数 `snake_case`，无 `t_` / `biz_` / `basic_` 前缀（`sys_` 仅用于平台级元表：字典/设置/过程日志）；列 `snake_case`；视图 `v_`、函数 `fn_get<对象>by<入参>`、过程 `proc_`（§8） |
-| 注释 | 每张表、每一列中文 `COMMENT`；枚举列在 COMMENT 中列出全部取值与含义 |
+| 注释 | **所有对象**必须有中文 `COMMENT`：表（含分区父子）、列、视图、**视图列**（不继承基表备注，需逐列写）、序列、函数/过程、约束含义不明显时的索引；枚举列在 COMMENT 中列出全部取值与含义。由 `tests/test_db_comments.py` 全量强制，漏一个即红 |
 | 敏感数据 | 上游密钥只存密文（`BYTEA`）+ 指纹；API Key 只存 HMAC 哈希 + 前缀；prompt / completion 不入一期任何表 |
 
 ---
@@ -147,7 +148,8 @@ END $$ LANGUAGE plpgsql;
 | 命名 | 主键自动；唯一 `uk_<表>_<列>`；普通 `idx_<表>_<列>`；检查 `ck_<表>_<含义>`；触发器 `trg_<表>_<用途>` |
 | 软删唯一 | 部分唯一索引：`CREATE UNIQUE INDEX uk_channels_name ON channels (name) WHERE deleted IS FALSE;` |
 | 逻辑外键 | 高频按其查询的 `*_id` 必须建索引（无物理外键不代表不需要索引） |
-| 日志表 | 按查询入口建复合索引，时间列放最后：`(system_code, created_at)`；`created_at` 另建 BRIN |
+| 禁冗余索引 | 不得存在被同表另一索引**最左前缀完全覆盖**的索引（如 `(a)` 与 `(a,b)` 并存时 `(a)` 必删）；加索引前先查 `pg_index` 现有列序 |
+| 日志表 | 按查询入口建复合索引，时间列放最后：`(system_code, created_at)`；`(created_at, id)` 建 **btree**——keyset 分页 `ORDER BY created_at DESC, id` 需要可排序索引（BRIN 不支持排序，0009 已由 BRIN 纠正为 btree） |
 | JSONB | 默认不建 GIN；确有 `@>` 查询再加，并在迁移注明查询来源 |
 | 分页 | 配置表 offset 分页（`page_size` ≤ 100）；日志表 keyset：`WHERE (created_at, id) < (:t, :id) ORDER BY created_at DESC, id DESC` |
 | SQL | 参数化；禁止 `SELECT *`（列变更会破坏 `class_row` 映射）；禁止循环内逐条查询 |
@@ -423,6 +425,10 @@ COMMENT ON COLUMN channels.admin_status IS '管理状态：PENDING_VERIFY 待验
 5. 删列 / 改名：先发版本停止读写，下一版本再迁移删除。
 6. 生产执行前在测试环境用同量级数据评估锁时长。
 7. 规范与已上线结构冲突时，以**已评审迁移**为准，并回写 §9。
+8. 迁移 SQL 三个已踩过的坑（0007/0008 实录）：
+   - **反斜杠陷阱**：`op.execute("""...""")` 非原始字符串里，SQL 中的 `\'` 会被 Python 当成转义符吞掉反斜杠（迁移文件里写的 `ESCAPE '\'` 实际执行时变成 `ESCAPE ''`，0007 因此导致 `REJECTED\_%` 匹配全落空）——**LIKE 前缀匹配一律用 `starts_with(col, '前缀')`**，禁止在迁移 SQL 里写带反斜杠的转义序列；
+   - **多语句陷阱**：含 PL/pgSQL `$$` 块的 SQL 必须逐条 `op.execute`（扩展查询协议不支持多语句里的变量替换），用拆分helper而非整段发送；
+   - **部分唯一索引**：`ON CONFLICT (cols)` 无法匹配带 `WHERE` 谓词的唯一索引——防重插用 `INSERT ... SELECT ... WHERE NOT EXISTS`。
 
 ---
 
@@ -437,7 +443,7 @@ COMMENT ON COLUMN channels.admin_status IS '管理状态：PENDING_VERIFY 待验
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
 | 视图 | `v_<对象>_list`（列表）/ `v_<对象>_<用途>` | `v_channel_list`、`v_call_log_list` |
-| 查询函数 | `fn_get<对象>by<入参>`，全小写，总长 ≤ 40 字符 | `fn_getitemsbytype`（按类型取字典项）、`fn_getstatzbysince`（按起始时间取统计） |
+| 查询函数 | `fn_get<对象>by<入参>`，全小写，总长 ≤ 40 字符 | `fn_getitemsbytype`（按类型取字典项）、`fn_getstatsbysince`（按起始时间取统计） |
 | 过程 | `proc_<动词短语>`，全小写，总长 ≤ 40 字符 | `proc_aggregate_logs`、`proc_sync_alarm` |
 | 触发器函数 | 语义动词，例外沿用 | `set_last_update`、`notify_config_changed` |
 | 临时表 | `tm_<用途>` | `tm_alarmstatus` |
@@ -535,7 +541,7 @@ COMMENT ON PROCEDURE proc_aggregate_logs() IS '调用日志 15 分钟窗口聚�
 3. 用 `float` / `money` 存金额；用 PG `ENUM` 类型。
 4. 修改已发布迁移；在应用请求路径里执行 DDL；绕过 Alembic 手工改库（紧急修复须登记到 §9 并补迁移对齐）。
 5. 未授权对生产库执行迁移或手工改数。
-6. 新表不登记前缀、不写 COMMENT。
+6. 新增任何数据库对象（表/列/视图/视图列/序列/函数/过程/索引）不写中文 COMMENT——`tests/test_db_comments.py` 全量强制，CI 必拦。
 
 ---
 
@@ -546,3 +552,8 @@ COMMENT ON PROCEDURE proc_aggregate_logs() IS '调用日志 15 分钟窗口聚�
 | 2026-12-14 | 日志表主键由「推荐 CHAR(12)」改为 `BIGINT IDENTITY + PRIMARY KEY (id, created_at)` | 分区表主键必须含分区键；量级与存储考虑 |
 | 2026-12-14 | 新增 `channel_models`、`model_alias_revisions`、`admin_operation_logs` | 支撑「上游模型停用」「别名切换与回滚」「后台操作日志」需求 |
 | 2026-12-14 | 配置表新增 `version` 乐观锁列 | 管理台多人并发编辑防覆盖 |
+| 2026-12-15 | 日志表 `created_at` 索引由 BRIN 改为 `btree(created_at, id)` | keyset 分页 ORDER BY 需可排序索引；BRIN 不支持排序且范围扫可被 btree 覆盖 |
+| 2026-12-15 | 删 `idx_sys_dict_items_type`、`idx_model_alias_revisions_alias` 两冗余索引 | 分别被 `uk_sys_dict_items_value(type_code, item_value)`、`uk_model_alias_revisions_no(alias_id, revision_no)` 最左前缀覆盖 |
+| 2026-12-15 | `model_upstream_routes` 新增 `uk_model_upstream_routes_pair(alias_id, channel_model_id) WHERE deleted IS FALSE` | 同别名重复候选属数据 bug，库内收口 |
+| 2026-12-15 | 视图列备注零遗漏（149 个补齐）+ 序列/alembic 表备注 | 视图列不继承基表备注；注释规则升级为「所有对象」并由测试强制 |
+| 2026-12-15 | 再删 `idx_channel_models_channel`、`idx_model_upstream_routes_alias` | 冗余哨兵测试捕获：被同表部分唯一索引最左前缀覆盖，且全部查询路径带 `deleted IS FALSE` 过滤（与索引谓词一致） |

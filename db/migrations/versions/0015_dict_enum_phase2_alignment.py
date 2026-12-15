@@ -48,19 +48,29 @@ WHERE NOT EXISTS (
 
 def upgrade() -> None:
     # ---- 存量类型补值 ----
-    for value, label, sort in (("REQUESTS", "窗口请求数", 3), ("TOKENS", "窗口 token 数", 4), ("COST", "窗口费用（元）", 5)):
+    for value, label, sort in (
+        ("REQUESTS", "窗口请求数", 3),
+        ("TOKENS", "窗口 token 数", 4),
+        ("COST", "窗口费用（元）", 5),
+    ):
         _insert_item("rule_metric", value, label, sort)
     op.execute("UPDATE sys_dict_types SET remark = 'RPM/TPM/REQUESTS/TOKENS/COST' WHERE type_code = 'rule_metric'")
 
     _insert_item("window_unit", "MONTH", "每月（自然月）", 4)
-    op.execute("UPDATE sys_dict_types SET remark = 'MINUTE/HOUR/DAY/MONTH，按 Asia/Shanghai 对齐' WHERE type_code = 'window_unit'")
+    op.execute(
+        "UPDATE sys_dict_types SET remark = 'MINUTE/HOUR/DAY/MONTH，按 Asia/Shanghai 对齐' WHERE type_code = 'window_unit'"
+    )
 
     # ---- 新增类型 ----
     _ensure_type("rule_action", "限流超限动作", "REJECT 拒绝 / CIRCUIT_BREAK 熔断（仅模型层） / ALERT 告警放行")
     for value, label, sort in (("REJECT", "拒绝", 1), ("CIRCUIT_BREAK", "熔断", 2), ("ALERT", "告警放行", 3)):
         _insert_item("rule_action", value, label, sort)
 
-    _ensure_type("cost_status", "成本计价状态", "PRICED 已计价 / NO_POLICY 未绑策略 / NO_USAGE 无用量 / PENDING_REVIEW 待核对（估算或中断）")
+    _ensure_type(
+        "cost_status",
+        "成本计价状态",
+        "PRICED 已计价 / NO_POLICY 未绑策略 / NO_USAGE 无用量 / PENDING_REVIEW 待核对（估算或中断）",
+    )
     for value, label, sort in (
         ("PRICED", "已计价", 1),
         ("NO_POLICY", "未绑策略", 2),
@@ -83,7 +93,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM sys_dict_items WHERE type_code = 'rule_metric' AND item_value IN ('REQUESTS', 'TOKENS', 'COST')")
+    op.execute(
+        "DELETE FROM sys_dict_items WHERE type_code = 'rule_metric' AND item_value IN ('REQUESTS', 'TOKENS', 'COST')"
+    )
     op.execute("DELETE FROM sys_dict_items WHERE type_code = 'window_unit' AND item_value = 'MONTH'")
     for type_code in ("rule_action", "cost_status", "usage_source", "price_policy_status", "price_day_type"):
         op.execute(f"DELETE FROM sys_dict_items WHERE type_code = '{type_code}'")

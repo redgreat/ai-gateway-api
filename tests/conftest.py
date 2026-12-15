@@ -26,7 +26,7 @@ if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 import fakeredis.aioredis  # noqa: E402
-import pgserver  # noqa: E402
+import pixeltable_pgserver as pgserver  # noqa: E402
 import psycopg  # noqa: E402
 import redis.asyncio as aioredis  # noqa: E402
 from cryptography.hazmat.primitives import serialization  # noqa: E402

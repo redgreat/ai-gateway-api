@@ -2,7 +2,7 @@
 name = "ai-gateway-api"
 version = "0.1.0"
 description = "企业 AI 网关：渠道 / 模型 / 路由 / Key / 调用日志 / UCS 身份"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.13,<3.14"
 license = { text = "Apache-2.0" }
 dependencies = [
     # Web / 校验 / 配置（版本与 sales-crm-ai 对齐）
@@ -47,7 +47,7 @@ dev = [
     "pytest-cov>=6",
     "respx>=0.22",
     "time-machine>=2.16",
-    "pgserver>=0.1.4,<0.2",
+    "pixeltable-pgserver>=0.7.2,<0.8",
     "fakeredis[lua]>=2.26,<3",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -60,7 +60,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 markers = [
-    "realpg: 需要真实 PostgreSQL 的测试（pgserver，无需 Docker）",
+    "realpg: 需要真实 PostgreSQL 的测试（pixeltable-pgserver，无需 Docker）",
     "realredis: 需要真实 Redis 的测试",
     "ucslive: 需要真实用户中心的联调测试",
     "upstreamlive: 需要真实上游模型的联调测试",

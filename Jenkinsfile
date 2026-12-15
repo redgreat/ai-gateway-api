@@ -32,8 +32,7 @@ pipeline {
         ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
         NAMESPACE = 'lunz-bod'
         DOCKERFILE = 'Dockerfile'
-        // TODO: SRE 内网 registry 就绪后换成内网地址（当前为 DaoCloud 公共镜像源）
-        PYTHON_IMAGE = 'docker.m.daocloud.io/library/python:3.13.18-slim'
+        PYTHON_IMAGE = 'registry.cn-hangzhou.aliyuncs.com/redgreat/python:3.13.18-slim'
         PIP_INDEX_URL = 'https://mirrors.aliyun.com/pypi/simple'
         PIP_DEFAULT_TIMEOUT = '120'
         PIP_RETRIES = '10'

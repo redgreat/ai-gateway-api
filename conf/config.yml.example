@@ -51,11 +51,23 @@ logging:
 #     data_ids: ["ai-gateway.yaml"]
 
 # OSS 对象存储（部署硬性配置，修改需重启；与 sys_settings 键不重叠）
+# provider=sts：公司 sre-open-api 签发 STS 临时凭证（内网推荐，凭证向 SRE 平台申请 app_code）
+# provider=direct：长效 AK/SK 直连（独立阿里云账号/专有云时用）
 oss:
   enabled: false
+  provider: sts
+  # sts 模式必填
+  identity_url: "${AIGW_OSS_IDENTITY_URL}"
+  client_id: "${AIGW_OSS_CLIENT_ID}"
+  client_secret: "${AIGW_OSS_CLIENT_SECRET}"
+  scope: "${AIGW_OSS_SCOPE}"
+  sts_url: "${AIGW_OSS_STS_URL}"
+  app_code: "${AIGW_OSS_APP_CODE}"
+  # direct 模式必填
   endpoint: "${AIGW_OSS_ENDPOINT}"
-  bucket: "${AIGW_OSS_BUCKET}"
   access_key_id: "${AIGW_OSS_ACCESS_KEY_ID}"
   access_key_secret: "${AIGW_OSS_ACCESS_KEY_SECRET}"
+  # 共用
+  bucket: "${AIGW_OSS_BUCKET}"
   key_prefix: "aigw/prod/"
   signed_url_ttl: 3600

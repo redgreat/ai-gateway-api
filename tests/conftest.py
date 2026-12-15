@@ -163,6 +163,9 @@ def apply_test_env(dsn: str) -> None:
         "AIGW_REDIS__URL": "redis://localhost:6379/0",
         "AIGW_RUNTIME__SNAPSHOT_POLL_SECONDS": "3600",
         "AIGW_LOGGING__LEVEL": "WARNING",
+        # OSS 显式钉死：本地 conf/config.yml 的 oss 段不应影响测试
+        "AIGW_OSS__ENABLED": "false",
+        "AIGW_OSS__KEY_PREFIX": "",
     }
     for key, value in env.items():
         os.environ[key] = value

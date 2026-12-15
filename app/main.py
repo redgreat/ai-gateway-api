@@ -124,15 +124,33 @@ async def startup_components(app: FastAPI) -> AppState:
 
     # 6. OSS 存储（config.yml 硬性配置；启用才装配，启动即验证凭据格式）
     if settings.oss.enabled:
-        from lunz.files.storage import AliyunOssStorage
+        if settings.oss.provider == "sts":
+            from lunz.files.storage import StsOssStorage
 
-        state.oss_storage = AliyunOssStorage(
-            access_key_id=settings.oss.access_key_id,
-            access_key_secret=settings.oss.access_key_secret,
-            endpoint=settings.oss.endpoint,
-            bucket=settings.oss.bucket,
+            state.oss_storage = StsOssStorage(
+                identity_url=settings.oss.identity_url,
+                client_id=settings.oss.client_id,
+                client_secret=settings.oss.client_secret,
+                scope=settings.oss.scope,
+                sts_url=settings.oss.sts_url,
+                bucket=settings.oss.bucket,
+                app_code=settings.oss.app_code,
+            )
+        else:
+            from lunz.files.storage import AliyunOssStorage
+
+            state.oss_storage = AliyunOssStorage(
+                access_key_id=settings.oss.access_key_id,
+                access_key_secret=settings.oss.access_key_secret,
+                endpoint=settings.oss.endpoint,
+                bucket=settings.oss.bucket,
+            )
+        logger.info(
+            "OSS 存储已装配：provider=%s bucket=%s prefix=%s",
+            settings.oss.provider,
+            settings.oss.bucket,
+            settings.oss.normalized_key_prefix(),
         )
-        logger.info("OSS 存储已装配：bucket=%s prefix=%s", settings.oss.bucket, settings.oss.normalized_key_prefix())
     return state
 
 

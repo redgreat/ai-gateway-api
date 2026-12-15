@@ -15,6 +15,25 @@ from app.repositories import staff_repo
 
 logger = logging.getLogger("aigw.auth")
 
+# OAuth 错误码 → 用户可读文案。UCS（FAT）密码错误时返回 unauthorized_client，
+# 原始错误码不能直接透传给前端用户。
+_LOGIN_ERROR_MESSAGES = {
+    "invalid_grant": "账号或密码错误",
+    "unauthorized_client": "账号或密码错误",
+}
+
+
+def login_fail_message(exc: UcsError) -> str:
+    """按 OAuth 错误码映射用户文案；未识别的码用上游描述，实在没有给兜底。"""
+    mapped = _LOGIN_ERROR_MESSAGES.get(exc.error)
+    if mapped:
+        logger.info("UCS 登录失败 error=%s desc=%s", exc.error, exc.error_message)
+        return mapped
+    if exc.error_message:
+        return exc.error_message
+    logger.warning("UCS 登录失败未识别错误码 error=%s body=%s", exc.error, exc.body)
+    return "登录失败，请稍后重试"
+
 
 def validate_employee_no(username: str) -> str:
     username = (username or "").strip().upper()
@@ -37,8 +56,7 @@ async def login(
     try:
         token_body = await ucs.password_login(username, password)
     except UcsError as exc:
-        message = str(exc.body.get("errorMessage") or exc.body.get("error") or "登录失败")
-        raise Unauthenticated(message) from exc
+        raise Unauthenticated(login_fail_message(exc)) from exc
 
     access_token = str(token_body.get("access_token") or "")
     display_name = str(token_body.get("name") or token_body.get("user_name") or username)
@@ -96,7 +114,9 @@ async def refresh(ucs: UcsClient, *, refresh_token: str) -> dict[str, Any]:
     try:
         body = await ucs.refresh_token(refresh_token)
     except UcsError as exc:
-        raise Unauthenticated(str(exc.body.get("errorMessage") or "刷新失败")) from exc
+        if exc.error in ("invalid_grant", "unauthorized_client"):
+            raise Unauthenticated("登录已过期，请重新登录") from exc
+        raise Unauthenticated(exc.error_message or "刷新失败") from exc
     return {
         "access_token": body.get("access_token") or "",
         "refresh_token": body.get("refresh_token") or refresh_token,

@@ -199,3 +199,158 @@ class TestAdminApi:
         body = resp.json()
         assert body["checks"]["postgres"] == "ok"
         assert body["checks"]["snapshot"] == "ok"
+
+
+class TestGatewayContractFixes:
+    """P0/P1 修复的回归测试：契约两段式、SDK 版本、Key 限额覆盖。"""
+
+    async def test_relaxed_required_fields_pass(self, gateway_env) -> None:
+        """系统契约放宽 module 后，不传 X-GW-Module 也应放行（此前默认契约硬编码必拒）。"""
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await systems_service.update_system(
+                conn,
+                str(gateway_env["system"]["id"]),
+                version=0,
+                changes={"required_fields": {"module": False, "user": True}},
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+        await asyncio.sleep(1.0)
+
+        client = gateway_env["client"]
+        headers = invoke_headers(gateway_env["key"]["plaintext"])
+        del headers["X-GW-Module"]
+        with respx.mock:
+            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
+            resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
+        assert resp.status_code == 200, resp.text
+
+    async def test_still_enforces_contract_required_user(self, gateway_env) -> None:
+        """契约放宽 module 但 user 仍必填：缺 user 依旧 400。"""
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await systems_service.update_system(
+                conn,
+                str(gateway_env["system"]["id"]),
+                version=0,
+                changes={"required_fields": {"module": False, "user": True}},
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+        await asyncio.sleep(1.0)
+
+        client = gateway_env["client"]
+        headers = invoke_headers(gateway_env["key"]["plaintext"])
+        del headers["X-GW-Module"]
+        del headers["X-GW-User"]
+        resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
+        assert resp.status_code == 400
+        assert "user" in str(resp.json()["error"]["details"])
+
+    async def test_sdk_version_too_old_426(self, gateway_env) -> None:
+        """系统声明 min_sdk_version 后，低版本上报被 426 拒。"""
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await systems_service.update_system(
+                conn,
+                str(gateway_env["system"]["id"]),
+                version=0,
+                changes={"min_sdk_version": "9.9.9"},
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+        await asyncio.sleep(1.0)
+
+        client = gateway_env["client"]
+        resp = client.post(
+            "/v1/chat/completions", json=CHAT_PAYLOAD, headers=invoke_headers(gateway_env["key"]["plaintext"])
+        )
+        assert resp.status_code == 426
+        assert resp.json()["error"]["code"] == "SDK_VERSION_TOO_OLD"
+
+    async def test_sdk_version_missing_rejected_when_required(self, gateway_env) -> None:
+        """系统声明 min_sdk_version 后，未上报版本同样被 426 拒。"""
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await systems_service.update_system(
+                conn,
+                str(gateway_env["system"]["id"]),
+                version=0,
+                changes={"min_sdk_version": "0.1.0"},
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+        await asyncio.sleep(1.0)
+
+        client = gateway_env["client"]
+        headers = invoke_headers(gateway_env["key"]["plaintext"])
+        del headers["X-GW-Sdk-Version"]
+        resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
+        assert resp.status_code == 426
+
+        # 上报达标版本则放行
+        with respx.mock:
+            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
+            resp2 = client.post(
+                "/v1/chat/completions", json=CHAT_PAYLOAD, headers=invoke_headers(gateway_env["key"]["plaintext"])
+            )
+        assert resp2.status_code == 200, resp2.text
+
+    async def test_key_rpm_override_enforced(self, gateway_env) -> None:
+        """Key 的 rpm_override 编译为限额规则：无层级规则时也能限住（req6 Key 覆盖）。"""
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await keys_service.update_key(
+                conn,
+                str(gateway_env["key"]["id"]),
+                version=0,
+                changes={"rpm_override": 2},
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+        await asyncio.sleep(1.0)
+
+        client = gateway_env["client"]
+        statuses = []
+        with respx.mock:
+            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
+            for _ in range(4):
+                resp = client.post(
+                    "/v1/chat/completions", json=CHAT_PAYLOAD, headers=invoke_headers(gateway_env["key"]["plaintext"])
+                )
+                statuses.append(resp.status_code)
+        assert statuses[:2] == [200, 200], statuses
+        assert 429 in statuses[2:], statuses
+        # Retry-After 与 details 完整
+        assert resp.headers.get("retry-after") is not None or statuses[-1] != 429
+
+
+class TestTraceRetry:
+    async def test_same_trace_id_marked_retry(self, gateway_env) -> None:
+        """同 trace_id 第二次调用：日志 is_retry=true（§5.4 只标记不拦截）。"""
+        import uuid
+
+        client = gateway_env["client"]
+        trace = f"trace-{uuid.uuid4().hex[:12]}"
+        headers = invoke_headers(gateway_env["key"]["plaintext"])
+        headers["X-GW-Trace-Id"] = trace
+        request_ids = []
+        with respx.mock:
+            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
+            for _ in range(2):
+                resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
+                assert resp.status_code == 200, resp.text
+                request_ids.append(resp.headers["x-request-id"])
+
+        await wait_sink(client, minimum=2)
+        async with gateway_env["pool"].connection() as conn:
+            cur = await conn.execute(
+                "SELECT request_id, is_retry FROM model_call_logs WHERE request_id = ANY(%s) ORDER BY created_at",
+                (request_ids,),
+            )
+            rows = await cur.fetchall()
+        assert len(rows) == 2
+        by_id = {row["request_id"]: row for row in rows}
+        assert by_id[request_ids[0]]["is_retry"] in (None, False)
+        assert by_id[request_ids[1]]["is_retry"] is True

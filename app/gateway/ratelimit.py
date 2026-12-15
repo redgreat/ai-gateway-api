@@ -29,6 +29,46 @@ end
 return current
 """
 
+# 批量准入原子判定（技术文档 §5.6：单 Lua「检查 → 全部通过才累加」，避免部分扣减）：
+# KEYS 为各规则计数器 key；ARGV[1]=now_ms，其后每规则四元组 wtype('s'/'f'), wsize, threshold, cost
+# 滑动窗 wsize=window_ms；固定窗 wsize=ttl_seconds。返回 0=全部通过且已扣减；>0=超限规则的序号(1-based)
+ADMIT_BATCH_LUA = """
+local now_ms = tonumber(ARGV[1])
+local n = #KEYS
+for i = 1, n do
+    local base = (i - 1) * 4 + 2
+    local wtype = ARGV[base]
+    local wsize = tonumber(ARGV[base + 1])
+    local threshold = tonumber(ARGV[base + 2])
+    local current
+    if wtype == 's' then
+        redis.call('ZREMRANGEBYSCORE', KEYS[i], 0, now_ms - wsize)
+        current = redis.call('ZCARD', KEYS[i])
+    else
+        current = tonumber(redis.call('GET', KEYS[i]) or '0')
+    end
+    if current >= threshold then
+        return i
+    end
+end
+for i = 1, n do
+    local base = (i - 1) * 4 + 2
+    local wtype = ARGV[base]
+    local wsize = tonumber(ARGV[base + 1])
+    local cost = tonumber(ARGV[base + 3])
+    if wtype == 's' then
+        redis.call('ZADD', KEYS[i], now_ms, now_ms .. ':' .. i .. ':' .. math.random(1000000))
+        redis.call('PEXPIRE', KEYS[i], wsize)
+    else
+        if cost > 0 then
+            redis.call('INCRBY', KEYS[i], cost)
+            redis.call('EXPIRE', KEYS[i], wsize)
+        end
+    end
+end
+return 0
+"""
+
 # 固定窗口计数
 FIXED_LUA = """
 local key = KEYS[1]
@@ -113,22 +153,22 @@ class RateLimiter:
         cost: int = 1,
         metric_filter: tuple[str, ...] = ("RPM", "REQUESTS"),
     ) -> tuple[bool, dict[str, Any] | None]:
-        """准入判定：只计请求数类指标。返回 (是否放行, 命中规则)。"""
-        now_ms = int(time.time() * 1000)
-        for raw in rules:
-            if raw["metric"] not in metric_filter:
-                continue
-            rule = compile_rule(raw, prefix=self.prefix)
+        """准入判定：只计请求数类指标；单 Lua 原子「全检查→全通过才扣减」，杜绝部分扣减。"""
+        applicable = [raw for raw in rules if raw["metric"] in metric_filter]
+        if not applicable:
+            return True, None
+        compiled = [compile_rule(raw, prefix=self.prefix) for raw in applicable]
+        keys: list[str] = []
+        argv: list[Any] = [int(time.time() * 1000)]
+        for rule in compiled:
+            keys.append(rule.redis_key)
             if rule.window_unit in ("MINUTE", "HOUR"):
-                current = await self.redis.eval(SLIDING_LUA, 1, rule.redis_key, now_ms, rule.window_ms, 0)
-                if current >= rule.threshold:
-                    return False, raw
-                await self.redis.eval(SLIDING_LUA, 1, rule.redis_key, now_ms, rule.window_ms, cost)
+                argv += ["s", rule.window_ms, rule.threshold, cost]
             else:
-                current = await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, 0)
-                if current >= rule.threshold:
-                    return False, raw
-                await self.redis.eval(FIXED_LUA, 1, rule.redis_key, rule.ttl_seconds, cost)
+                argv += ["f", rule.ttl_seconds, rule.threshold, cost]
+        hit_index = int(await self.redis.eval(ADMIT_BATCH_LUA, len(keys), *keys, *argv) or 0)
+        if hit_index > 0:
+            return False, applicable[hit_index - 1]
         return True, None
 
     async def record_tokens(self, rules: list[dict[str, Any]], tokens: int) -> None:

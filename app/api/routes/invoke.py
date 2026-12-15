@@ -5,6 +5,7 @@ OpenAI 兼容；来源字段走 X-GW-* 头；错误响应遵循网关错误契�
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import time
 from typing import Any
@@ -15,11 +16,34 @@ from lunz.core import context
 from lunz.core.errors import ApiError, Forbidden
 
 from app.domain.enums import Endpoint
-from app.errors import InvalidApiKey, NoAvailableUpstream
-from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, new_request_id
-from app.gateway.source_fields import extract_source_fields
+from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld
+from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, estimate_request_tokens, new_request_id
+from app.gateway.source_fields import enforce_required_fields, extract_source_fields, sdk_version_below
 
 router = APIRouter()
+
+# fire-and-forget 后台任务的强引用集（防 GC 提前回收）
+_background_tasks: set = set()
+
+
+def _spawn_background(coro) -> None:
+    task = asyncio.ensure_future(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+async def _finalize_call(
+    ctx: CallContext, pipeline: GatewayPipeline, final_status: str, *, http_status: int | None = None
+) -> None:
+    """响应后收尾：token 补记 + 日志。Redis 故障只告警——限额偏松可接受，响应成功不可推翻。"""
+    try:
+        if ctx.usage:
+            await pipeline.limiter.record_tokens(ctx.limit_rules, ctx.usage.get("total_tokens", 0))
+    except Exception as exc:  # noqa: BLE001
+        import logging
+
+        logging.getLogger("aigw.invoke").warning("token 补记失败（限额将偏松）：%s", type(exc).__name__)
+    pipeline.emit_log(ctx, status=final_status, http_status=http_status)
 
 
 def _valid_ip(value: str | None) -> str | None:
@@ -41,13 +65,19 @@ def _error_response(exc: ApiError, request_id: str) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=body, headers={"X-Request-Id": request_id})
 
 
-def _check_system_contract(pipeline: GatewayPipeline, source) -> None:
-    """系统登记校验：存在且 ACTIVE；SDK 版本契约。"""
+def _check_system_contract(pipeline: GatewayPipeline, source) -> dict[str, Any]:
+    """系统契约：登记且 ACTIVE；声明了 min_sdk_version 时上报版本必须达标（426）。"""
     system = pipeline.snapshot.system(source.system_code)
     if system is None:
         raise Forbidden(f"系统 {source.system_code} 未登记")
     if system["status"] != "ACTIVE":
         raise Forbidden(f"系统 {source.system_code} 已停用")
+    min_sdk = system.get("min_sdk_version")
+    if min_sdk and sdk_version_below(source.sdk_version, str(min_sdk)):
+        raise SdkVersionTooOld(
+            f"系统 {source.system_code} 要求 SDK >= {min_sdk}，当前上报 {source.sdk_version or '（未上报）'}",
+        )
+    return system
 
 
 async def _rewrite_attachments(request: Request, pipeline: GatewayPipeline, payload: dict[str, Any]) -> None:
@@ -97,8 +127,8 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     headers = {k.lower(): v for k, v in request.headers.items()}
 
     try:
-        # 1. 来源字段提取（先验格式；系统契约在后面查快照后细化）
-        source = extract_source_fields(headers)
+        # 1. 来源字段提取第一阶段：系统未知，只强制 system 本身与格式（module/user 待契约细化）
+        source = extract_source_fields(headers, required_fields={"module": False, "user": False})
         # 2. Key 鉴权 + 系统绑定 + 关停 + 别名解析（同步快照）
         alias = _extract_alias(payload)
         if not alias:
@@ -111,11 +141,26 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             alias=alias,
             endpoint=endpoint,
         )
-        # 3. 系统契约 + SDK 版本
-        _check_system_contract(pipeline, source)
-        # 4. 限额
-        await pipeline.check_limits(identity, source, alias)
-        # 5. 多模态附件：data URI 上传 OSS 并改写为签名 URL（未启用 OSS 则透传）
+        # 3. 系统契约：登记/启用/SDK 最低版本
+        system = _check_system_contract(pipeline, source)
+        # 4. 来源字段第二阶段：按该系统契约补验 module/user 必填
+        enforce_required_fields(source, system.get("required_fields"))
+
+        ctx = CallContext(
+            request_id=request_id,
+            identity=identity,
+            source=source,
+            endpoint=endpoint,
+            alias=alias,
+            is_stream=bool(payload.get("stream")),
+            client_ip=_valid_ip(request.client.host if request.client else None),
+            started=started,
+            alias_revision_no=int(alias_row["revision"]["revision_no"]),
+        )
+        # 5. 限额（规则挂 ctx，供响应后 token 补记；token 类准入按估算预检）+ trace 重试标记
+        await pipeline.check_limits(ctx, est_tokens=estimate_request_tokens(payload))
+        await pipeline.mark_trace_retry(ctx)
+        # 6. 多模态附件：data URI 上传 OSS 并改写为签名 URL（未启用 OSS 则透传）
         if endpoint == Endpoint.CHAT_COMPLETIONS:
             await _rewrite_attachments(request, pipeline, payload)
     except ApiError as exc:
@@ -128,23 +173,17 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             "error": {
                 "code": "RATE_LIMITED",
                 "message": str(exc),
-                "details": {"layer": exc.layer},
+                "details": {"layer": exc.layer, "metric": exc.metric, "window": exc.window_unit},
                 "request_id": request_id,
             }
         }
-        return JSONResponse(status_code=429, content=body, headers={"X-Request-Id": request_id})
+        retry_after = {"MINUTE": 60, "HOUR": 3600}.get(exc.window_unit, 60)
+        return JSONResponse(
+            status_code=429,
+            content=body,
+            headers={"X-Request-Id": request_id, "Retry-After": str(retry_after)},
+        )
 
-    ctx = CallContext(
-        request_id=request_id,
-        identity=identity,
-        source=source,
-        endpoint=endpoint,
-        alias=alias,
-        is_stream=bool(payload.get("stream")),
-        client_ip=_valid_ip(request.client.host if request.client else None),
-        started=started,
-        alias_revision_no=int(alias_row["revision"]["revision_no"]),
-    )
     ctx.attachments = payload.pop("_gw_attachments", [])
 
     targets = await pipeline.build_targets(alias_row)
@@ -162,10 +201,8 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
                 async for chunk in pipeline.invoke_stream(ctx, targets, payload):
                     yield chunk
             finally:
-                if ctx.usage:
-                    await pipeline.limiter.record_tokens(
-                        getattr(pipeline, "_limit_rules", []), ctx.usage.get("total_tokens", 0)
-                    )
+                # 客户端断开时此处处于 GeneratorExit 上下文，await 会 RuntimeError——
+                # 收尾（补记+日志）改 fire-and-forget 后台任务，断开/正常路径行为一致
                 final_status = (
                     "SUCCESS"
                     if ctx.usage or any(a.get("status") == "SUCCESS" for a in ctx.attempts)
@@ -173,7 +210,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
                 )
                 if any(a.get("status") == "ABORTED" for a in ctx.attempts):
                     final_status = "CLIENT_ABORTED"
-                pipeline.emit_log(ctx, status=final_status)
+                _spawn_background(_finalize_call(ctx, pipeline, final_status))
 
         return StreamingResponse(
             stream_body(),
@@ -184,11 +221,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     # 非流式
     http_status, body = await pipeline.invoke_non_stream(ctx, targets, payload)
     if http_status == 200 and body is not None:
-        if ctx.usage:
-            await pipeline.limiter.record_tokens(
-                getattr(pipeline, "_limit_rules", []), ctx.usage.get("total_tokens", 0)
-            )
-        pipeline.emit_log(ctx, status="SUCCESS", http_status=200)
+        await _finalize_call(ctx, pipeline, "SUCCESS", http_status=200)
         return JSONResponse(status_code=200, content=body, headers=response_headers)
 
     error_message = ""

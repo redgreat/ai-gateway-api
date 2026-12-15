@@ -17,7 +17,7 @@ import httpx
 from app.crypto import hash_api_key
 from app.domain.enums import Endpoint
 from app.domain.rules import kill_lookup_keys, rate_limit_lookup_keys
-from app.errors import InvalidApiKey, Killed, ModelNotPublished, NoAvailableUpstream
+from app.errors import InvalidApiKey, Killed, ModelNotPublished, NoAvailableUpstream, RateLimitUnavailable
 from app.gateway import executor
 from app.gateway.breaker import CircuitBreaker
 from app.gateway.key_auth import KeyIdentity, authenticate_key, check_system_binding
@@ -29,11 +29,37 @@ from app.runtime.snapshot import SnapshotStore
 
 
 class RateLimited(Exception):
-    def __init__(self, layer: str, target_key: str, metric: str) -> None:
+    def __init__(self, layer: str, target_key: str, metric: str, *, window_unit: str = "") -> None:
         super().__init__(f"超出限额：{layer} {metric}")
         self.layer = layer
         self.target_key = target_key
         self.metric = metric
+        self.window_unit = window_unit
+
+
+def _apply_key_overrides(rules: list[dict[str, Any]], identity: KeyIdentity) -> list[dict[str, Any]]:
+    """Key 上的 rpm/tpm_override 编译为虚拟规则，覆盖同指标同窗口的快照命中规则。"""
+    overrides = [
+        ("RPM", identity.rpm_override),
+        ("TPM", identity.tpm_override),
+    ]
+    out = list(rules)
+    for metric, value in overrides:
+        if not value:
+            continue
+        # 覆盖语义：剔除同 (metric, MINUTE) 的快照规则，以 Key 自身定额为准
+        out = [r for r in out if not (r["metric"] == metric and r["window_unit"] == "MINUTE")]
+        out.append(
+            {
+                "layer": "API",
+                "target_key": f"API:{identity.key_prefix}",
+                "metric": metric,
+                "window_unit": "MINUTE",
+                "threshold": float(value),
+                "action": "REJECT",
+            }
+        )
+    return out
 
 
 @dataclass
@@ -55,6 +81,9 @@ class CallContext:
     final_channel_model_id: str | None = None
     final_upstream_model: str | None = None
     attachments: list[dict[str, Any]] = field(default_factory=list)
+    # 本次请求命中的限流规则（请求级状态，必须挂 ctx——pipeline 是单例，挂实例会被并发请求互相污染）
+    limit_rules: list[dict[str, Any]] = field(default_factory=list)
+    is_retry: bool = False
 
 
 class GatewayPipeline:
@@ -112,22 +141,58 @@ class GatewayPipeline:
             raise Killed(str(kill_hit.get("reason") or ""), layer=str(kill_hit.get("hit_layer") or ""))
         return identity, alias_row
 
-    async def check_limits(self, identity: KeyIdentity, source: SourceFields, alias: str) -> None:
+    async def check_limits(self, ctx: CallContext, *, est_tokens: int = 0) -> None:
+        """限额判定：快照规则 + Key 级 rpm/tpm_override 覆盖（req6）。
+
+        override 语义为「覆盖」：同指标同窗口替换快照命中规则（Key 自身定额优先于层级规则）。
+        est_tokens：本次请求 token 粗估（max_tokens + 输入估算），用于 token 类准入预检（§5.6.4）。
+        """
+        identity = ctx.identity
+        source = ctx.source
         lookup = rate_limit_lookup_keys(
-            alias=alias,
+            alias=ctx.alias,
             system_code=source.system_code,
             module=source.module,
             user=source.user_login,
             key_prefix=identity.key_prefix,
         )
         rules = self.snapshot.rules_for(lookup)
-        allowed, hit = await self.limiter.check_and_consume(rules)
-        if not allowed and hit is not None:
-            raise RateLimited(str(hit["layer"]), str(hit["target_key"]), str(hit["metric"]))
-        exceeded, hit = await self.limiter.token_usage_exceeded(rules)
-        if exceeded and hit is not None:
-            raise RateLimited(str(hit["layer"]), str(hit["target_key"]), str(hit["metric"]))
-        self._limit_rules = rules
+        rules = _apply_key_overrides(rules, identity)
+        try:
+            allowed, hit = await self.limiter.check_and_consume(rules)
+            if not allowed and hit is not None:
+                raise RateLimited(
+                    str(hit["layer"]),
+                    str(hit["target_key"]),
+                    str(hit["metric"]),
+                    window_unit=str(hit.get("window_unit") or ""),
+                )
+            exceeded, hit = await self.limiter.token_usage_exceeded(rules, est_tokens=est_tokens)
+            if exceeded and hit is not None:
+                raise RateLimited(
+                    str(hit["layer"]),
+                    str(hit["target_key"]),
+                    str(hit["metric"]),
+                    window_unit=str(hit.get("window_unit") or ""),
+                )
+        except RateLimited:
+            raise
+        except Exception as exc:
+            # Redis 故障：限额判定不可用，显式 503 不放行（技术文档 §5.6「不静默降级」）
+            raise RateLimitUnavailable() from exc
+        ctx.limit_rules = rules
+
+    async def mark_trace_retry(self, ctx: CallContext) -> None:
+        """同 trace_id 非首次标记 is_retry（§5.4：SET NX TTL 10 分钟，只标记不拦截）。故障静默。"""
+        trace_id = ctx.source.trace_id
+        if not trace_id:
+            return
+        key = f"{self.limiter.prefix}trace:{ctx.source.system_code}:{trace_id}"
+        try:
+            first = await self.limiter.redis.set(key, "1", nx=True, ex=600)
+            ctx.is_retry = not bool(first)
+        except Exception:  # noqa: BLE001,S110 - 标记类信息，Redis 故障不阻塞调用
+            pass
 
     # ---- 候选与目标 ----
 
@@ -213,7 +278,13 @@ class GatewayPipeline:
                 "system_code": ctx.source.system_code or None,
                 "module": ctx.source.module,
                 "user_login": ctx.source.user_login,
+                # §5.4：未传字段记 source_missing，不以空串冒充归属
+                "source_missing": [
+                    f for f, v in (("module", ctx.source.module), ("user", ctx.source.user_login)) if not v
+                ]
+                or None,
                 "trace_id": ctx.source.trace_id,
+                "is_retry": ctx.is_retry or None,
                 "sdk_version": ctx.source.sdk_version,
                 "client_ip": ctx.client_ip,
                 "status": status,
@@ -366,6 +437,31 @@ class GatewayPipeline:
             await self.breaker.record_failure(f"ch:{channel_id}")
         if cm_id:
             await self.breaker.record_failure(f"cm:{cm_id}")
+
+
+def estimate_request_tokens(payload: dict[str, Any]) -> int:
+    """token 类限流准入预检的粗估：max_tokens（输出上限）+ 输入文本字符 / 4。
+
+    只用于「当前用量 + 估算 > 阈值则拒」的预检，不是精确计费；无 max_tokens 时输出侧按 0。
+    """
+    try:
+        max_out = int(payload.get("max_tokens") or payload.get("max_completion_tokens") or 0)
+    except (TypeError, ValueError):
+        max_out = 0
+    input_chars = 0
+    messages = payload.get("messages")
+    if isinstance(messages, list):
+        for msg in messages:
+            if not isinstance(msg, dict):
+                continue
+            content = msg.get("content")
+            if isinstance(content, str):
+                input_chars += len(content)
+            elif isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and isinstance(part.get("text"), str):
+                        input_chars += len(part["text"])
+    return max_out + input_chars // 4
 
 
 def new_request_id() -> str:

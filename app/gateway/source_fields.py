@@ -95,3 +95,42 @@ def extract_source_fields(
         conversation_id=conversation_id,
         missing=missing,
     )
+
+
+def version_tuple(text: str) -> tuple[int, ...]:
+    """'0.2.1rc1' -> (0, 2, 1)：非数字段按 0 计，用于 SDK 最低版本比较。"""
+    parts: list[int] = []
+    for seg in re.split(r"[.\-+]", text.strip()):
+        match = re.match(r"\d+", seg)
+        parts.append(int(match.group()) if match else 0)
+    return tuple(parts)
+
+
+def sdk_version_below(reported: str | None, minimum: str) -> bool:
+    """上报版本是否低于最低要求。未上报视为最低（系统声明了契约就必须上报达标版本）。"""
+    if not reported:
+        return True
+    got = version_tuple(reported)
+    want = version_tuple(minimum)
+    length = max(len(got), len(want))
+    got += (0,) * (length - len(got))
+    want += (0,) * (length - len(want))
+    return got < want
+
+
+def enforce_required_fields(source: SourceFields, required_fields: dict | None) -> None:
+    """第二阶段校验：拿到系统契约后，按契约要求补验 module/user 必填。
+
+    调用面顺序：extract 时系统未知（只能放松校验），鉴权后查快照拿到系统契约再调本函数。
+    required_fields 缺省视为两者皆必填（与登记默认值一致）。
+    """
+    required = {"module": True, "user": True}
+    if required_fields:
+        required.update({k: bool(v) for k, v in required_fields.items() if k in ("module", "user")})
+    missing: list[str] = []
+    if required.get("module") and not source.module:
+        missing.append("module")
+    if required.get("user") and not source.user_login:
+        missing.append("user")
+    if missing:
+        raise SourceFieldRequired(missing)

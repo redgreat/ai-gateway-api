@@ -48,7 +48,11 @@ class CircuitBreaker:
         await self.redis.delete(self._fail_key(target), self._open_key(target), self._probe_key(target))
 
     async def record_failure(self, target: str) -> None:
-        """失败计数 +1；达到阈值打开熔断。"""
+        """失败计数 +1；达到阈值打开熔断。试探期失败直接重开一个周期。"""
+        # 半开试探失败：上游仍不可用，立即重开——否则 OPEN 到期后每个请求都变试探，放大击穿
+        if await self.redis.get(self._probe_key(target)):
+            await self.record_probe_failure(target)
+            return
         fail_key = self._fail_key(target)
         count = await self.redis.incr(fail_key)
         if count == 1:

@@ -28,6 +28,7 @@ __all__ = [
     "LastActiveRoute",
     "ModelNotPublished",
     "NoAvailableUpstream",
+    "RateLimitUnavailable",
     "NotFound",
     "SdkVersionTooOld",
     "SourceFieldRequired",
@@ -71,6 +72,14 @@ class NoAvailableUpstream(ApiError):
     status_code = 503
     code = "NO_AVAILABLE_UPSTREAM"
     default_message = "无可用上游（全部熔断或停用）"
+
+
+class RateLimitUnavailable(ApiError):
+    """Redis 不可用时限额无法判定：不静默放行（技术文档 §5.6），显式 503。"""
+
+    status_code = 503
+    code = "RATELIMIT_UNAVAILABLE"
+    default_message = "限额服务暂不可用，请稍后重试"
 
 
 class Killed(ApiError):

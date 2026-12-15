@@ -23,6 +23,13 @@ uv run python scripts/start.py                 # --role api 默认；--role work
 # 探活: GET http://127.0.0.1:8080/health   就绪: /ready
 ```
 
+前后端一键启动（Windows，后台运行、自动杀端口占用、可重复执行）：
+
+```powershell
+pwsh scripts/dev.ps1          # api :8080 + ui(../ai-gateway-ui) :5173；日志在 logs/dev-*.log
+pwsh scripts/dev.ps1 -ApiPort 9000 -UiPort 5174
+```
+
 ## 测试与质量
 
 ```bash

@@ -42,6 +42,7 @@ async def main() -> int:
     results: list[tuple[str, bool, str]] = []
 
     async with await psycopg.AsyncConnection.connect(settings.database.dsn, autocommit=True) as conn:
+
         async def scalar(sql: str) -> int:
             cur = await conn.execute(sql)
             row = await cur.fetchone()
@@ -60,7 +61,7 @@ async def main() -> int:
         results.append((f"启用中的模型 Key >= 1（当前 {keys}）", keys >= 1, ""))
 
         try:
-            logs = await scalar('SELECT count(*) FROM model_call_logs')
+            logs = await scalar("SELECT count(*) FROM model_call_logs")
         except Exception:
             logs = -1
 

@@ -1034,7 +1034,7 @@ provides-extras = ["remote"]
 
 [[package]]
 name = "lunz-core"
-version = "0.1.0.dev4"
+version = "0.1.0.dev6"
 source = { editable = "../lunz-python-commons/packages/lunz-core" }
 dependencies = [
     { name = "pydantic" },

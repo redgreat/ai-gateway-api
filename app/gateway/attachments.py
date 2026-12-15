@@ -25,7 +25,7 @@ def parse_data_uri(uri: str) -> tuple[str, bytes] | None:
     header, sep, payload = uri.partition(",")
     if not sep:
         return None
-    meta = header[len(_DATA_URI_PREFIX):]
+    meta = header[len(_DATA_URI_PREFIX) :]
     parts = meta.split(";")
     mime = parts[0] or "application/octet-stream"
     if "base64" not in parts[1:]:
@@ -87,9 +87,7 @@ async def rewrite_attachments(
         if not any(mime.startswith(prefix) for prefix in allowed_prefixes):
             raise ValidationFailed(fields={"attachments": f"不支持的附件类型 {mime}"})
         if len(data) > max_bytes:
-            raise ValidationFailed(
-                fields={"attachments": f"附件超出大小上限（{max_bytes // (1024 * 1024)}MB）"}
-            )
+            raise ValidationFailed(fields={"attachments": f"附件超出大小上限（{max_bytes // (1024 * 1024)}MB）"})
         digest = content_digest(data)
         key = object_key(prefix=f"{key_prefix}attachments", digest=digest, filename=f"part{_ext_for(mime)}")
         await storage.put(key=key, data=data, content_type=mime)

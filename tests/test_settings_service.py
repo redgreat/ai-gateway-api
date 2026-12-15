@@ -30,13 +30,11 @@ async def operator_id(conn):
     cur = await conn.execute("SELECT id FROM staff ORDER BY created_at LIMIT 1")
     row = await cur.fetchone()
     if row:
-        return str(row['id'])
-    cur = await conn.execute(
-        "INSERT INTO staff (zr_employee_no, name) VALUES ('ZR00000099', 'op') RETURNING id"
-    )
+        return str(row["id"])
+    cur = await conn.execute("INSERT INTO staff (zr_employee_no, name) VALUES ('ZR00000099', 'op') RETURNING id")
     row = await cur.fetchone()
     await conn.commit()
-    return str(row['id'])
+    return str(row["id"])
 
 
 class TestEncodeValue:

@@ -44,7 +44,7 @@ def encrypt_if_secret(value: Any, is_secret: bool, master_key: bytes) -> Any:
 
 def decrypt_if_secret(value: Any, master_key: bytes) -> Any:
     if isinstance(value, str) and value.startswith(_SECRET_CIPHER_PREFIX):
-        blob = base64.b64decode(value[len(_SECRET_CIPHER_PREFIX):])
+        blob = base64.b64decode(value[len(_SECRET_CIPHER_PREFIX) :])
         return decrypt_secret(blob, master_key)
     return value
 

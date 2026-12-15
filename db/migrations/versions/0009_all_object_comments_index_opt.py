@@ -218,12 +218,8 @@ def upgrade() -> None:
 
     # B3. 日志时间索引 BRIN -> btree（支持 keyset 排序分页）
     op.execute("DROP INDEX IF EXISTS idx_model_call_logs_created")
-    op.execute(
-        "CREATE INDEX idx_model_call_logs_created_id ON model_call_logs (created_at, id)"
-    )
-    op.execute(
-        "COMMENT ON INDEX idx_model_call_logs_created_id IS 'keyset 分页/时间范围扫描（created_at+id 可排序）'"
-    )
+    op.execute("CREATE INDEX idx_model_call_logs_created_id ON model_call_logs (created_at, id)")
+    op.execute("COMMENT ON INDEX idx_model_call_logs_created_id IS 'keyset 分页/时间范围扫描（created_at+id 可排序）'")
 
     # B4. 候选线路唯一约束：同别名下同上游模型不可重复（未删行内）
     op.execute(

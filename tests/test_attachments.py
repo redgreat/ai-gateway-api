@@ -36,10 +36,13 @@ def chat_payload(url: str) -> dict[str, Any]:
     return {
         "model": "test-alias",
         "messages": [
-            {"role": "user", "content": [
-                {"type": "text", "text": "这张图是什么"},
-                {"type": "image_url", "image_url": {"url": url}},
-            ]}
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "这张图是什么"},
+                    {"type": "image_url", "image_url": {"url": url}},
+                ],
+            }
         ],
     }
 
@@ -109,14 +112,21 @@ class TestRewriteAttachments:
         storage = FakeStorage()
         uri = make_data_uri()
         payload = chat_payload(uri)
-        payload["messages"].append({"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": uri}},
-        ]})
+        payload["messages"].append(
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": uri}},
+                ],
+            }
+        )
         _, metas = await rewrite_attachments(
             payload["messages"],
             storage=storage,  # type: ignore[arg-type]
-            key_prefix="p/", signed_url_ttl=3600,
-            max_bytes=20 * 1024 * 1024, allowed_prefixes=["image/"],
+            key_prefix="p/",
+            signed_url_ttl=3600,
+            max_bytes=20 * 1024 * 1024,
+            allowed_prefixes=["image/"],
         )
         assert len(metas) == 2
         assert metas[0]["oss_key"] == metas[1]["oss_key"]
@@ -131,7 +141,8 @@ class TestRewriteAttachments:
             await rewrite_attachments(
                 payload["messages"],
                 storage=storage,  # type: ignore[arg-type]
-                key_prefix="p/", signed_url_ttl=3600,
+                key_prefix="p/",
+                signed_url_ttl=3600,
                 max_bytes=10,  # PNG 超过 10 字节
                 allowed_prefixes=["image/"],
             )
@@ -146,7 +157,8 @@ class TestRewriteAttachments:
             await rewrite_attachments(
                 payload["messages"],
                 storage=storage,  # type: ignore[arg-type]
-                key_prefix="p/", signed_url_ttl=3600,
+                key_prefix="p/",
+                signed_url_ttl=3600,
                 max_bytes=20 * 1024 * 1024,
                 allowed_prefixes=["image/"],
             )

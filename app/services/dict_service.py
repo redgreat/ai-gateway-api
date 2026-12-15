@@ -148,9 +148,7 @@ async def update_item(
     return row
 
 
-async def delete_item(
-    conn: AsyncConnection, item_id: str, *, operator_id: str, request_id: str = ""
-) -> None:
+async def delete_item(conn: AsyncConnection, item_id: str, *, operator_id: str, request_id: str = "") -> None:
     before = await dict_repo.find_item(conn, item_id)
     if before is None:
         raise NotFound("字典项不存在")

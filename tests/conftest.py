@@ -246,6 +246,7 @@ CHAT_RESPONSE = {
     "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
 }
 
+
 @pytest.fixture()
 async def gateway_env(app_client, pg_dsn):
     """在已启动应用旁建数据：渠道 + 模型 + 别名发布 + 系统 + Key。返回关键句柄。"""

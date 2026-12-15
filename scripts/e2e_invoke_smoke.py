@@ -31,6 +31,7 @@ async def seed(settings) -> dict:
 
     from app.crypto import decode_master_key
     from app.services import channels_service, keys_service, models_service, systems_service
+
     conn = await psycopg.AsyncConnection.connect(settings.database.dsn, autocommit=False, row_factory=dict_row)
     try:
         cur = await conn.execute("SELECT id FROM staff WHERE zr_employee_no = 'ZR00000001' AND deleted IS FALSE")
@@ -109,11 +110,13 @@ async def seed(settings) -> dict:
 
 
 def invoke(key_plaintext: str, stream: bool = False) -> tuple[int, str]:
-    body = json.dumps({
-        "model": ALIAS,
-        "messages": [{"role": "user", "content": "hi"}],
-        "stream": stream,
-    }).encode()
+    body = json.dumps(
+        {
+            "model": ALIAS,
+            "messages": [{"role": "user", "content": "hi"}],
+            "stream": stream,
+        }
+    ).encode()
     req = urllib.request.Request(
         "http://127.0.0.1:8080/v1/chat/completions",
         data=body,

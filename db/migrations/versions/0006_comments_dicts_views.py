@@ -588,17 +588,27 @@ COMMENT ON FUNCTION fn_comment_partition(regclass) IS '为新调用日志分区�
         "remark": "备注",
     }
     tables = [
-        "staff", "identity_bindings", "channels", "channel_models", "model_aliases",
-        "model_upstream_routes", "model_alias_revisions", "integrated_systems", "system_modules",
-        "api_keys", "routing_rules", "routing_kills", "admin_operation_logs",
-        "sys_dict_types", "sys_dict_items", "sys_settings",
+        "staff",
+        "identity_bindings",
+        "channels",
+        "channel_models",
+        "model_aliases",
+        "model_upstream_routes",
+        "model_alias_revisions",
+        "integrated_systems",
+        "system_modules",
+        "api_keys",
+        "routing_rules",
+        "routing_kills",
+        "admin_operation_logs",
+        "sys_dict_types",
+        "sys_dict_items",
+        "sys_settings",
     ]
     bind = op.get_bind()
     cols_result = bind.exec_driver_sql(
         "SELECT attrelid::regclass::text AS tbl, attname AS col FROM pg_attribute "
-        "WHERE attnum > 0 AND NOT attisdropped AND attrelid IN ("
-        + ",".join(f"'{t}'::regclass" for t in tables)
-        + ")"
+        "WHERE attnum > 0 AND NOT attisdropped AND attrelid IN (" + ",".join(f"'{t}'::regclass" for t in tables) + ")"
     ).fetchall()
     existing = {(row[0], row[1]) for row in cols_result}
     for tbl in tables:
@@ -615,9 +625,7 @@ COMMENT ON FUNCTION fn_comment_partition(regclass) IS '为新调用日志分区�
         "FROM pg_attribute a WHERE a.attrelid = 'model_call_logs'::regclass AND a.attnum > 0 AND NOT a.attisdropped"
     ).fetchall()
     for row in parts:
-        bind.exec_driver_sql(
-            f"COMMENT ON TABLE {row[0]} IS '模型调用日志分区（由 maintain_partitions 自动创建/清理）'"
-        )
+        bind.exec_driver_sql(f"COMMENT ON TABLE {row[0]} IS '模型调用日志分区（由 maintain_partitions 自动创建/清理）'")
         for col, comment in parent_comments:
             if comment:
                 escaped = comment.replace("'", "''")

@@ -6,12 +6,8 @@ from typing import Any
 
 from lunz.db.pool import DictConnection
 
-TYPE_COLS = (
-    "id, type_code, type_name, is_system, status, remark, version, created_at, updated_at"
-)
-ITEM_COLS = (
-    "id, type_code, item_value, item_label, sort, status, remark, version, created_at, updated_at"
-)
+TYPE_COLS = "id, type_code, type_name, is_system, status, remark, version, created_at, updated_at"
+ITEM_COLS = "id, type_code, item_value, item_label, sort, status, remark, version, created_at, updated_at"
 
 
 async def list_types(
@@ -65,7 +61,14 @@ async def insert_type(conn: DictConnection, values: dict[str, Any]) -> dict[str,
 
 
 async def update_type(
-    conn: DictConnection, type_code: str, *, type_name: str, remark: str | None, status: str, operator_id: str, version: int
+    conn: DictConnection,
+    type_code: str,
+    *,
+    type_name: str,
+    remark: str | None,
+    status: str,
+    operator_id: str,
+    version: int,
 ) -> dict[str, Any] | None:
     cur = await conn.execute(
         """UPDATE sys_dict_types
@@ -121,7 +124,9 @@ async def insert_item(conn: DictConnection, values: dict[str, Any]) -> dict[str,
     return found
 
 
-async def update_item(conn: DictConnection, item_id: str, values: dict[str, Any], operator_id: str, version: int) -> dict[str, Any] | None:
+async def update_item(
+    conn: DictConnection, item_id: str, values: dict[str, Any], operator_id: str, version: int
+) -> dict[str, Any] | None:
     cur = await conn.execute(
         """UPDATE sys_dict_items
            SET item_label = %s, sort = %s, status = %s, remark = %s, updated_by_id = %s, version = version + 1

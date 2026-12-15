@@ -75,7 +75,11 @@ async def update_type(
 ):
     values = body.model_dump(exclude={"version"})
     return await dict_service.update_type(
-        conn, type_code, values=values, version=body.version, operator_id=user.staff_id,
+        conn,
+        type_code,
+        values=values,
+        version=body.version,
+        operator_id=user.staff_id,
         request_id=request.headers.get("x-request-id", ""),
     )
 
@@ -108,7 +112,10 @@ async def create_item(
     user: CurrentUser = Depends(require_widget("setting:edit")),
 ):
     return await dict_service.create_item(
-        conn, type_code, values=body.model_dump(), operator_id=user.staff_id,
+        conn,
+        type_code,
+        values=body.model_dump(),
+        operator_id=user.staff_id,
         request_id=request.headers.get("x-request-id", ""),
     )
 
@@ -123,7 +130,11 @@ async def update_item(
 ):
     values = body.model_dump(exclude={"version"})
     return await dict_service.update_item(
-        conn, item_id, values=values, version=body.version, operator_id=user.staff_id,
+        conn,
+        item_id,
+        values=values,
+        version=body.version,
+        operator_id=user.staff_id,
         request_id=request.headers.get("x-request-id", ""),
     )
 

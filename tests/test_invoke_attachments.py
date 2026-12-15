@@ -37,10 +37,13 @@ def data_uri_payload() -> dict:
     return {
         "model": "gpt-e2e",
         "messages": [
-            {"role": "user", "content": [
-                {"type": "text", "text": "看图说话"},
-                {"type": "image_url", "image_url": {"url": uri}},
-            ]}
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "看图说话"},
+                    {"type": "image_url", "image_url": {"url": uri}},
+                ],
+            }
         ],
     }
 
@@ -81,9 +84,7 @@ class TestInvokeAttachments:
             await wait_sink(client)
             pool = gateway_env["pool"]
             async with pool.connection() as conn:
-                cur = await conn.execute(
-                    "SELECT attachments, status FROM model_call_logs ORDER BY id DESC LIMIT 1"
-                )
+                cur = await conn.execute("SELECT attachments, status FROM model_call_logs ORDER BY id DESC LIMIT 1")
                 row = await cur.fetchone()
             assert row is not None
             assert row["status"] == "SUCCESS"
@@ -119,9 +120,7 @@ class TestInvokeAttachments:
 
         await wait_sink(client)
         async with gateway_env["pool"].connection() as conn:
-            cur = await conn.execute(
-                "SELECT attachments FROM model_call_logs ORDER BY id DESC LIMIT 1"
-            )
+            cur = await conn.execute("SELECT attachments FROM model_call_logs ORDER BY id DESC LIMIT 1")
             row = await cur.fetchone()
         assert row["attachments"] is None
 
@@ -136,9 +135,12 @@ class TestInvokeAttachments:
             payload = {
                 "model": "gpt-e2e",
                 "messages": [
-                    {"role": "user", "content": [
-                        {"type": "image_url", "image_url": {"url": "https://biz.example.com/pic/1.png"}},
-                    ]}
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image_url", "image_url": {"url": "https://biz.example.com/pic/1.png"}},
+                        ],
+                    }
                 ],
             }
             with respx.mock:

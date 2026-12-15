@@ -38,7 +38,7 @@ async def find_policy_by_name(conn: DictConnection, name: str) -> dict[str, Any]
 async def list_policies(
     conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    where = "WHERE deleted IS FALSE"
+    where = "WHERE TRUE"  # 视图已排除逻辑删除
     params: list[Any] = []
     if keyword:
         where += " AND name ILIKE %s"
@@ -46,10 +46,10 @@ async def list_policies(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM price_policies {where}", params)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_price_policy_list {where}", params)
     total = (await cur.fetchone())["total"]
     cur = await conn.execute(
-        f"SELECT {POLICY_COLS} FROM price_policies {where} ORDER BY created_at DESC LIMIT %s OFFSET %s",
+        f"SELECT * FROM v_price_policy_list {where} ORDER BY created_at DESC LIMIT %s OFFSET %s",
         (*params, limit, offset),
     )
     return list(await cur.fetchall()), total

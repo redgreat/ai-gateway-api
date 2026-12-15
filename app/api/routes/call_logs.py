@@ -28,6 +28,8 @@ async def query_logs(
     request_id: str = "",
     trace_id: str = "",
     channel_id: str = "",
+    cost_status: str = Query("", pattern="^(PRICED|NO_POLICY|NO_USAGE|PENDING_REVIEW)?$"),
+    usage_source: str = Query("", pattern="^(UPSTREAM|ESTIMATED|MISSING)?$"),
     time_from: datetime | None = None,
     time_to: datetime | None = None,
     conn: AsyncConnection = Depends(db_conn),
@@ -47,6 +49,8 @@ async def query_logs(
         request_id=request_id,
         trace_id=trace_id,
         channel_id=channel_id,
+        cost_status=cost_status,
+        usage_source=usage_source,
         time_from=time_from,
         time_to=time_to,
     )

@@ -99,6 +99,8 @@ async def query_logs(
     request_id: str = "",
     trace_id: str = "",
     channel_id: str = "",
+    cost_status: str = "",
+    usage_source: str = "",
     time_from: Any = None,
     time_to: Any = None,
 ) -> list[dict[str, Any]]:
@@ -118,6 +120,8 @@ async def query_logs(
         ("request_id", request_id),
         ("trace_id", trace_id),
         ("channel_id", channel_id),
+        ("cost_status", cost_status),
+        ("usage_source", usage_source),
     ):
         if value:
             where += f" AND {column} = %s"

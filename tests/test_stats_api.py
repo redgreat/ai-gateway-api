@@ -62,3 +62,73 @@ class TestStatsApi:
         # 非法桶宽回退默认
         resp = client.get("/api/v1/admin/stats/trend?bucket_secs=7", headers=auth_headers(rsa_keys))
         assert resp.json()["bucket_secs"] == 300
+
+
+async def insert_cost_log(
+    conn,
+    *,
+    system_code: str = "crm",
+    alias: str = "gpt-e2e",
+    user_login: str = "zhangsan",
+    total_cost: float = 0.001,
+    cost_status: str = "PRICED",
+) -> None:
+    import uuid as _uuid
+
+    await conn.execute(
+        "INSERT INTO model_call_logs (created_at, request_id, endpoint, is_stream, status, latency_ms, total_tokens,"
+        " system_code, alias, user_login, input_cost, output_cost, total_cost, cost_status)"
+        " VALUES (now(), %s, '/v1/chat/completions', FALSE, 'SUCCESS', 100, 15, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            f"req-{_uuid.uuid4().hex[:12]}",
+            system_code,
+            alias,
+            user_login,
+            total_cost / 3,
+            total_cost * 2 / 3,
+            total_cost,
+            cost_status,
+        ),
+    )
+    await conn.commit()
+
+
+class TestCostStats:
+    async def test_overview_includes_cost(self, gateway_env, rsa_keys) -> None:
+        async with gateway_env["pool"].connection() as conn:
+            await insert_cost_log(conn, total_cost=0.006)
+            await insert_cost_log(conn, total_cost=0.004, cost_status="PENDING_REVIEW")
+        resp = gateway_env["client"].get("/api/v1/admin/stats/overview?hours=1", headers=auth_headers(rsa_keys))
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["total_cost"] >= 0.009, "概览应含成本合计"
+        assert body["cost_pending_review"] >= 1, "待核对笔数应统计"
+
+    async def test_cost_by_system_dim(self, gateway_env, rsa_keys) -> None:
+        async with gateway_env["pool"].connection() as conn:
+            await insert_cost_log(conn, system_code="crm", total_cost=0.01)
+            await insert_cost_log(conn, system_code="crm", total_cost=0.02)
+            await insert_cost_log(conn, system_code="oa", total_cost=0.005)
+        resp = gateway_env["client"].get("/api/v1/admin/stats/cost?hours=1&dim=system", headers=auth_headers(rsa_keys))
+        assert resp.status_code == 200, resp.text
+        items = resp.json()["items"]
+        crm = next((i for i in items if i["dim_value"] == "crm"), None)
+        oa = next((i for i in items if i["dim_value"] == "oa"), None)
+        assert crm is not None and abs(crm["total_cost"] - 0.03) < 1e-8
+        assert crm["calls"] >= 2
+        assert oa is not None
+        # 成本降序：crm 应排在 oa 前
+        values = [i["dim_value"] for i in items if i["dim_value"] in ("crm", "oa")]
+        assert values.index("crm") < values.index("oa")
+
+    async def test_cost_dim_whitelist(self, gateway_env, rsa_keys) -> None:
+        resp = gateway_env["client"].get("/api/v1/admin/stats/cost?dim=evil", headers=auth_headers(rsa_keys))
+        assert resp.status_code == 422, "非法维度应被 pattern 拦截"
+
+    async def test_cost_pending_review_counted(self, gateway_env, rsa_keys) -> None:
+        async with gateway_env["pool"].connection() as conn:
+            await insert_cost_log(conn, cost_status="PENDING_REVIEW")
+        resp = gateway_env["client"].get("/api/v1/admin/stats/cost?hours=1&dim=alias", headers=auth_headers(rsa_keys))
+        items = resp.json()["items"]
+        row = next((i for i in items if i["dim_value"] == "gpt-e2e"), None)
+        assert row is not None and row["pending_review"] >= 1

@@ -38,3 +38,15 @@ async def get_trend(
         bucket_secs = ALLOWED_BUCKET_SECS[ALLOWED_BUCKET_SECS.index(bucket_secs) + 1]
     items = await stats_repo.trend(conn, hours, bucket_secs)
     return {"hours": hours, "bucket_secs": bucket_secs, "items": items}
+
+
+@router.get("/cost")
+async def get_cost_by_dim(
+    hours: int = Query(24, ge=1, le=2160),
+    dim: str = Query("system", pattern="^(system|alias|user|key|module)$"),
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    """成本分维度聚合：费用对账/成本来源追踪（req7）。"""
+    items = await stats_repo.cost_by_dim(conn, hours, dim)
+    return {"hours": hours, "dim": dim, "items": items}

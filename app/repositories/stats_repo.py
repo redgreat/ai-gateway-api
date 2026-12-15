@@ -31,7 +31,33 @@ async def overview(conn: DictConnection, hours: int) -> dict[str, Any]:
         "success_rate": round(success / total, 4) if total else None,
         "total_tokens": int(row["total_tokens"]),
         "avg_latency_ms": float(row["avg_latency_ms"]) if row["avg_latency_ms"] is not None else None,
+        "total_cost": float(row["total_cost"]) if row["total_cost"] is not None else 0.0,
+        "cost_pending_review": int(row["cost_pending_review"]),
     }
+
+
+async def cost_by_dim(conn: DictConnection, hours: int, dim: str) -> list[dict[str, Any]]:
+    """成本分维度聚合（fn_getcostbydim）。dim ∈ system/alias/user/key/module。"""
+    if dim not in ("system", "alias", "user", "key", "module"):
+        dim = "system"
+    cur = await conn.execute(
+        "SELECT * FROM fn_getcostbydim(now() - make_interval(hours => %s), %s)",
+        (hours, dim),
+    )
+    rows = await cur.fetchall()
+    return [
+        {
+            "dim_value": row["dim_value"],
+            "calls": int(row["calls"]),
+            "success_calls": int(row["success_calls"]),
+            "total_tokens": int(row["total_tokens"]),
+            "input_cost": float(row["input_cost"]),
+            "output_cost": float(row["output_cost"]),
+            "total_cost": float(row["total_cost"]),
+            "pending_review": int(row["pending_review"]),
+        }
+        for row in rows
+    ]
 
 
 async def trend(conn: DictConnection, hours: int, bucket_secs: int) -> list[dict[str, Any]]:

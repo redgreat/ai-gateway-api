@@ -50,25 +50,8 @@ async def create_policy(
 async def list_policies(
     conn: AsyncConnection, *, page: int, size: int, keyword: str = "", status: str = ""
 ) -> tuple[list[dict[str, Any]], int]:
-    rows, total = await pricing_repo.list_policies(
-        conn, offset=(page - 1) * size, limit=size, keyword=keyword, status=status
-    )
-    out = []
-    for row in rows:
-        version = None
-        if row.get("current_version_id"):
-            version = await pricing_repo.find_version(conn, row["current_version_id"])
-        elif row["status"] == "DRAFT":
-            versions = await pricing_repo.list_versions(conn, row["id"])
-            version = versions[0] if versions else None
-        out.append(
-            {
-                **row,
-                "current_version_no": version["version_no"] if version else None,
-                "model_count": await pricing_repo.count_models_using(conn, row["id"]),
-            }
-        )
-    return out, total
+    # DBFirst：model_count / current_version_no 由 v_price_policy_list 内联产出，无 N+1
+    return await pricing_repo.list_policies(conn, offset=(page - 1) * size, limit=size, keyword=keyword, status=status)
 
 
 async def get_policy(conn: AsyncConnection, policy_id: str) -> dict[str, Any]:

@@ -9,12 +9,11 @@
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
 import subprocess
 import sys
-import time
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, ".")
@@ -28,10 +27,10 @@ ALIAS = "gpt-e2e_smoke"
 
 async def seed(settings) -> dict:
     import psycopg
-
-    from app.services import channels_service, keys_service, models_service, systems_service
-
     from psycopg.rows import dict_row
+
+    from app.crypto import decode_master_key
+    from app.services import channels_service, keys_service, models_service, systems_service
     conn = await psycopg.AsyncConnection.connect(settings.database.dsn, autocommit=False, row_factory=dict_row)
     try:
         cur = await conn.execute("SELECT id FROM staff WHERE zr_employee_no = 'ZR00000001' AND deleted IS FALSE")
@@ -68,7 +67,7 @@ async def seed(settings) -> dict:
                 "base_url": UPSTREAM_BASE,
                 "secret": "sk-mock-upstream",
             },
-            master_key=__import__("app.crypto", fromlist=["decode_master_key"]).decode_master_key(settings.security.channel_secret_key),
+            master_key=decode_master_key(settings.security.channel_secret_key),
             operator_id=operator,
         )
         await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (channel["id"],))
@@ -79,8 +78,12 @@ async def seed(settings) -> dict:
             values={"upstream_model": "mock-model-1", "modality": "CHAT", "capabilities": {"stream": True}},
             operator_id=operator,
         )
-        alias = await models_service.create_alias(conn, values={"alias": ALIAS, "modality": "CHAT"}, operator_id=operator)
-        await models_service.add_route(conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator)
+        alias = await models_service.create_alias(
+            conn, values={"alias": ALIAS, "modality": "CHAT"}, operator_id=operator
+        )
+        await models_service.add_route(
+            conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator
+        )
         await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator)
         system = await systems_service.create_system(
             conn,
@@ -89,7 +92,12 @@ async def seed(settings) -> dict:
         )
         key = await keys_service.create_key(
             conn,
-            values={"name": "e2e_smoke-key", "key_type": "MODEL", "owner_type": "SYSTEM", "bound_system_id": system["id"]},
+            values={
+                "name": "e2e_smoke-key",
+                "key_type": "MODEL",
+                "owner_type": "SYSTEM",
+                "bound_system_id": system["id"],
+            },
             pepper=settings.security.api_key_pepper,
             key_prefix=settings.security.key_prefix,
             operator_id=operator,
@@ -119,22 +127,18 @@ def invoke(key_plaintext: str, stream: bool = False) -> tuple[int, str]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 - 固定 localhost 联调地址
             return resp.status, resp.read().decode()[:400]
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:400]
 
 
 async def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--cleanup", action="store_true")
-    args = parser.parse_args()
-
     from app.config import get_settings
 
     settings = get_settings()
 
-    mock = subprocess.Popen(  # noqa: S603
+    mock = subprocess.Popen(  # noqa: S603,ASYNC220 - 同步拉起伴生 mock 进程，生命周期随脚本
         [sys.executable, "scripts/mock_upstream.py", str(MOCK_PORT)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

@@ -41,7 +41,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path.endswith("/models"):
-            self._json(200, {"object": "list", "data": [{"id": "mock-model-1", "object": "model", "created": 1, "owned_by": "mock"}]})
+            model_entry = {"id": "mock-model-1", "object": "model", "created": 1, "owned_by": "mock"}
+            self._json(200, {"object": "list", "data": [model_entry]})
         else:
             self._json(404, {"error": {"message": "not found"}})
 
@@ -74,7 +75,13 @@ class Handler(BaseHTTPRequestHandler):
                 "object": "chat.completion.chunk",
                 "created": int(time.time()),
                 "model": model,
-                "choices": [{"index": 0, "delta": {"content": piece, "role": "assistant" if i == 0 else None}, "finish_reason": None}],
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"content": piece, "role": "assistant" if i == 0 else None},
+                        "finish_reason": None,
+                    }
+                ],
             }
             if i == 0:
                 chunk["choices"][0]["delta"] = {"role": "assistant", "content": piece}

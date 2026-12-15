@@ -70,7 +70,12 @@ async def main() -> int:
         async with httpx.AsyncClient(base_url=args.base_url, timeout=30) as client:
             resp = await client.post(
                 "/v1/chat/completions",
-                headers={"Authorization": f"Bearer {args.key}", "X-GW-System": "crm", "X-GW-Module": "acceptance", "X-GW-User": "acceptance"},
+                headers={
+                    "Authorization": f"Bearer {args.key}",
+                    "X-GW-System": "crm",
+                    "X-GW-Module": "acceptance",
+                    "X-GW-User": "acceptance",
+                },
                 json={"model": "qwen-max", "messages": [{"role": "user", "content": "ping"}]},
             )
             passed = resp.status_code == 200

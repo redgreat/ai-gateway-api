@@ -282,7 +282,7 @@ def _emit_reject_log(
             status = "REJECTED_SOURCE"
         elif error_code == "KILLED":
             status = "REJECTED_KILL"
-        elif error_code == "RATE_LIMITED":
+        elif error_code in ("RATE_LIMITED", "MODEL_CIRCUIT_OPEN"):
             status = "REJECTED_LIMIT"
 
         identity = getattr(request.state, "gw_identity", None)

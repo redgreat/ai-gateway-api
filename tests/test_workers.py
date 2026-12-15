@@ -11,9 +11,9 @@ pytestmark = pytest.mark.realpg
 
 
 @pytest.fixture()
-async def worker_env(pg_dsn):
+async def worker_env(pg_dsn, monkeypatch):
     """worker 任务用 get_settings() 读环境；设置后跑迁移。"""
-    apply_test_env(pg_dsn)
+    apply_test_env(pg_dsn, monkeypatch)
     from app.config import reset_settings_cache
 
     reset_settings_cache()

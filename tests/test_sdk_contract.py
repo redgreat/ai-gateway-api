@@ -69,9 +69,8 @@ class LifespanContext:
 
 
 @pytest.fixture()
-async def contract_env(pg_dsn, fake_redis) -> AsyncIterator[dict]:
+async def contract_env(pg_dsn, fake_redis, monkeypatch) -> AsyncIterator[dict]:
     """同循环起真实应用 + 播种数据 + SDK 客户端。"""
-    import os
 
     # tests 非 package 不能 import conftest——环境注入在此复制一份（与 conftest.apply_test_env 同源）
     env = {
@@ -89,7 +88,7 @@ async def contract_env(pg_dsn, fake_redis) -> AsyncIterator[dict]:
         "AIGW_LOGGING__LEVEL": "WARNING",
     }
     for key, value in env.items():
-        os.environ[key] = value
+        monkeypatch.setenv(key, value)
 
     from app.api import deps
     from app.config import reset_settings_cache

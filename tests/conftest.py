@@ -143,6 +143,8 @@ ALL_WIDGETS = [
     "staff:view",
     "staff:edit",
     "log:view",
+    "price:view",
+    "price:edit",
 ]
 
 
@@ -160,7 +162,8 @@ TOKEN_URL = "https://ucs.test.local/oauth/token"  # noqa: S105 - 测试端点非
 MENUS_URL = "https://ucs.test.local/api/menus"
 
 
-def apply_test_env(dsn: str) -> None:
+def apply_test_env(dsn: str, monkeypatch: pytest.MonkeyPatch | None = None) -> None:
+    """注入测试环境变量。传 monkeypatch 时用它注册（测试结束自动还原，防跨测试泄漏）；否则直写 os.environ。"""
     env = {
         "AIGW_DATABASE__DSN": dsn,
         "AIGW_SECURITY__API_KEY_PEPPER": TEST_PEPPER,
@@ -179,7 +182,10 @@ def apply_test_env(dsn: str) -> None:
         "AIGW_OSS__KEY_PREFIX": "",
     }
     for key, value in env.items():
-        os.environ[key] = value
+        if monkeypatch is not None:
+            monkeypatch.setenv(key, value)
+        else:
+            os.environ[key] = value
 
 
 @pytest.fixture()
@@ -196,7 +202,7 @@ def fake_redis(monkeypatch):
 @pytest.fixture()
 async def app_client(pg_dsn, fake_redis, rsa_keys, monkeypatch):
     """完整应用：真迁移 + 真快照 + fakeredis。UCS/JWKS 用 respx mock。"""
-    apply_test_env(pg_dsn)
+    apply_test_env(pg_dsn, monkeypatch)
 
     import respx
 
@@ -308,8 +314,17 @@ async def gateway_env(app_client, pg_dsn):
         )
         await conn.commit()
 
-    # 等快照 NOTIFY 重载（去抖 200ms + 余量）
-    await asyncio.sleep(1.0)
+    # 等快照 NOTIFY 重载：轮询直到 Key 在快照可见（确定性，避免全量负载下固定 sleep 不够的偶发失败）
+    from app.crypto import hash_api_key
+
+    digest = hash_api_key(key["plaintext"], TEST_PEPPER)
+    store = app_client.app.state.aigw.snapshot
+    for _ in range(100):  # 最多 10s
+        if store.key_by_hash(digest) is not None:
+            break
+        await asyncio.sleep(0.1)
+    else:
+        raise TimeoutError("快照 10s 内未装载新种子数据")
     yield {
         "client": app_client,
         "dsn": pg_dsn,

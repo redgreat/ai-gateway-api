@@ -407,7 +407,20 @@ lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0
 
 制品库选型：**阿里云云效 Packages**（Maven 仓库已在用，`~/.m2/settings.xml` 的 `repo-snapshot`/`repo-release` 同企业实例下新建 PyPI 仓库即可；不自建）。
 
-**仓库准备**（一次性，控制台操作）：云效 Packages → 新建制品仓库 → 类型 **PyPI**。对齐 Maven release/snapshot 语义，**建议建两个仓**：`lunz-pypi-snapshot`（开发/联调消费）与 `lunz-pypi-release`（生产消费）；只建一个也行（脚本兼容单仓模式）。记录各仓「仓库指南」里的推送端点和访问令牌（只显示一次）。
+**仓库**（已建好，2026-12 实测可用）：云效 Packages → PyPI 类型，`repo-snapshot` / `repo-release` 两仓，推送端点 `https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-*`。
+
+**版本不可覆盖**：云效 PyPI 仓对同版本号**禁止重复上传**（返回 `409 version conflict`），snapshot 仓同样如此。迭代开发版必须递增 `.devN`（`0.1.0.dev0` → `dev1`…）；确需重发同版本只能在控制台删除后重传。
+
+**自动发布（CI 标签触发，已就绪）**：两仓各有 `.gitlab-ci.yml`，推送标签即触发对应包发布：
+
+```bash
+cd lunz-python-commons
+git tag lunz-db-v0.1.0.dev1 && git push origin lunz-db-v0.1.0.dev1   # 只发 lunz-db
+cd ../ai-gateway-sdk
+git tag ai-gateway-sdk-v0.1.0.dev1 && git push origin ai-gateway-sdk-v0.1.0.dev1
+```
+
+CI 凭据在 GitLab 项目 **Settings → CI/CD → Variables** 配置 Masked 变量 `LUNZ_PYPI_USERNAME` / `LUNZ_PYPI_PASSWORD`；仓库地址写在各仓 `.gitlab-ci.yml` 的 `variables` 里（非密信息）。
 
 **发布脚本**（已就绪）：
 

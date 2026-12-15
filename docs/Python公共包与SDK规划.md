@@ -1,6 +1,6 @@
 # Python 公共包与 SDK 规划
 
-> 2026-12-14 第三版（已评审）：C1~C4、P1~P5 全部抽成独立包，**本期做**，骨架已建（`lunz-python-commons`）；一期不发布到制品库，按 Git 标签引用（§6）；错误码自行维护一套（§2.5）；后台任务选定 **procrastinate**（§4.1）；迁移选定 **Alembic + 启动自动迁移**（§4.3）。  
+> 2026-12-14 第三版（已评审）：C1~C4、P1~P5 全部抽成独立包，**本期做**，骨架已建（`lunz-python-commons`）；分发走公司私有制品库（云效 Packages PyPI，§6.6），开发期仍按本地路径 editable 引用；错误码自行维护一套（§2.5）；后台任务选定 **procrastinate**（§4.1）；迁移选定 **Alembic + 启动自动迁移**（§4.3）。  
 > 目标：像 Java 侧 `lunz-kernel`、`usercenter-open-api` 等 jar 一样，把 Python 服务的通用能力封装为**独立 pip 包**，业务仓在 `pyproject.toml` / `requirements` 中直接引用。  
 > 同时规划业务系统 / 智能体对接 AI 网关的 SDK（`ai-gateway-sdk`，Python + Java），该 SDK 归属本网关系统维护。  
 > 来源盘点：`C:\github\CRM\sales-crm-api-service`（Java）、`C:\github\CRM\sales-crm-ai`（Python），只读参考。
@@ -399,9 +399,41 @@ lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0
 
 ### 6.5 后续发布（一期后再定）
 
-- 公共 PyPI 发布等于**开源**：`lunz-*` 中的用户中心对接、服务间签名等属于公司内部实现细节，**建议不发公网**，改为公司私有制品库（云效 Packages 已支持 PyPI 仓库，Maven 已在用）。
+- 公共 PyPI 发布等于**开源**：`lunz-*` 中的用户中心对接、服务间签名等属于公司内部实现细节，**建议不发公网**，改为公司私有制品库。
 - `ai-gateway-sdk` 若要给外部客户使用，可以考虑发公网 PyPI / Maven Central；发布前须：去除内部地址与默认值、确认许可证、完成安全评审、抢先注册包名。
 - 无论哪种发布方式，都要先在公共 PyPI 确认 / 占位 `lunz-*`、`ai-gateway-sdk` 名称，防依赖混淆。
+
+### 6.6 制品库发布（云效 Packages PyPI，已定）
+
+制品库选型：**阿里云云效 Packages**（Maven 仓库已在用，`~/.m2/settings.xml` 的 `repo-snapshot`/`repo-release` 同企业实例下新建 PyPI 仓库即可；不自建）。
+
+**仓库准备**（一次性，控制台操作）：云效 Packages → 新建制品仓库 → 类型 **PyPI** → 记录「仓库指南」里的推送端点（形如 `https://packages.aliyun.com/<id>/pypi/repo-xxx`）和访问令牌（只显示一次）。
+
+**发布脚本**（已就绪）：
+
+| 仓 | 脚本 | 覆盖包 |
+| --- | --- | --- |
+| `lunz-python-commons` | `scripts/publish.py` | 9 个 `lunz-*` 包（`--packages` 可选子集、`--dry-run`、`--skip-build`） |
+| `ai-gateway-sdk` | `scripts/publish.py` | `ai-gateway-sdk`（Python；`java/` 目前仅 README 占位，无 jar 需发） |
+
+环境变量契约（两脚本一致，凭据只走环境变量不进仓）：
+
+```bash
+export LUNZ_PYPI_URL="https://packages.aliyun.com/<id>/pypi/repo-xxx"   # 推送端点（不带 /simple/）
+export LUNZ_PYPI_PASSWORD="<仓库访问令牌>"                              # 控制台生成
+export LUNZ_PYPI_USERNAME="__token__"                                  # 默认值，一般不用改
+export LUNZ_PYPI_INDEX_URL="https://packages.aliyun.com/<id>/pypi/repo-xxx/simple/"  # 可选，上传前查重
+```
+
+```bash
+cd lunz-python-commons && uv run python scripts/publish.py --dry-run   # 先验证构建
+cd lunz-python-commons && uv run python scripts/publish.py             # 全量发布（wheel+sdist）
+cd ai-gateway-sdk && uv run python scripts/publish.py                  # SDK 发布
+```
+
+**消费侧**（镜像/CI）：`pip install --index-url "https://<user>:<pass>@packages.aliyun.com/<id>/pypi/repo-xxx/simple" lunz-core==0.1.0.dev0`；Dockerfile 凭据用 BuildKit secret 或 pip.conf 挂载，**不写进镜像层**。Jenkins 凭据单独配置（Username/Password 类型）。
+
+**Java 侧**：`ai-gateway-sdk/java` 待建时直接用现有 `repo-snapshot`/`repo-release` Maven 仓（凭据已在开发机 `~/.m2/settings.xml`；Jenkins 需把同一账号配为凭据）。
 
 ---
 
@@ -426,7 +458,7 @@ lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0
 | --- | --- | --- |
 | D1 | 纳入本期的包 | ✅ 已定：C1~C4、P1~P5 |
 | D2 | 公共包是否单独建仓 | ✅ 已定：单独 `lunz-python-commons`（§6.1），骨架已建；后续用户建仓挂 Git 后改 remote |
-| D3 | 一期是否发布制品库 | ✅ 已定：不发，Git 标签引用；之后再研究发布（§6.5 建议私有库优先） |
+| D3 | 一期是否发布制品库 | ✅ 已定：发公司私有库（云效 Packages PyPI），公网 PyPI 不发（§6.5/§6.6） |
 | D4 | `ai-gateway-sdk` 是否与网关同一 Git 组 / 同一发布节奏 | ✅ 已建仓骨架；主版本跟随网关协议版本 |
 | D5 | 错误码是否与 Java `lunz-kernel` 统一 | ✅ 已定：自行维护（§2.5），与 Java 通过适配器互通 |
 | D6 | 服务间签名头前缀沿用 `X-SAI-*` 还是改为通用 `X-LZ-*` | 包内可配置，默认保持 `X-SAI-*` 以兼容 CRM |

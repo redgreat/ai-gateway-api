@@ -4,9 +4,8 @@
 2. `uv export --no-emit-local --no-dev` 生成 requirements.lock
    （本地路径包不进 lock——它们在镜像里以上一步的 wheel 安装）。
 
-为什么这样设计：一期公共包不发制品库（见 Python公共包与SDK规划 §6），
-pyproject 里是本地路径 editable 引用，pip 在镜像构建上下文里找不到那些路径。
-GitLab 仓就绪后切 git 标签源，本脚本可退役。
+说明：lunz-* 已可发布到云效 Packages PyPI（见 lunz-python-commons/scripts/publish.py），
+待镜像切换为 index 安装后本脚本可退役；当前 wheels 方案仍是镜像构建的正式路径。
 
 用法：uv run python scripts/build_dist.py
 """

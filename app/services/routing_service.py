@@ -242,7 +242,9 @@ async def trial_calc(
     items = []
     metric_order = {"RPM": 0, "TPM": 1, "REQUESTS": 2, "TOKENS": 3, "COST": 4}
     for (metric, window_unit), rows in sorted(combos.items(), key=lambda kv: (metric_order.get(kv[0][0], 9), kv[0][1])):
-        effective = min(rows, key=lambda row: row["threshold"])
+        # 生效上限只在强制规则（REJECT/CIRCUIT_BREAK）上取最严；ALERT 只告警不约束调用
+        enforcing = [row for row in rows if row["action"] != "ALERT"]
+        effective = min(enforcing, key=lambda row: row["threshold"]) if enforcing else None
         items.append(
             {
                 "metric": metric,

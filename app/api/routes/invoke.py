@@ -181,11 +181,12 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         return _error_response(exc, request_id)
     except RateLimited as exc:
         _emit_reject_log(request, request_id, endpoint, started, exc, payload, headers, layer=exc.layer)
+        code = "MODEL_CIRCUIT_OPEN" if exc.action == "CIRCUIT_BREAK" else "RATE_LIMITED"
         body = {
             "error": {
-                "code": "RATE_LIMITED",
+                "code": code,
                 "message": str(exc),
-                "details": {"layer": exc.layer, "metric": exc.metric, "window": exc.window_unit},
+                "details": {"layer": exc.layer, "metric": exc.metric, "window": exc.window_unit, "action": exc.action},
                 "request_id": request_id,
             }
         }

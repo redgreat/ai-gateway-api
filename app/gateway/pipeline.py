@@ -29,12 +29,15 @@ from app.runtime.snapshot import SnapshotStore
 
 
 class RateLimited(Exception):
-    def __init__(self, layer: str, target_key: str, metric: str, *, window_unit: str = "") -> None:
+    def __init__(
+        self, layer: str, target_key: str, metric: str, *, window_unit: str = "", action: str = "REJECT"
+    ) -> None:
         super().__init__(f"超出限额：{layer} {metric}")
         self.layer = layer
         self.target_key = target_key
         self.metric = metric
         self.window_unit = window_unit
+        self.action = action
 
 
 def _apply_key_overrides(rules: list[dict[str, Any]], identity: KeyIdentity) -> list[dict[str, Any]]:
@@ -172,38 +175,65 @@ class GatewayPipeline:
         )
         rules = self.snapshot.rules_for(lookup)
         rules = _apply_key_overrides(rules, identity)
+        # 动作分组（req6）：ALERT 告警放行——计数照记、超限只记录不拒绝；REJECT/CIRCUIT_BREAK 强制
+        enforce_rules = [r for r in rules if (r.get("action") or "REJECT") != "ALERT"]
+        alert_rules = [r for r in rules if (r.get("action") or "REJECT") == "ALERT"]
+        rules = enforce_rules
+
+        def _raise(hit: dict[str, Any]) -> None:
+            raise RateLimited(
+                str(hit["layer"]),
+                str(hit["target_key"]),
+                str(hit["metric"]),
+                window_unit=str(hit.get("window_unit") or ""),
+                action=str(hit.get("action") or "REJECT"),
+            )
+
         try:
+            if alert_rules:
+                await self._check_alert_rules(alert_rules)
             allowed, hit = await self.limiter.check_and_consume(rules)
             if not allowed and hit is not None:
-                raise RateLimited(
-                    str(hit["layer"]),
-                    str(hit["target_key"]),
-                    str(hit["metric"]),
-                    window_unit=str(hit.get("window_unit") or ""),
-                )
+                _raise(hit)
             exceeded, hit = await self.limiter.token_usage_exceeded(rules, est_tokens=est_tokens)
             if exceeded and hit is not None:
-                raise RateLimited(
-                    str(hit["layer"]),
-                    str(hit["target_key"]),
-                    str(hit["metric"]),
-                    window_unit=str(hit.get("window_unit") or ""),
-                )
+                _raise(hit)
             # COST：费用在请求结束后累加、达到阈值后的下一个请求被拒（req6），准入只查当前不带估算
             exceeded, hit = await self.limiter.usage_exceeded(rules, metrics=("COST",), est=0)
             if exceeded and hit is not None:
-                raise RateLimited(
-                    str(hit["layer"]),
-                    str(hit["target_key"]),
-                    str(hit["metric"]),
-                    window_unit=str(hit.get("window_unit") or ""),
-                )
+                _raise(hit)
         except RateLimited:
             raise
         except Exception as exc:
             # Redis 故障：限额判定不可用，显式 503 不放行（技术文档 §5.6「不静默降级」）
             raise RateLimitUnavailable() from exc
         ctx.limit_rules = rules
+
+    async def _check_alert_rules(self, rules: list[dict[str, Any]]) -> None:
+        """ALERT 规则：计数照记（用量展示/试算需要），超限只记告警日志不拒绝。"""
+        import logging
+
+        log = logging.getLogger("aigw.ratelimit.alert")
+        allowed, hit = await self.limiter.check_and_consume(rules)
+        if not allowed and hit is not None:
+            log.warning(
+                "限流告警规则超限（放行）：%s %s %s>=%s/%s",
+                hit["layer"],
+                hit["target_key"],
+                hit["metric"],
+                hit["threshold"],
+                hit["window_unit"],
+            )
+        exceeded, hit = await self.limiter.usage_exceeded(rules, metrics=("TPM", "TOKENS", "COST"), est=0)
+        if exceeded and hit is not None:
+            log.warning(
+                "用量告警规则超限（放行）：%s %s %s>=%s/%s",
+                hit["layer"],
+                hit["target_key"],
+                hit["metric"],
+                hit["threshold"],
+                hit["window_unit"],
+            )
 
     async def mark_trace_retry(self, ctx: CallContext) -> None:
         """同 trace_id 非首次标记 is_retry（§5.4：SET NX TTL 10 分钟，只标记不拦截）。故障静默。"""

@@ -51,7 +51,9 @@ logging:
 #     data_ids: ["ai-gateway.yaml"]
 
 # OSS 对象存储（部署硬性配置，修改需重启；与 sys_settings 键不重叠）
-# provider=sts：公司 sre-open-api 签发 STS 临时凭证（内网推荐，凭证向 SRE 平台申请 app_code）
+# provider=sts：公司 sre-open-api 签发 STS 临时凭证（内网推荐）。
+#   注意：identity 侧 client_id/secret 是 sre-open-api 的平台服务账号（非本应用的 UCS client），
+#   应用级隔离在 app_code——向 SRE 平台为网关申请独立 app_code 及桶写权限授权（无授权上传会 403）。
 # provider=direct：长效 AK/SK 直连（独立阿里云账号/专有云时用）
 oss:
   enabled: false

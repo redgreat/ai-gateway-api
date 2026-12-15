@@ -56,6 +56,7 @@ async def list_keys(
     offset: int,
     limit: int,
     keyword: str = "",
+    key_type: str = "",
     bound_system_id: str = "",
     status: str = "",
 ) -> tuple[list[dict[str, Any]], int]:
@@ -66,6 +67,9 @@ async def list_keys(
         where += " AND (name ILIKE %s OR key_prefix ILIKE %s)"
         like = f"%{keyword}%"
         params += [like, like]
+    if key_type:
+        where += " AND key_type = %s"
+        params.append(key_type)
     if bound_system_id:
         where += " AND bound_system_id = %s"
         params.append(bound_system_id)

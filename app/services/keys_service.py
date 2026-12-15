@@ -48,11 +48,18 @@ async def list_keys(
     page: int,
     size: int,
     keyword: str = "",
+    key_type: str = "",
     bound_system_id: str = "",
     status: str = "",
 ) -> tuple[list[dict[str, Any]], int]:
     return await keys_repo.list_keys(
-        conn, offset=(page - 1) * size, limit=size, keyword=keyword, bound_system_id=bound_system_id, status=status
+        conn,
+        offset=(page - 1) * size,
+        limit=size,
+        keyword=keyword,
+        key_type=key_type,
+        bound_system_id=bound_system_id,
+        status=status,
     )
 
 

@@ -47,13 +47,14 @@ async def list_keys(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
     keyword: str = "",
+    key_type: str = "",
     bound_system_id: str = "",
     status: str = "",
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("apikey:view")),
 ):
     rows, total = await keys_service.list_keys(
-        conn, page=page, size=size, keyword=keyword, bound_system_id=bound_system_id, status=status
+        conn, page=page, size=size, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
     )
     return {"total": total, "page": page, "size": size, "items": rows}
 

@@ -49,5 +49,5 @@
 
 ## 提交
 
-- 说明用中文，`feat|fix|docs|refactor|chore: …`
+- 说明用中文，`feat|fix|docs|refactor|chore: …`；**禁止任何协作署名/工具尾部（Co-Authored-By、Generated with 等一律不加）——用户明确要求**
 - 不擅自发布、不 force push 受保护分支、不外发真实业务数据。

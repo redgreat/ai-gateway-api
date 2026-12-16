@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 LOG_COLS = (
     "id, created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no, "
@@ -39,7 +38,7 @@ def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("channel_id"),
         row.get("channel_model_id"),
         row.get("upstream_model"),
-        jb(row.get("attempts")),
+        jsonb(row.get("attempts")),
         row["endpoint"],
         row["is_stream"],
         row.get("system_code"),
@@ -50,8 +49,8 @@ def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("is_retry"),
         row.get("sdk_version"),
         row.get("client_ip"),
-        jb(row.get("attachments")),
-        jb(row.get("ext")),
+        jsonb(row.get("attachments")),
+        jsonb(row.get("ext")),
         row["status"],
         row.get("http_status"),
         row.get("error_code"),
@@ -84,12 +83,8 @@ async def insert_logs_batch(conn: DictConnection, rows: list[dict[str, Any]]) ->
     return count
 
 
-async def query_logs(
-    conn: DictConnection,
+def _logs_where(
     *,
-    limit: int = 50,
-    cursor_created_at: Any = None,
-    cursor_id: int | None = None,
     system_code: str = "",
     module: str = "",
     user_login: str = "",
@@ -103,13 +98,9 @@ async def query_logs(
     usage_source: str = "",
     time_from: Any = None,
     time_to: Any = None,
-) -> list[dict[str, Any]]:
-    """keyset 分页：按 (created_at, id) 倒序。cursor 为上一页最后一行的 (created_at, id)。"""
+) -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
-    if cursor_created_at is not None and cursor_id is not None:
-        where += " AND (created_at, id) < (%s, %s)"
-        params += [cursor_created_at, cursor_id]
     for column, value in (
         ("system_code", system_code),
         ("module", module),
@@ -132,11 +123,24 @@ async def query_logs(
     if time_to is not None:
         where += " AND created_at < %s"
         params.append(time_to)
+    return where, params
+
+
+async def query_logs(conn: DictConnection, *, offset: int = 0, limit: int = 50, **filters: Any) -> list[dict[str, Any]]:
+    """offset 分页：按 (created_at, id) 倒序。大表不带 count——总数走 count_logs 懒查。"""
+    where, params = _logs_where(**filters)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT {LOG_COLS} FROM model_call_logs {where} ORDER BY created_at DESC, id DESC LIMIT %s",
-        [*params, limit],
+        f"SELECT {LOG_COLS} FROM model_call_logs {where} ORDER BY created_at DESC, id DESC {page_sql}",
+        [*params, *page_params],
     )
     return list(await cur.fetchall())
+
+
+async def count_logs(conn: DictConnection, **filters: Any) -> int:
+    where, params = _logs_where(**filters)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM model_call_logs {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def find_by_request_id(conn: DictConnection, request_id: str) -> dict[str, Any] | None:

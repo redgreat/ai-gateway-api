@@ -7,12 +7,14 @@ from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
 from app.api.deps import current_user, db_conn
+from app.api.schemas.common import Count, Page
+from app.api.schemas.staff import Me, OperationLog
 from app.services import staff_service
 
 router = APIRouter()
 
 
-@router.get("/me")
+@router.get("/me", response_model=Me)
 async def me(user: CurrentUser = Depends(current_user)):
     return {
         "staff_id": user.staff_id,
@@ -23,7 +25,7 @@ async def me(user: CurrentUser = Depends(current_user)):
     }
 
 
-@router.get("/operation-logs")
+@router.get("/operation-logs", response_model=Page[OperationLog])
 async def operation_logs(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -33,7 +35,22 @@ async def operation_logs(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    rows, total = await staff_service.list_operation_logs(
+    rows = await staff_service.list_operation_logs(
         conn, page=page, size=size, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
     )
-    return {"total": total, "page": page, "size": size, "items": rows}
+    return {"page": page, "size": size, "items": rows}
+
+
+@router.get("/operation-logs/count", response_model=Count)
+async def count_operation_logs(
+    resource_type: str = "",
+    resource_id: str = "",
+    staff_id: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    return {
+        "total": await staff_service.count_operation_logs(
+            conn, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
+        )
+    }

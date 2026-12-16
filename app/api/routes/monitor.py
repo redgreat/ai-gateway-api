@@ -15,6 +15,7 @@ import psutil
 from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import get_state, require_widget
+from app.api.schemas.monitor import MonitorSnapshot
 from app.config import get_settings
 
 router = APIRouter()
@@ -52,7 +53,7 @@ def _snapshot_info(state: Any) -> dict[str, Any]:
     return dict(snap.stats())
 
 
-@router.get("/system", dependencies=[Depends(require_widget("setting:view"))])
+@router.get("/system", dependencies=[Depends(require_widget("setting:view"))], response_model=MonitorSnapshot)
 async def system_snapshot(request: Request) -> dict[str, Any]:
     state = get_state(request)
     settings = get_settings()

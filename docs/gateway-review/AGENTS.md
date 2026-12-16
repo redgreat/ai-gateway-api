@@ -48,6 +48,14 @@ chrome --headless --disable-gpu --screenshot=<out.png> --window-size=1440,1600 "
 
 浏览器预览工具不支持 `file://` 时需起静态服务器（如 `npx serve` 或 `node` 起 http-server）再测。新增/改动的页面须覆盖全部原型页的错误扫描，并对改动的交互（弹窗、筛选、角色切换）做实际走查。
 
+## 变更记录（changelogs）
+
+每次改动本目录内容（`prototype/`、`spec/`、`docs/` 的需求文档网页及其资产）后，必须在 `../changelogs/`（即仓内 `docs/changelogs/`）追加变更记录，与代码改动同批提交：
+
+- **每个小版本一个文件**：`V1.0.md`、`V1.1.md`……**现行版本为 V1.0**，记录写入当前版本文件；版本号由用户在发布时提升，不自行升版、不新建版本文件。
+- 每条记录：`## YYYY-MM-DD HH:mm` 二级标题（日期时间精确到分），其下用 `- ` 条目总结变更内容——改了哪些页面/规格/交互、为什么，按页面或模块分组。
+- 新记录追加在文件**顶部**（最新在最前，基线沉底）。
+
 ## Git 提交规范
 
 - 提交说明（commit message）必须使用中文。
@@ -60,7 +68,7 @@ chrome --headless --disable-gpu --screenshot=<out.png> --window-size=1440,1600 "
   - `chore`：脚本、配置、杂项
 - 第一行之后空一行，逐条列出各项明细，每条以 `- ` 开头，写清改动的页面或文件、改了什么、为什么。
 - 明细按页面或模块分组；同一页面的多处改动合并为一条。
-- 尾部保留 `Generated with [Devin]` 与 `Co-Authored-By` 两行。
+- **禁止任何协作署名/工具尾部（Co-Authored-By、Generated with 等一律不加）——用户明确要求**。
 
 示例：
 

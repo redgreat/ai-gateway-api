@@ -6,7 +6,6 @@ import json
 from collections.abc import AsyncIterator
 from typing import Any
 
-import httpx
 from fastapi import Depends, Request
 from lunz.core.errors import Unauthenticated
 from lunz.db.pool import DictConnection
@@ -41,8 +40,8 @@ _security_cache: UcsSecurity | None = None
 
 def build_ucs_security(settings: Settings, state: Any) -> UcsSecurity:
     """组装 UCS 安全链：JWKS 验签 + staff_id 解析 + widget 解析（Redis 缓存 5 分钟）。"""
-    jwks_client = httpx.AsyncClient(timeout=10.0)
-    jwks_cache = JwksCache(jwks_client, settings.ucs.jwks_url, cache_ttl=float(settings.ucs.jwks_cache_ttl))
+    # JWKS 拉取复用共享上游 client（长生命周期，统一超时/连接池）
+    jwks_cache = JwksCache(state.http_client, settings.ucs.jwks_url, cache_ttl=float(settings.ucs.jwks_cache_ttl))
     verifier = UcsTokenVerifier(jwks_cache, issuer=settings.ucs.issuer or "", leeway=30.0)
 
     async def staff_id_resolver(identity: UcsIdentity) -> str:
@@ -75,46 +74,6 @@ def build_ucs_security(settings: Settings, state: Any) -> UcsSecurity:
         return frozenset()
 
     return UcsSecurity(verifier, staff_id_resolver=staff_id_resolver, widgets_resolver=widgets_resolver)
-
-
-def _extract_widget_codes(menu_tree: Any) -> set[str]:
-    """从 UCS 菜单 JSON 提取已授权 widget id。
-
-    对齐 CRM `WidgetAuthorisation` 契约：递归 children/Children 与 data/Data 包裹层，
-    widgets/Widgets 数组里只收 `authorised` 为 true 的项，标识字段是 id/Id。
-    """
-    out: set[str] = set()
-
-    def _first(obj: dict[str, Any], *keys: str) -> Any:
-        for key in keys:
-            if key in obj:
-                return obj[key]
-        return None
-
-    def _collect(node: Any) -> None:
-        if isinstance(node, list):
-            for item in node:
-                _collect(item)
-            return
-        if not isinstance(node, dict):
-            return
-        widgets = _first(node, "widgets", "Widgets")
-        if isinstance(widgets, list):
-            for item in widgets:
-                if not isinstance(item, dict):
-                    continue
-                if _first(item, "authorised", "Authorised") is not True:
-                    continue
-                wid = _first(item, "id", "Id")
-                if isinstance(wid, str) and wid:
-                    out.add(wid)
-        _collect(_first(node, "children", "Children"))
-        data = _first(node, "data", "Data")
-        if data is not node:
-            _collect(data)
-
-    _collect(menu_tree)
-    return out
 
 
 async def get_security(request: Request) -> UcsSecurity:

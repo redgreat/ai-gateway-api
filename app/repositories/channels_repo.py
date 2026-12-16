@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 CHANNEL_COLS = (
     "id, name, protocol, base_url, secret_key_version, secret_fingerprint, admin_status, ever_activated, "
@@ -37,8 +36,8 @@ async def insert_channel(conn: DictConnection, values: dict[str, Any]) -> dict[s
             values.get("secret_key_version", 1),
             values["secret_fingerprint"],
             values.get("billing_mode"),
-            jb(values.get("timeout_config")),
-            jb(values.get("extra_headers")),
+            jsonb(values.get("timeout_config")),
+            jsonb(values.get("extra_headers")),
             values.get("remark"),
             values.get("created_by_id"),
         ),
@@ -52,15 +51,7 @@ async def find_channel(conn: DictConnection, channel_id: str, *, with_secret: bo
     return await cur.fetchone()
 
 
-async def list_channels(
-    conn: DictConnection,
-    *,
-    offset: int,
-    limit: int,
-    keyword: str = "",
-    admin_status: str = "",
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_channel_list 视图（已排除逻辑删除、附模型统计）
+def _list_where(keyword: str = "", admin_status: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
@@ -70,13 +61,31 @@ async def list_channels(
     if admin_status:
         where += " AND admin_status = %s"
         params.append(admin_status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_channel_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_channels(
+    conn: DictConnection,
+    *,
+    offset: int,
+    limit: int,
+    keyword: str = "",
+    admin_status: str = "",
+) -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_channel_list 视图（已排除逻辑删除、附模型统计）。不带 count——总数走 count_channels 懒查
+    where, params = _list_where(keyword, admin_status)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_channel_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_channel_list {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_channels(conn: DictConnection, *, keyword: str = "", admin_status: str = "") -> int:
+    where, params = _list_where(keyword, admin_status)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_channel_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_channel(
@@ -111,13 +120,13 @@ async def update_channel(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [channel_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE channels SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {CHANNEL_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def set_admin_status(
@@ -129,7 +138,7 @@ async def set_admin_status(
     *,
     ever_activated: bool | None = None,
 ) -> dict[str, Any] | None:
-    """条件流转：只有当前状态在 from_statuses 才更新（并发安全）。"""
+    """条件流转：只有当前状态在 from_statuses 才更新（并发安全）。不命中返回 None。"""
     ever = ", ever_activated = TRUE" if ever_activated else ""
     cur = await conn.execute(
         f"""UPDATE channels SET admin_status = %s, version = version + 1, updated_by_id = %s{ever}
@@ -174,7 +183,7 @@ async def insert_channel_model(conn: DictConnection, values: dict[str, Any]) -> 
             values["channel_id"],
             values["upstream_model"],
             values["modality"],
-            jb(values.get("capabilities") or {}),
+            jsonb(values.get("capabilities") or {}),
             values.get("context_window"),
             values.get("created_by_id"),
         ),
@@ -198,13 +207,13 @@ async def list_channel_models(conn: DictConnection, channel_id: str) -> list[dic
 async def set_channel_model_enabled(
     conn: DictConnection, model_id: str, enabled: bool, version: int, operator_id: str
 ) -> dict[str, Any] | None:
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE channel_models SET is_enabled = %s, version = version + 1, updated_by_id = %s
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {MODEL_COLS}""",
         (enabled, operator_id, model_id, version),
     )
-    return await cur.fetchone()
 
 
 async def update_channel_model(
@@ -223,13 +232,13 @@ async def update_channel_model(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [model_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE channel_models SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {MODEL_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def soft_delete_channel_model(conn: DictConnection, model_id: str, operator_id: str) -> bool:

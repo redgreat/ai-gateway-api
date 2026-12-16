@@ -10,6 +10,8 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.pricing import PriceOption, PricePolicyDetail, PricePolicyListItem
 from app.services import pricing_service
 
 router = APIRouter()
@@ -32,7 +34,7 @@ class VersionBody(BaseModel):
     version: int
 
 
-@router.get("")
+@router.get("", response_model=Page[PricePolicyListItem])
 async def list_policies(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -41,11 +43,21 @@ async def list_policies(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("price:view")),
 ):
-    rows, total = await pricing_service.list_policies(conn, page=page, size=size, keyword=keyword, status=status)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await pricing_service.list_policies(conn, page=page, size=size, keyword=keyword, status=status)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.get("/options")
+@router.get("/count", response_model=Count)
+async def count_policies(
+    keyword: str = "",
+    status: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("price:view")),
+):
+    return {"total": await pricing_service.count_policies(conn, keyword=keyword, status=status)}
+
+
+@router.get("/options", response_model=Items[PriceOption])
 async def published_options(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("model:view")),
@@ -54,7 +66,7 @@ async def published_options(
     return {"items": await pricing_service.list_published_options(conn)}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=PricePolicyDetail)
 async def create_policy(
     body: PolicyCreate,
     request: Request,
@@ -66,7 +78,7 @@ async def create_policy(
     )
 
 
-@router.get("/{policy_id}")
+@router.get("/{policy_id}", response_model=PricePolicyDetail)
 async def get_policy(
     policy_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -75,7 +87,7 @@ async def get_policy(
     return await pricing_service.get_policy(conn, policy_id)
 
 
-@router.put("/{policy_id}")
+@router.put("/{policy_id}", response_model=PricePolicyDetail)
 async def update_policy(
     policy_id: str,
     body: PolicyUpdate,
@@ -94,7 +106,7 @@ async def update_policy(
     )
 
 
-@router.post("/{policy_id}/publish")
+@router.post("/{policy_id}/publish", response_model=PricePolicyDetail)
 async def publish_policy(
     policy_id: str,
     body: VersionBody,
@@ -111,7 +123,7 @@ async def publish_policy(
     )
 
 
-@router.post("/{policy_id}/disable")
+@router.post("/{policy_id}/disable", response_model=PricePolicyDetail)
 async def disable_policy(
     policy_id: str,
     body: VersionBody,

@@ -47,8 +47,12 @@ async def create_rule(
 
 async def list_rules(
     conn: AsyncConnection, *, page: int, size: int, layer: str = "", target_key: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     return await routing_repo.list_rules(conn, offset=(page - 1) * size, limit=size, layer=layer, target_key=target_key)
+
+
+async def count_rules(conn: AsyncConnection, *, layer: str = "", target_key: str = "") -> int:
+    return await routing_repo.count_rules(conn, layer=layer, target_key=target_key)
 
 
 async def get_rule(conn: AsyncConnection, rule_id: str) -> dict[str, Any]:
@@ -132,10 +136,12 @@ async def create_kill(
     return row
 
 
-async def list_kills(
-    conn: AsyncConnection, *, page: int, size: int, status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+async def list_kills(conn: AsyncConnection, *, page: int, size: int, status: str = "") -> list[dict[str, Any]]:
     return await routing_repo.list_kills(conn, offset=(page - 1) * size, limit=size, status=status)
+
+
+async def count_kills(conn: AsyncConnection, *, status: str = "") -> int:
+    return await routing_repo.count_kills(conn, status=status)
 
 
 async def lift_kill(conn: AsyncConnection, kill_id: str, *, operator_id: str, request_id: str = "") -> dict[str, Any]:

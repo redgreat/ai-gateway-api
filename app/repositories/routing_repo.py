@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 RULE_COLS = (
     "id, layer, target, target_key, metric, window_unit, threshold, action, is_enabled, "
@@ -24,7 +23,7 @@ async def insert_rule(conn: DictConnection, values: dict[str, Any]) -> dict[str,
             RETURNING {RULE_COLS}""",
         (
             values["layer"],
-            jb(values["target"]),
+            jsonb(values["target"]),
             values["target_key"],
             values["metric"],
             values["window_unit"],
@@ -42,10 +41,7 @@ async def find_rule(conn: DictConnection, rule_id: str) -> dict[str, Any] | None
     return await cur.fetchone()
 
 
-async def list_rules(
-    conn: DictConnection, *, offset: int, limit: int, layer: str = "", target_key: str = ""
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_routing_rule_list 视图
+def _rules_where(layer: str = "", target_key: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if layer:
@@ -54,13 +50,26 @@ async def list_rules(
     if target_key:
         where += " AND target_key LIKE %s"
         params.append(f"{target_key}%")
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_rule_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_rules(
+    conn: DictConnection, *, offset: int, limit: int, layer: str = "", target_key: str = ""
+) -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_routing_rule_list 视图。不带 count——总数走 count_rules 懒查
+    where, params = _rules_where(layer, target_key)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_routing_rule_list {where} ORDER BY layer, target_key LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_routing_rule_list {where} ORDER BY layer, target_key {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_rules(conn: DictConnection, *, layer: str = "", target_key: str = "") -> int:
+    where, params = _rules_where(layer, target_key)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_rule_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_rule(
@@ -79,13 +88,13 @@ async def update_rule(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [rule_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE routing_rules SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {RULE_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def soft_delete_rule(conn: DictConnection, rule_id: str, operator_id: str) -> bool:
@@ -107,7 +116,7 @@ async def insert_kill(conn: DictConnection, values: dict[str, Any]) -> dict[str,
             RETURNING {KILL_COLS}""",
         (
             values["layer"],
-            jb(values["target"]),
+            jsonb(values["target"]),
             values["target_key"],
             values["reason"],
             values.get("expires_at"),
@@ -122,21 +131,29 @@ async def find_kill(conn: DictConnection, kill_id: str) -> dict[str, Any] | None
     return await cur.fetchone()
 
 
-async def list_kills(
-    conn: DictConnection, *, offset: int, limit: int, status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+def _kills_where(status: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_kill_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_kills(conn: DictConnection, *, offset: int, limit: int, status: str = "") -> list[dict[str, Any]]:
+    where, params = _kills_where(status)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_routing_kill_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_routing_kill_list {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_kills(conn: DictConnection, *, status: str = "") -> int:
+    where, params = _kills_where(status)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_routing_kill_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def lift_kill(conn: DictConnection, kill_id: str, operator_id: str) -> dict[str, Any] | None:

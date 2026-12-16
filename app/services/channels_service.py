@@ -7,13 +7,13 @@ from typing import Any
 
 import httpx
 from lunz.core.errors import BadRequest, Conflict, NotFound
+from lunz.db import jsonb
 from psycopg import AsyncConnection
 
 from app.crypto import decrypt_secret, encrypt_secret, secret_fingerprint
 from app.domain.enums import ChannelAdminStatus
 from app.domain.statemachines import channel_deletable, check_channel_transition
 from app.errors import ChannelNotVerified
-from app.persistence.sqlutil import jb
 from app.repositories import admin_logs_repo, channels_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -59,10 +59,14 @@ async def create_channel(
 
 async def list_channels(
     conn: AsyncConnection, *, page: int, size: int, keyword: str = "", admin_status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     return await channels_repo.list_channels(
         conn, offset=(page - 1) * size, limit=size, keyword=keyword, admin_status=admin_status
     )
+
+
+async def count_channels(conn: AsyncConnection, *, keyword: str = "", admin_status: str = "") -> int:
+    return await channels_repo.count_channels(conn, keyword=keyword, admin_status=admin_status)
 
 
 async def get_channel(conn: AsyncConnection, channel_id: str) -> dict[str, Any]:
@@ -91,7 +95,7 @@ async def update_channel(
         if key in changes:
             value = changes[key]
             updates[key] = (
-                jb(dict(value)) if key in ("timeout_config", "extra_headers") and value is not None else value
+                jsonb(dict(value)) if key in ("timeout_config", "extra_headers") and value is not None else value
             )
     secret_changed = False
     if changes.get("secret"):

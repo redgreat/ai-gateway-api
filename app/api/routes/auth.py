@@ -11,6 +11,7 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, get_settings, get_state
+from app.api.schemas.auth import LoginResult, TokenPair
 from app.config import Settings
 from app.services import auth_service
 
@@ -37,7 +38,7 @@ def build_ucs_client(settings: Settings, http_client: Any) -> UcsClient:
     )
 
 
-@router.post("/login")
+@router.post("/login", response_model=LoginResult)
 async def login(body: LoginBody, request: Request, conn: AsyncConnection = Depends(db_conn)):
     settings = get_settings()
     state = get_state(request)
@@ -47,7 +48,7 @@ async def login(body: LoginBody, request: Request, conn: AsyncConnection = Depen
     return result
 
 
-@router.post("/refreshToken")
+@router.post("/refreshToken", response_model=TokenPair)
 async def refresh_token(body: RefreshBody, request: Request):
     settings = get_settings()
     state = get_state(request)

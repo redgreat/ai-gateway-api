@@ -13,8 +13,9 @@
 //   2. 凭据：Username with password，ID = GFSAliyunImageRegistry；
 //   3. 镜像：registry.cn-hangzhou.aliyuncs.com/<命名空间>/<仓库名>:<tag>；
 //   4. 下游 job ../redeploy-pipeline 已存在；
-//   5. Prepare Wheels / Test 两 stage 在 python 容器内执行：依赖旁签出 lunz-python-commons
-//      （pyproject 本地路径包）——TODO: 迁 GitLab 后填真实仓地址与凭据；
+//   5. Prepare Wheels / Test 两 stage 在 python 容器内执行：lunz-* 依赖全部经云效制品库
+//      解析（pyproject [[tool.uv.index]] lunz-snapshot），凭证用 Jenkins 凭据 LUNZ_PYPI 注入
+//      UV_INDEX_LUNZ_SNAPSHOT_USERNAME/PASSWORD，不落盘、不进镜像；
 //      pytest 含 tests/test_db_comments.py 数据库对象备注强制规则；
 //   6. k8s 清单与 Secret 由运维维护。
 pipeline {
@@ -90,13 +91,12 @@ pipeline {
         stage('Prepare Wheels') {
             steps {
                 script {
-                    // lunz-* wheel 从云效制品库下载（凭据不进镜像构建，避免 docker history 泄漏）。
+                    // lunz-* wheel 按 uv.lock 钉版从云效制品库下载（凭据不进镜像构建，避免 docker history 泄漏）。
                     // 需在 Jenkins 凭据中添加 Username with password，ID = LUNZ_PYPI（云效 PyPI 仓账号）。
-                    // LUNZ_VERSION 环境变量钉版，dev/预发布自动路由 snapshot 仓、正式版路由 release 仓。
                     withCredentials([usernamePassword(credentialsId: 'LUNZ_PYPI',
                                                       usernameVariable: 'LUNZ_PYPI_USERNAME',
                                                       passwordVariable: 'LUNZ_PYPI_PASSWORD')]) {
-                        docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD -e LUNZ_VERSION') {
+                        docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD') {
                             sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
                         }
                     }
@@ -109,15 +109,13 @@ pipeline {
                 script {
                     // pytest 全量：真实 PG 由 pgserver 嵌入式提供，无需外部服务；
                     // 数据库对象备注强制规则（test_db_comments.py）在此拦截漏注释的迁移。
-                    // uv sync 解析 pyproject 的 ../lunz-python-commons 路径引用，需旁签出 dev 分支；
-                    // TODO: credentialsId 待 Jenkins 添加 GitLab 只读凭据后填入。
-                    dir('../lunz-python-commons') {
-                        git branch: 'dev',
-                            url: 'https://gitlab.lunz.cn/AIGW/lunz-python-commons.git'// ,
-                            // credentialsId: 'TODO-GITLAB-CRED'
-                    }
-                    docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache') {
-                        sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && uv sync --frozen && uv run python -m pytest tests/ -q'
+                    // lunz-* 经云效制品库解析，凭证经 UV_INDEX_LUNZ_SNAPSHOT_* 注入。
+                    withCredentials([usernamePassword(credentialsId: 'LUNZ_PYPI',
+                                                      usernameVariable: 'UV_INDEX_LUNZ_SNAPSHOT_USERNAME',
+                                                      passwordVariable: 'UV_INDEX_LUNZ_SNAPSHOT_PASSWORD')]) {
+                        docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e UV_INDEX_LUNZ_SNAPSHOT_USERNAME -e UV_INDEX_LUNZ_SNAPSHOT_PASSWORD') {
+                            sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && uv sync --frozen && uv run python -m pytest tests/ -q'
+                        }
                     }
                 }
             }

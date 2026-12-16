@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import httpx
+from lunz.http import create_client
 
 from app.config import get_settings
 from app.crypto import decode_master_key, decrypt_secret
@@ -23,7 +23,8 @@ async def run_probe() -> dict[str, int]:
                 "SELECT id, base_url, secret_ciphertext, secret_key_version FROM channels WHERE deleted IS FALSE AND admin_status = 'ACTIVE'"
             )
             rows = list(await cur.fetchall())
-        async with httpx.AsyncClient(timeout=timeout_ms / 1000) as client:
+        client = create_client(timeout_read=timeout_ms / 1000, timeout_connect=min(3.0, timeout_ms / 1000))
+        try:
             for row in rows:
                 stats["total"] += 1
                 try:
@@ -42,6 +43,8 @@ async def run_probe() -> dict[str, int]:
                 stats["ok" if ok else "failed"] += 1
                 async with pool.connection() as conn, conn.transaction():
                     await channels_repo.record_test_result(conn, str(row["id"]), ok=ok, error=error)
+        finally:
+            await client.aclose()
     finally:
         await pool.close()
     return stats

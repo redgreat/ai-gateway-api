@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, Response
 from lunz.core.errors import Unauthenticated, ValidationFailed
 
 from app.api.deps import get_security, get_state, require_widget
+from app.api.schemas.auth import UcsMeta
 from app.config import get_settings
 
 logger = logging.getLogger("aigw.ucsproxy")
@@ -43,7 +44,7 @@ def _ucs_application_id(menus_url: str) -> str:
     return menus_url.rstrip("/").rsplit("/", 1)[-1] if menus_url else ""
 
 
-@router.get("/ucs-meta", dependencies=[Depends(require_widget("staff:view"))])
+@router.get("/ucs-meta", dependencies=[Depends(require_widget("staff:view"))], response_model=UcsMeta)
 async def ucs_meta() -> dict[str, str]:
     """前端角色管理页需要应用注册 ID 拼角色列表路径。非敏感（CRM 同样公开在 window.configs）。"""
     settings = get_settings()

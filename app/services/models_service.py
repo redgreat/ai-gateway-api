@@ -50,8 +50,12 @@ async def create_alias(
 
 async def list_aliases(
     conn: AsyncConnection, *, page: int, size: int, keyword: str = "", status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     return await models_repo.list_aliases(conn, offset=(page - 1) * size, limit=size, keyword=keyword, status=status)
+
+
+async def count_aliases(conn: AsyncConnection, *, keyword: str = "", status: str = "") -> int:
+    return await models_repo.count_aliases(conn, keyword=keyword, status=status)
 
 
 async def get_alias(conn: AsyncConnection, alias_id: str) -> dict[str, Any]:

@@ -172,7 +172,7 @@ class TestExtractWidgetCodes:
     """UCS 菜单 widget 提取：镜像 CRM WidgetAuthorisationTest 参考用例。"""
 
     def test_authorised_widget_is_accepted(self) -> None:
-        from app.api.deps import _extract_widget_codes
+        from lunz.ucs import authorised_widget_ids as _extract_widget_codes
 
         menu = [
             {
@@ -187,13 +187,13 @@ class TestExtractWidgetCodes:
         assert codes == {"channel:edit", "model:view"}
 
     def test_data_wrapper_and_case_variants(self) -> None:
-        from app.api.deps import _extract_widget_codes
+        from lunz.ucs import authorised_widget_ids as _extract_widget_codes
 
         menu = {"data": [{"Widgets": [{"Id": "price:view", "Authorised": True}]}]}
         assert _extract_widget_codes(menu) == {"price:view"}
 
     def test_unauthorised_and_missing_id_excluded(self) -> None:
-        from app.api.deps import _extract_widget_codes
+        from lunz.ucs import authorised_widget_ids as _extract_widget_codes
 
         menu = [
             {
@@ -208,7 +208,7 @@ class TestExtractWidgetCodes:
         assert _extract_widget_codes(menu) == set()
 
     def test_empty_and_non_object_input(self) -> None:
-        from app.api.deps import _extract_widget_codes
+        from lunz.ucs import authorised_widget_ids as _extract_widget_codes
 
         assert _extract_widget_codes(None) == set()
         assert _extract_widget_codes([]) == set()

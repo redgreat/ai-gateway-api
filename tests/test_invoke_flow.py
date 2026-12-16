@@ -197,8 +197,8 @@ class TestAdminApi:
         resp = client.get("/ready")
         assert resp.status_code == 200
         body = resp.json()
-        assert body["checks"]["postgres"] == "ok"
-        assert body["checks"]["snapshot"] == "ok"
+        assert body["probes"]["postgres"] is True
+        assert body["probes"]["snapshot"] is True
 
 
 class TestGatewayContractFixes:

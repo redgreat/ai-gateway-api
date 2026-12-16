@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 POLICY_COLS = (
     "id, name, status, current_version_id, remark, version, created_at, created_by_id, updated_at, updated_by_id"
@@ -35,9 +34,7 @@ async def find_policy_by_name(conn: DictConnection, name: str) -> dict[str, Any]
     return await cur.fetchone()
 
 
-async def list_policies(
-    conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+def _list_where(keyword: str = "", status: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"  # 视图已排除逻辑删除
     params: list[Any] = []
     if keyword:
@@ -46,13 +43,25 @@ async def list_policies(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_price_policy_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_policies(
+    conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
+) -> list[dict[str, Any]]:
+    where, params = _list_where(keyword, status)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_price_policy_list {where} ORDER BY created_at DESC LIMIT %s OFFSET %s",
-        (*params, limit, offset),
+        f"SELECT * FROM v_price_policy_list {where} ORDER BY created_at DESC {page_sql}",
+        (*params, *page_params),
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_policies(conn: DictConnection, *, keyword: str = "", status: str = "") -> int:
+    where, params = _list_where(keyword, status)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_price_policy_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_policy(
@@ -72,20 +81,20 @@ async def update_policy(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [policy_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE price_policies SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {POLICY_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def insert_version(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
     cur = await conn.execute(
         f"""INSERT INTO price_policy_versions (policy_id, version_no, periods, created_by_id)
             VALUES (%s, %s, %s, %s) RETURNING {VERSION_COLS}""",
-        (values["policy_id"], values["version_no"], jb(values["periods"]), values.get("created_by_id")),
+        (values["policy_id"], values["version_no"], jsonb(values["periods"]), values.get("created_by_id")),
     )
     return await cur.fetchone()
 

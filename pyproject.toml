@@ -29,7 +29,7 @@ dependencies = [
     # 可观测 / 工具
     "prometheus-client>=0.21,<1",
     "uuid-utils>=0.10,<2",
-    # lunz 公共包（本地路径；镜像构建时按 Git 标签，见公共包文档 §6.4）
+    # lunz 公共包（云效制品库 snapshot 仓导入，见下方 [[tool.uv.index]] 与 [tool.uv.sources]）
     "lunz-core>=0.1.0.dev0,<0.2",
     "lunz-config>=0.1.0.dev0,<0.2",
     "lunz-logging>=0.1.0.dev0,<0.2",
@@ -113,15 +113,23 @@ build-backend = "setuptools.build_meta"
 
 [tool.uv]
 exclude-newer = "7 days"
+# lunz 一方包与网关 SDK 由公司 CI 发布到云效制品库，不适用第三方供应链 7 天隔离期
+exclude-newer-package = { lunz-core = false, lunz-config = false, lunz-logging = false, lunz-http = false, lunz-fastapi = false, lunz-db = false, lunz-ucs = false, lunz-signing = false, lunz-files = false, ai-gateway-sdk = false }
+
+# 云效 Packages PyPI（snapshot 仓，dev/a/b/rc 版本）。凭证不进仓库：
+# UV_INDEX_LUNZ_SNAPSHOT_USERNAME（默认 __token__）/ UV_INDEX_LUNZ_SNAPSHOT_PASSWORD（云效访问令牌）
+[[tool.uv.index]]
+name = "lunz-snapshot"
+url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot"
 
 [tool.uv.sources]
-lunz-core = { path = "../lunz-python-commons/packages/lunz-core", editable = true }
-lunz-config = { path = "../lunz-python-commons/packages/lunz-config", editable = true }
-lunz-logging = { path = "../lunz-python-commons/packages/lunz-logging", editable = true }
-lunz-http = { path = "../lunz-python-commons/packages/lunz-http", editable = true }
-lunz-fastapi = { path = "../lunz-python-commons/packages/lunz-fastapi", editable = true }
-lunz-db = { path = "../lunz-python-commons/packages/lunz-db", editable = true }
-lunz-ucs = { path = "../lunz-python-commons/packages/lunz-ucs", editable = true }
-lunz-signing = { path = "../lunz-python-commons/packages/lunz-signing", editable = true }
-lunz-files = { path = "../lunz-python-commons/packages/lunz-files", editable = true }
-ai-gateway-sdk = { path = "../ai-gateway-sdk/python", editable = true }
+lunz-core = { index = "lunz-snapshot" }
+lunz-config = { index = "lunz-snapshot" }
+lunz-logging = { index = "lunz-snapshot" }
+lunz-http = { index = "lunz-snapshot" }
+lunz-fastapi = { index = "lunz-snapshot" }
+lunz-db = { index = "lunz-snapshot" }
+lunz-ucs = { index = "lunz-snapshot" }
+lunz-signing = { index = "lunz-snapshot" }
+lunz-files = { index = "lunz-snapshot" }
+ai-gateway-sdk = { index = "lunz-snapshot" }

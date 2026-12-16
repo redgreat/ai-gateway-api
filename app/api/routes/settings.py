@@ -14,6 +14,7 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.settings import Setting, SettingList
 from app.crypto import decode_master_key
 from app.services import settings_service
 
@@ -37,7 +38,7 @@ def _master_key(request: Request) -> bytes:
     return decode_master_key(request.app.state.aigw.settings.security.channel_secret_key)
 
 
-@router.get("")
+@router.get("", response_model=SettingList)
 async def list_settings(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("setting:view")),
@@ -46,7 +47,7 @@ async def list_settings(
     return {"total": len(items), "items": items}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=Setting)
 async def create_setting(
     body: SettingCreate,
     request: Request,
@@ -68,7 +69,7 @@ async def create_setting(
     return row
 
 
-@router.put("/{setting_key}")
+@router.put("/{setting_key}", response_model=Setting)
 async def put_setting(
     setting_key: str,
     body: SettingPut,

@@ -8,15 +8,12 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.systems import RequiredFields, System, SystemListItem, SystemModule
 from app.domain.enums import AccessMode
 from app.services import systems_service
 
 router = APIRouter()
-
-
-class RequiredFields(BaseModel):
-    module: bool = True
-    user: bool = True
 
 
 class SystemCreate(BaseModel):
@@ -47,7 +44,7 @@ class ModuleRegisterBody(BaseModel):
     registered: bool = True
 
 
-@router.get("")
+@router.get("", response_model=Page[SystemListItem])
 async def list_systems(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -55,11 +52,21 @@ async def list_systems(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("system:view")),
 ):
-    rows, total = await systems_service.list_systems(conn, page=page, size=size, keyword=keyword)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await systems_service.list_systems(conn, page=page, size=size, keyword=keyword)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("", status_code=201)
+@router.get("/count", response_model=Count)
+async def count_systems(
+    keyword: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:view")),
+):
+    # 大表 count 昂贵，总数懒查：前端翻页交互或点总数按钮时才调
+    return {"total": await systems_service.count_systems(conn, keyword=keyword)}
+
+
+@router.post("", status_code=201, response_model=System)
 async def create_system(
     body: SystemCreate,
     request: Request,
@@ -73,7 +80,7 @@ async def create_system(
     )
 
 
-@router.get("/modules")
+@router.get("/modules", response_model=Items[SystemModule])
 async def list_modules(
     system_code: str = "",
     conn: AsyncConnection = Depends(db_conn),
@@ -82,7 +89,7 @@ async def list_modules(
     return {"items": await systems_service.list_modules(conn, system_code)}
 
 
-@router.post("/modules/{module_id}/register")
+@router.post("/modules/{module_id}/register", response_model=SystemModule)
 async def register_module(
     module_id: str,
     body: ModuleRegisterBody,
@@ -92,7 +99,7 @@ async def register_module(
     return await systems_service.set_module_registered(conn, module_id, registered=body.registered)
 
 
-@router.get("/{system_id}")
+@router.get("/{system_id}", response_model=System)
 async def get_system(
     system_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -101,7 +108,7 @@ async def get_system(
     return await systems_service.get_system(conn, system_id)
 
 
-@router.put("/{system_id}")
+@router.put("/{system_id}", response_model=System)
 async def update_system(
     system_id: str,
     body: SystemUpdate,
@@ -122,7 +129,7 @@ async def update_system(
     )
 
 
-@router.post("/{system_id}/enable")
+@router.post("/{system_id}/enable", response_model=System)
 async def enable_system(
     system_id: str,
     body: StatusBody,
@@ -140,7 +147,7 @@ async def enable_system(
     )
 
 
-@router.post("/{system_id}/disable")
+@router.post("/{system_id}/disable", response_model=System)
 async def disable_system(
     system_id: str,
     body: StatusBody,

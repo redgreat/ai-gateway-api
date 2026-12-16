@@ -34,10 +34,12 @@ async def create_system(
     return row
 
 
-async def list_systems(
-    conn: AsyncConnection, *, page: int, size: int, keyword: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+async def list_systems(conn: AsyncConnection, *, page: int, size: int, keyword: str = "") -> list[dict[str, Any]]:
     return await systems_repo.list_systems(conn, offset=(page - 1) * size, limit=size, keyword=keyword)
+
+
+async def count_systems(conn: AsyncConnection, *, keyword: str = "") -> int:
+    return await systems_repo.count_systems(conn, keyword=keyword)
 
 
 async def get_system(conn: AsyncConnection, system_id: str) -> dict[str, Any]:

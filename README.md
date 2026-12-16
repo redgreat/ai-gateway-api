@@ -51,6 +51,6 @@ docker build -t ai-gateway-api .
 
 Jenkins Multibranch，规则对齐 CRM `sales-crm-ai`：`develop` → snapshot 测环境；标签 `v*-pro` → 正式。基础镜像用华为云 SWR（lunz-devops/python）。
 
-## 一期范围
+## 功能范围
 
-渠道、模型、路由策略、系统对接、API Key、模型调用日志、账号与角色菜单（对接用户中心）。
+概览、渠道、模型、价格策略、路由策略、系统对接、API Key、模型调用日志、用户与角色（对接用户中心）、字典、系统设置、系统监控。

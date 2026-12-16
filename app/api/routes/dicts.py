@@ -8,6 +8,8 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import current_user, db_conn, require_widget
+from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.dicts import DictItem, DictOption, DictType, DictTypeListItem
 from app.services import dict_service
 
 router = APIRouter()
@@ -41,7 +43,7 @@ class ItemUpdate(BaseModel):
     remark: str | None = Field(default=None, max_length=500)
 
 
-@router.get("/dict-types")
+@router.get("/dict-types", response_model=Page[DictTypeListItem])
 async def list_types(
     page: int = Query(1, ge=1),
     size: int = Query(50, ge=1, le=200),
@@ -49,11 +51,20 @@ async def list_types(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("setting:view")),
 ):
-    rows, total = await dict_service.list_types(conn, page=page, size=size, keyword=keyword)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await dict_service.list_types(conn, page=page, size=size, keyword=keyword)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("/dict-types", status_code=201)
+@router.get("/dict-types/count", response_model=Count)
+async def count_types(
+    keyword: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("setting:view")),
+):
+    return {"total": await dict_service.count_types(conn, keyword=keyword)}
+
+
+@router.post("/dict-types", status_code=201, response_model=DictType)
 async def create_type(
     body: TypeCreate,
     request: Request,
@@ -65,7 +76,7 @@ async def create_type(
     )
 
 
-@router.put("/dict-types/{type_code}")
+@router.put("/dict-types/{type_code}", response_model=DictType)
 async def update_type(
     type_code: str,
     body: TypeUpdate,
@@ -84,7 +95,7 @@ async def update_type(
     )
 
 
-@router.get("/dict-types/{type_code}/items")
+@router.get("/dict-types/{type_code}/items", response_model=Items[DictItem])
 async def list_items(
     type_code: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -93,7 +104,7 @@ async def list_items(
     return {"items": await dict_service.list_items(conn, type_code)}
 
 
-@router.get("/dict-items/enabled")
+@router.get("/dict-items/enabled", response_model=Items[DictOption])
 async def list_enabled(
     type_code: str = Query(..., min_length=1),
     conn: AsyncConnection = Depends(db_conn),
@@ -103,7 +114,7 @@ async def list_enabled(
     return {"items": await dict_service.list_enabled_items(conn, type_code)}
 
 
-@router.post("/dict-types/{type_code}/items", status_code=201)
+@router.post("/dict-types/{type_code}/items", status_code=201, response_model=DictItem)
 async def create_item(
     type_code: str,
     body: ItemCreate,
@@ -120,7 +131,7 @@ async def create_item(
     )
 
 
-@router.put("/dict-items/{item_id}")
+@router.put("/dict-items/{item_id}", response_model=DictItem)
 async def update_item(
     item_id: str,
     body: ItemUpdate,

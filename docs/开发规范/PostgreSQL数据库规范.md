@@ -20,7 +20,7 @@
 | 人员 | 业务表只引用 `staff.id`；UCS 用户 id 只出现在 `identity_bindings` |
 | 命名 | 表复数 `snake_case`，无 `t_` / `biz_` / `basic_` 前缀（`sys_` 仅用于平台级元表：字典/设置/过程日志）；列 `snake_case`；视图 `v_`、函数 `fn_get<对象>by<入参>`、过程 `proc_`（§8） |
 | 注释 | **所有对象**必须有中文 `COMMENT`：表（含分区父子）、列、视图、**视图列**（不继承基表备注，需逐列写）、序列、函数/过程、约束含义不明显时的索引；枚举列在 COMMENT 中列出全部取值与含义。由 `tests/test_db_comments.py` 全量强制，漏一个即红 |
-| 敏感数据 | 上游密钥只存密文（`BYTEA`）+ 指纹；API Key 只存 HMAC 哈希 + 前缀；prompt / completion 不入一期任何表 |
+| 敏感数据 | 上游密钥只存密文（`BYTEA`）+ 指纹；API Key 只存 HMAC 哈希 + 前缀；prompt / completion 不入任何表 |
 
 ---
 
@@ -45,24 +45,24 @@ ALTER SEQUENCE channels_id_seq OWNED BY channels.id;
 
 ### 2.2 前缀登记（新增表先登记，禁止冲突）
 
-| 前缀 | 表 | 域 | 期 |
-| --- | --- | --- | --- |
-| OG | `organizations` | 身份 | 一期预留 |
-| ST | `staff` | 身份 | 一期 |
-| XB | `identity_bindings` | 身份 | 一期 |
-| SO | `staff_org_rels` | 身份 | 一期预留 |
-| CH | `channels` | 渠道 | 一期 |
-| CM | `channel_models` | 渠道（上游模型清单） | 一期 |
-| MA | `model_aliases` | 模型 | 一期 |
-| MR | `model_upstream_routes` | 模型（编辑态候选） | 一期 |
-| MV | `model_alias_revisions` | 模型（发布修订） | 一期 |
-| RR | `routing_rules` | 路由 | 一期 |
-| RK | `routing_kills` | 路由 | 一期 |
-| IS | `integrated_systems` | 系统对接 | 一期 |
-| SM | `system_modules` | 系统对接（模块统计） | 一期可选 |
-| AK | `api_keys` | API Key | 一期 |
-| OL | `admin_operation_logs` | 审计 | 一期（待技术文档 Q4 确认） |
-| — | `model_call_logs` | 调用日志 | 一期，BIGINT 主键 |
+| 前缀 | 表 | 域 |
+| --- | --- | --- |
+| OG | `organizations` | 身份 |
+| ST | `staff` | 身份 |
+| XB | `identity_bindings` | 身份 |
+| SO | `staff_org_rels` | 身份 |
+| CH | `channels` | 渠道 |
+| CM | `channel_models` | 渠道（上游模型清单） |
+| MA | `model_aliases` | 模型 |
+| MR | `model_upstream_routes` | 模型（编辑态候选） |
+| MV | `model_alias_revisions` | 模型（发布修订） |
+| RR | `routing_rules` | 路由 |
+| RK | `routing_kills` | 路由 |
+| IS | `integrated_systems` | 系统对接 |
+| SM | `system_modules` | 系统对接（模块统计） |
+| AK | `api_keys` | API Key |
+| OL | `admin_operation_logs` | 审计 |
+| — | `model_call_logs` | 调用日志 |
 
 ### 2.3 日志 / 事件表主键
 
@@ -89,7 +89,7 @@ PRIMARY KEY (id, created_at)
 | 枚举 | `VARCHAR(16~32)` + `CHECK (col IN (...))`，大写下划线 | **不用** PG `ENUM` 类型（加值需 DDL 且不可删值） |
 | 布尔 | `BOOLEAN NOT NULL DEFAULT ...` | 命名 `is_xxx` / `deleted` |
 | 计数 / Token | `BIGINT` | |
-| 金额 | `NUMERIC(20,6)` + `currency CHAR(3) DEFAULT 'CNY'` | 二期价格 / 费用；禁止 `float` / `money` |
+| 金额 | `NUMERIC(20,6)` + `currency CHAR(3) DEFAULT 'CNY'` | 价格 / 费用；禁止 `float` / `money` |
 | 阈值 | `NUMERIC(20,4)` | 限流阈值兼容次数与金额 |
 | 时长 | `INTEGER`，列名带单位 | `latency_ms`、`ttft_ms` |
 | 半结构化 | `JSONB` | 仅限：快照、扩展字段、契约配置、能力集；需要过滤 / 关联 / 统计的字段必须拆列 |
@@ -157,7 +157,7 @@ END $$ LANGUAGE plpgsql;
 
 ---
 
-## 6. 一期表设计（评审基线）
+## 6. 表设计（评审基线）
 
 > 以下省略 §4.1 公共列，只列业务列。「→」表示逻辑指向。
 
@@ -182,7 +182,7 @@ END $$ LANGUAGE plpgsql;
 | external_login | VARCHAR(64) | UCS 登录名快照 |
 | last_synced_at | TIMESTAMPTZ | |
 
-`organizations` / `staff_org_rels` 结构与 CRM 同构，一期可只建表不同步。
+`organizations` / `staff_org_rels` 结构与 CRM 同构，可只建表不同步。
 
 ### 6.2 渠道域
 
@@ -215,7 +215,7 @@ END $$ LANGUAGE plpgsql;
 | context_window | INTEGER | 上下文长度 |
 | is_enabled | BOOLEAN NOT NULL DEFAULT TRUE | 停用规则同渠道 |
 
-运行状态（健康 / 降级 / 熔断）在 Redis，不落此表；探测历史二期按需建表。
+运行状态（健康 / 降级 / 熔断）在 Redis，不落此表；探测历史按需建表。
 
 ### 6.3 模型域
 
@@ -230,7 +230,7 @@ END $$ LANGUAGE plpgsql;
 | status | VARCHAR(16) NOT NULL DEFAULT 'DRAFT' | `DRAFT` 草稿 / `PUBLISHED` 已发布 / `DISABLED` 已停用 |
 | current_revision_id | CHAR(12) | → model_alias_revisions.id；运行时以此为准 |
 | published_at | TIMESTAMPTZ | 最近发布 |
-| price_policy_id | CHAR(12) | 二期价格策略，一期为空 |
+| price_policy_id | CHAR(12) | 价格策略，可空 |
 
 **`model_upstream_routes`（MR）候选线路（编辑态）**
 
@@ -305,7 +305,7 @@ END $$ LANGUAGE plpgsql;
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | name | VARCHAR(64) NOT NULL | |
-| key_type | VARCHAR(16) NOT NULL | `MODEL` 模型转发 / `INTERNAL_SERVICE` 内部服务（二期 MCP） |
+| key_type | VARCHAR(16) NOT NULL | `MODEL` 模型转发 / `INTERNAL_SERVICE` 内部服务（MCP） |
 | owner_type | VARCHAR(16) NOT NULL DEFAULT 'SYSTEM' | `SYSTEM` / `PERSONAL` / `CUSTOMER`（Q1/Q2 待定，先建列） |
 | bound_system_id | CHAR(12) | → integrated_systems.id，可空 |
 | bound_staff_id | CHAR(12) | → staff.id，个人 Key 必填 |
@@ -377,7 +377,7 @@ END $$ LANGUAGE plpgsql;
 
 - 目录：`db/migrations/`（`alembic.ini`、`env.py`、`versions/`）。`env.py` 复用 `lunz.db` 的标准配置。
 - 命名：`alembic revision --rev-id 0001 -m "identity_and_common"` → `versions/0001_identity_and_common.py`；`rev-id` 四位递增，只增不改。
-- 一个文件一个主题。一期建议：`0001` 公共函数 + 身份；`0002` 渠道 / 模型；`0003` 系统 / Key；`0004` 路由；`0005` 调用日志与审计。
+- 一个文件一个主题。建议：`0001` 公共函数 + 身份；`0002` 渠道 / 模型；`0003` 系统 / Key；`0004` 路由；`0005` 调用日志与审计。
 - 已发布到共享环境（测试 / 正式）的文件**禁止修改**，只能新增 revision。
 - 迁移里用 `op.execute()` 写原生 SQL（DDL 与 COMMENT 是事实源）；`downgrade()` 可写可空，但生产从不执行 downgrade，回滚通过新增迁移实现。
 
@@ -506,7 +506,7 @@ COMMENT ON PROCEDURE proc_aggregate_logs() IS '调用日志 15 分钟窗口聚�
 1. `sys_*` 三个固定变量不得改名、不得省略；业务变量前缀 `v_`。
 2. 临时表用 `tm_` 前缀，用完 `DROP TABLE IF EXISTS`（PG 会话结束也会自动清，但显式删防连接池复用残留）。
 3. **禁止**在 EXCEPTION 块里写 `rollback`——plpgsql 异常块自动回滚子事务；过程只有在 `CALL` 处于非原子上下文时才允许显式事务控制，本系统一律不用。
-4. 日志表 `sys_procedurelog` 记录：过程名/耗时秒/是否成功/错误码/错误文本/时间；失败告警由 worker 侧巡检（二期）。
+4. 日志表 `sys_procedurelog` 记录：过程名/耗时秒/是否成功/错误码/错误文本/时间；失败告警由 worker 侧巡检。
 5. 过程体内步骤用 `-- N.0 目的` 编号注释；大段逻辑变更在头部 change-log 追加一行（日期/姓名/摘要）。
 6. 过程与函数必须带 `COMMENT ON`，说明用途与关键口径。
 

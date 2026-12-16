@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 ALIAS_COLS = (
     "id, alias, display_name, modality, required_capabilities, status, current_revision_id, "
@@ -25,7 +24,7 @@ async def insert_alias(conn: DictConnection, values: dict[str, Any]) -> dict[str
             values["alias"],
             values.get("display_name"),
             values["modality"],
-            jb(values.get("required_capabilities") or {}),
+            jsonb(values.get("required_capabilities") or {}),
             values.get("price_policy_id"),
             values.get("remark"),
             values.get("created_by_id"),
@@ -44,10 +43,7 @@ async def find_alias_by_name(conn: DictConnection, alias: str) -> dict[str, Any]
     return await cur.fetchone()
 
 
-async def list_aliases(
-    conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_model_alias_list 视图（附线路数/最新修订号）
+def _list_where(keyword: str = "", status: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
@@ -57,13 +53,26 @@ async def list_aliases(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_model_alias_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_aliases(
+    conn: DictConnection, *, offset: int, limit: int, keyword: str = "", status: str = ""
+) -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_model_alias_list 视图（附线路数/最新修订号）。不带 count——总数走 count_aliases 懒查
+    where, params = _list_where(keyword, status)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_model_alias_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_model_alias_list {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_aliases(conn: DictConnection, *, keyword: str = "", status: str = "") -> int:
+    where, params = _list_where(keyword, status)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_model_alias_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_alias(
@@ -76,20 +85,20 @@ async def update_alias(
         if key not in allowed:
             continue
         sets.append(f"{key} = %s")
-        params.append(jb(value) if key == "required_capabilities" else value)
+        params.append(jsonb(value) if key == "required_capabilities" else value)
     if not sets:
         return await find_alias(conn, alias_id)
     sets.append("version = version + 1")
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [alias_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE model_aliases SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {ALIAS_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def set_alias_status(
@@ -177,13 +186,13 @@ async def update_route(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [route_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE model_upstream_routes SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {ROUTE_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def soft_delete_route(conn: DictConnection, route_id: str, operator_id: str) -> bool:
@@ -222,7 +231,7 @@ async def insert_revision(conn: DictConnection, values: dict[str, Any]) -> dict[
         (
             values["alias_id"],
             values["revision_no"],
-            jb(values["candidates"]),
+            jsonb(values["candidates"]),
             values.get("source_revision_id"),
             values.get("published_by_id"),
         ),

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 SYSTEM_COLS = (
     "id, system_code, name, owner_staff_id, access_mode, min_sdk_version, required_fields, status, "
@@ -26,7 +25,7 @@ async def insert_system(conn: DictConnection, values: dict[str, Any]) -> dict[st
             values.get("owner_staff_id"),
             values["access_mode"],
             values.get("min_sdk_version"),
-            jb(values.get("required_fields") or {"module": True, "user": True}),
+            jsonb(values.get("required_fields") or {"module": True, "user": True}),
             values.get("remark"),
             values.get("created_by_id"),
         ),
@@ -49,23 +48,31 @@ async def find_system_by_code(conn: DictConnection, system_code: str) -> dict[st
     return await cur.fetchone()
 
 
-async def list_systems(
-    conn: DictConnection, *, offset: int, limit: int, keyword: str = ""
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_system_list 视图（附负责人/模块数/Key 数）
+def _list_where(keyword: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR system_code ILIKE %s)"
         like = f"%{keyword}%"
         params += [like, like]
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_system_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_systems(conn: DictConnection, *, offset: int, limit: int, keyword: str = "") -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_system_list 视图（附负责人/模块数/Key 数）。不带 count——总数走 count_systems 懒查
+    where, params = _list_where(keyword)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_system_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_system_list {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_systems(conn: DictConnection, *, keyword: str = "") -> int:
+    where, params = _list_where(keyword)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_system_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_system(
@@ -78,32 +85,32 @@ async def update_system(
         if key not in allowed:
             continue
         sets.append(f"{key} = %s")
-        params.append(jb(value) if key == "required_fields" else value)
+        params.append(jsonb(value) if key == "required_fields" else value)
     if not sets:
         return await find_system(conn, system_id)
     sets.append("version = version + 1")
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [system_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE integrated_systems SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {SYSTEM_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def set_system_status(
     conn: DictConnection, system_id: str, status: str, version: int, operator_id: str
 ) -> dict[str, Any] | None:
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE integrated_systems SET status = %s, version = version + 1, updated_by_id = %s
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {SYSTEM_COLS}""",
         (status, operator_id, system_id, version),
     )
-    return await cur.fetchone()
 
 
 async def soft_delete_system(conn: DictConnection, system_id: str, operator_id: str) -> bool:

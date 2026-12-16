@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from lunz.db.migrate import upgrade_on_startup
 from lunz.db.pool import create_pool
 from lunz.fastapi.errors import install_error_handlers
+from lunz.fastapi.health import build_health_router, clear_probes, register_probe
 from lunz.fastapi.middleware import RequestContextMiddleware
 from lunz.http import create_client
 from lunz.logging.config import configure_logging
@@ -151,10 +152,29 @@ async def startup_components(app: FastAPI) -> AppState:
             settings.oss.bucket,
             settings.oss.normalized_key_prefix(),
         )
+
+    # 7. 就绪探针（lunz.fastapi 探活路由在 /ready 聚合执行）
+    async def pg_probe() -> tuple[bool, str]:
+        async with state.pool.connection() as conn:
+            await conn.execute("SELECT 1")
+        return True, ""
+
+    async def redis_probe() -> tuple[bool, str]:
+        await state.redis.ping()
+        return True, ""
+
+    def snapshot_probe() -> tuple[bool, str]:
+        ok = state.snapshot.loaded.is_set()
+        return ok, "" if ok else "快照未加载"
+
+    register_probe("postgres", pg_probe)
+    register_probe("redis", redis_probe)
+    register_probe("snapshot", snapshot_probe)
     return state
 
 
 async def shutdown_components(state: AppState) -> None:
+    clear_probes()
     if state.sink:
         await state.sink.stop()
     if state.reloader:
@@ -238,9 +258,7 @@ def create_app() -> FastAPI:
     app.include_router(monitor.router, prefix="/api/v1/admin/monitor", tags=["monitor"])
     app.include_router(invoke.router, prefix="/v1", tags=["invoke"])
 
-    from app.api import meta
-
-    app.include_router(meta.router)
+    app.include_router(build_health_router())
     return app
 
 

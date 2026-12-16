@@ -10,6 +10,15 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.models import (
+    AliasRevision,
+    AliasRoute,
+    AliasRouteListItem,
+    ModelAlias,
+    ModelAliasListItem,
+    ModelAliasPublished,
+)
 from app.domain.enums import Modality
 from app.services import models_service
 
@@ -50,7 +59,7 @@ class RollbackBody(BaseModel):
     source_revision_id: str = Field(min_length=12, max_length=12)
 
 
-@router.get("")
+@router.get("", response_model=Page[ModelAliasListItem])
 async def list_aliases(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -59,11 +68,21 @@ async def list_aliases(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("model:view")),
 ):
-    rows, total = await models_service.list_aliases(conn, page=page, size=size, keyword=keyword, status=status)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await models_service.list_aliases(conn, page=page, size=size, keyword=keyword, status=status)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("", status_code=201)
+@router.get("/count", response_model=Count)
+async def count_aliases(
+    keyword: str = "",
+    status: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("model:view")),
+):
+    return {"total": await models_service.count_aliases(conn, keyword=keyword, status=status)}
+
+
+@router.post("", status_code=201, response_model=ModelAlias)
 async def create_alias(
     body: AliasCreate,
     request: Request,
@@ -75,7 +94,7 @@ async def create_alias(
     )
 
 
-@router.get("/{alias_id}")
+@router.get("/{alias_id}", response_model=ModelAlias)
 async def get_alias(
     alias_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -84,7 +103,7 @@ async def get_alias(
     return await models_service.get_alias(conn, alias_id)
 
 
-@router.put("/{alias_id}")
+@router.put("/{alias_id}", response_model=ModelAlias)
 async def update_alias(
     alias_id: str,
     body: AliasUpdate,
@@ -118,7 +137,7 @@ async def delete_alias(
 # ---- 候选线路 ----
 
 
-@router.get("/{alias_id}/routes")
+@router.get("/{alias_id}/routes", response_model=Items[AliasRouteListItem])
 async def list_routes(
     alias_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -127,7 +146,7 @@ async def list_routes(
     return {"items": await models_service.list_routes(conn, alias_id)}
 
 
-@router.post("/{alias_id}/routes", status_code=201)
+@router.post("/{alias_id}/routes", status_code=201, response_model=AliasRoute)
 async def add_route(
     alias_id: str,
     body: RouteCreate,
@@ -144,7 +163,7 @@ async def add_route(
     )
 
 
-@router.put("/routes/{route_id}")
+@router.put("/routes/{route_id}", response_model=AliasRoute)
 async def update_route(
     route_id: str,
     body: RouteUpdate,
@@ -169,7 +188,7 @@ async def delete_route(
 # ---- 发布 / 停用 / 回滚 / 修订 ----
 
 
-@router.post("/{alias_id}/publish")
+@router.post("/{alias_id}/publish", response_model=ModelAliasPublished)
 async def publish_alias(
     alias_id: str,
     request: Request,
@@ -181,7 +200,7 @@ async def publish_alias(
     )
 
 
-@router.post("/{alias_id}/disable")
+@router.post("/{alias_id}/disable", response_model=ModelAlias)
 async def disable_alias(
     alias_id: str,
     request: Request,
@@ -193,7 +212,7 @@ async def disable_alias(
     )
 
 
-@router.post("/{alias_id}/rollback")
+@router.post("/{alias_id}/rollback", response_model=ModelAliasPublished)
 async def rollback_alias(
     alias_id: str,
     body: RollbackBody,
@@ -210,7 +229,7 @@ async def rollback_alias(
     )
 
 
-@router.get("/{alias_id}/revisions")
+@router.get("/{alias_id}/revisions", response_model=Items[AliasRevision])
 async def list_revisions(
     alias_id: str,
     conn: AsyncConnection = Depends(db_conn),

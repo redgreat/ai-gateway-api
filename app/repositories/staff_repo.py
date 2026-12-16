@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import offset_limit, update_with_version
 from lunz.db.pool import DictConnection
 
 STAFF_COLS = (
@@ -28,23 +29,31 @@ async def find_staff_by_id(conn: DictConnection, staff_id: str) -> dict[str, Any
     return await cur.fetchone()
 
 
-async def list_staff(
-    conn: DictConnection, *, offset: int, limit: int, keyword: str = ""
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_staff_list 视图（附 UCS 绑定登录名）
+def _list_where(keyword: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
         where += " AND (name ILIKE %s OR zr_employee_no ILIKE %s)"
         like = f"%{keyword}%"
         params += [like, like]
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_staff_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_staff(conn: DictConnection, *, offset: int, limit: int, keyword: str = "") -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_staff_list 视图（附 UCS 绑定登录名）。不带 count——总数走 count_staff 懒查
+    where, params = _list_where(keyword)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_staff_list {where} ORDER BY zr_employee_no LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_staff_list {where} ORDER BY zr_employee_no {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_staff(conn: DictConnection, *, keyword: str = "") -> int:
+    where, params = _list_where(keyword)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_staff_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def insert_staff(
@@ -74,13 +83,13 @@ async def sync_staff_name(conn: DictConnection, staff_id: str, name: str) -> Non
 async def set_staff_status(
     conn: DictConnection, staff_id: str, status: str, version: int, operator_id: str
 ) -> dict[str, Any] | None:
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE staff SET status = %s, version = version + 1, updated_by_id = %s
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {STAFF_COLS}""",
         (status, operator_id, staff_id, version),
     )
-    return await cur.fetchone()
 
 
 async def find_binding(conn: DictConnection, provider: str, external_id: str) -> dict[str, Any] | None:

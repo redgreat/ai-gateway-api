@@ -112,9 +112,9 @@ async def login(
         try:
             status, menus = await ucs.fetch_menus(f"Bearer {access_token}")
             if status == 200 and menus is not None:
-                from app.api.deps import _extract_widget_codes
+                from lunz.ucs import authorised_widget_ids
 
-                widgets = sorted(_extract_widget_codes(menus))
+                widgets = sorted(authorised_widget_ids(menus))
                 menus_ok = True
                 logger.info("UCS 菜单代拉成功 user=%s widgets=%d", username, len(widgets))
                 if not widgets:

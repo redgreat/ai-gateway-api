@@ -12,10 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from lunz.core.errors import BadRequest, Conflict, NotFound
+from lunz.db import jsonb
 from psycopg import AsyncConnection
 
 from app.domain.pricing import validate_periods
-from app.persistence.sqlutil import jb
 from app.repositories import admin_logs_repo, pricing_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -49,9 +49,13 @@ async def create_policy(
 
 async def list_policies(
     conn: AsyncConnection, *, page: int, size: int, keyword: str = "", status: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     # DBFirst：model_count / current_version_no 由 v_price_policy_list 内联产出，无 N+1
     return await pricing_repo.list_policies(conn, offset=(page - 1) * size, limit=size, keyword=keyword, status=status)
+
+
+async def count_policies(conn: AsyncConnection, *, keyword: str = "", status: str = "") -> int:
+    return await pricing_repo.count_policies(conn, keyword=keyword, status=status)
 
 
 async def get_policy(conn: AsyncConnection, policy_id: str) -> dict[str, Any]:
@@ -104,7 +108,7 @@ async def update_policy(
                 latest = (await pricing_repo.list_versions(conn, policy_id))[0]
                 await conn.execute(
                     "UPDATE price_policy_versions SET periods = %s WHERE id = %s",
-                    (jb(changes["periods"]), latest["id"]),
+                    (jsonb(changes["periods"]), latest["id"]),
                 )
             else:
                 # 已发布：改价生成新版本并切换生效指针（历史费用按命中版本冻结）
@@ -219,5 +223,5 @@ async def delete_policy(conn: AsyncConnection, policy_id: str, *, operator_id: s
 
 async def list_published_options(conn: AsyncConnection) -> list[dict[str, Any]]:
     """模型页下拉：已发布策略（id + name）。"""
-    rows, _ = await pricing_repo.list_policies(conn, offset=0, limit=500, status="PUBLISHED")
+    rows = await pricing_repo.list_policies(conn, offset=0, limit=500, status="PUBLISHED")
     return [{"id": row["id"], "name": row["name"]} for row in rows]

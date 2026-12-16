@@ -11,10 +11,12 @@ from app.repositories import admin_logs_repo, dict_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
 
-async def list_types(
-    conn: AsyncConnection, *, page: int, size: int, keyword: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+async def list_types(conn: AsyncConnection, *, page: int, size: int, keyword: str = "") -> list[dict[str, Any]]:
     return await dict_repo.list_types(conn, offset=(page - 1) * size, limit=size, keyword=keyword)
+
+
+async def count_types(conn: AsyncConnection, *, keyword: str = "") -> int:
+    return await dict_repo.count_types(conn, keyword=keyword)
 
 
 async def create_type(

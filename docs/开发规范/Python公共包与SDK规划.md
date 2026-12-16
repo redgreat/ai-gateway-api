@@ -1,6 +1,6 @@
 # Python 公共包与 SDK 规划
 
-> 2026-12-14 第三版（已评审）：C1~C4、P1~P5 全部抽成独立包，**本期做**，骨架已建（`lunz-python-commons`）；分发走公司私有制品库（云效 Packages PyPI，§6.6），开发期仍按本地路径 editable 引用；错误码自行维护一套（§2.5）；后台任务选定 **procrastinate**（§4.1）；迁移选定 **Alembic + 启动自动迁移**（§4.3）。  
+> 2026-12-14 第三版（已评审）：C1~C4、P1~P5 全部抽成独立包并已实现（`lunz-python-commons`）；分发与**消费**统一走公司私有制品库（云效 Packages PyPI，§6.4/§6.6，2026-12-16 起含本地开发）；错误码自行维护一套（§2.5）；后台任务选定 **procrastinate**（§4.1）；迁移选定 **Alembic + 启动自动迁移**（§4.3）。  
 > 目标：像 Java 侧 `lunz-kernel`、`usercenter-open-api` 等 jar 一样，把 Python 服务的通用能力封装为**独立 pip 包**，业务仓在 `pyproject.toml` / `requirements` 中直接引用。  
 > 同时规划业务系统 / 智能体对接 AI 网关的 SDK（`ai-gateway-sdk`，Python + Java），该 SDK 归属本网关系统维护。  
 > 来源盘点：`C:\github\CRM\sales-crm-api-service`（Java）、`C:\github\CRM\sales-crm-ai`（Python），只读参考。
@@ -21,7 +21,7 @@
 | `salescrm-common/annotation/RequestLog` + `LogAop` | 方法级入参日志 | 关键接口打印入参 | ✅ 改为 FastAPI 中间件，且**默认不打印入参**（防敏感信息） |
 | `salescrm-common/context` | `StaffContext`、`BusinessIdentityContext`、`ProcessingLease`（ThreadLocal） | 当前人员、处理租约 | ✅ 改为 `contextvars`（`lunz-core`） |
 | `salescrm-common/util` | `CrmMasks`（手机号 / 微信脱敏）、`DownloadHeaders`（下载文件名编码）、`CsvTexts`、`MobileNumbers` | 列表脱敏、导出 | ✅ 小工具并入 `lunz-core` / `lunz-fastapi` |
-| `salescrm-common/wecom` + `NoticeWriter` | 企微配置、站内通知 + 推送偏好 | 通知、日程 | ⚠️ 二期（`lunz-wecom`） |
+| `salescrm-common/wecom` + `NoticeWriter` | 企微配置、站内通知 + 推送偏好 | 通知、日程 | ⚠️ 待定（`lunz-wecom`） |
 | `SalescrmOssProperties` + `ResourceServiceImpl` | 附件上传：类型白名单、按类型限大小、文件名清洗、按月分目录、OSS / 本地双模式、签名 URL、撤销、绑定业务对象 | 拜访 / 任务 / 活动附件 | ✅ 需要（`lunz-files`） |
 | `AttachmentAccessLog` | 附件访问日志表 | 敏感附件留痕 | ✅ 随 `lunz-files` 提供 DDL 模板 |
 | `ProcessingJobRunner` + `ProcessingLease` | 单线程后台任务 + 租约续期 / 未完成释放 | 导出、批处理 | ⚠️ 不自研，用开源任务队列（§4.1） |
@@ -45,13 +45,13 @@
 | `documents/convert.py` + `mineru.py` | 248 + 73 | 文件 → Markdown（MinerU 优先、pypdf 兜底） | → `lunz-files[parse]` |
 | `integrations/ocr.py` | 243 | 阿里云 OCR `RecognizeAllText` | ⚠️ 见 §2.3 |
 | `integrations/asr.py` / `asr_realtime.py` | 779 + … | 百炼录音识别 / 实时识别 | ⚠️ 见 §2.3，长期走网关 |
-| `runtime/run_event_bus.py` | 174 | Redis 通知 + PG 真值的事件唤醒（SSE） | 二期视复用情况 |
+| `runtime/run_event_bus.py` | 174 | Redis 通知 + PG 真值的事件唤醒（SSE） | 视复用情况 |
 | `providers/*`、`runtime/model_audit.py` | — | 直连模型 Provider、usage 审计回调 | **不抽包**：接入网关后由 `ai-gateway-sdk` 替代 |
 | `graphs/`、`prompts/`、`capabilities.py` | — | CRM 业务智能体 | 不抽包（业务代码） |
 
 ---
 
-## 2. 包目录（✅ 标记的为本期必做）
+## 2. 包目录
 
 命名：分发名 `lunz-<名>`，导入名 `lunz.<名>`（PEP 420 命名空间包，各包不放 `lunz/__init__.py`）。体量：S 小 / M 中 / L 大（相对值）。
 
@@ -59,26 +59,26 @@
 
 | ID | 包 | 内容 | 主要依赖 | 来源 | 使用方 | 体量 | 建议 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C1 | `lunz-core` | `ApiError` 错误基类与标准子类、通用错误码注册表（§2.5）；`contextvars` 上下文（request_id / staff_id / operator）；UTC / 上海时间工具；脱敏（手机号、微信、密钥、错误信息）；入参上限校验；UUIDv7 | 仅标准库 + pydantic | CRM AI `errors/util/input_limits`；Java `CrmMasks`、`StaffContext` | 所有 Python 服务 | S | ✅ 本期 |
-| C2 | `lunz-config` | Settings 基类：YAML 作为低优先级源、**环境变量 > YAML > 默认值**、`env_prefix` / 嵌套分隔符、密钥字段非空校验、`SecretStr` 不入日志 | pydantic-settings、PyYAML | CRM AI `config.py` 通用部分；修正网关现 `config.py` 缺陷 | 所有 Python 服务 | S | ✅ 本期 |
-| C3 | `lunz-logging` | JSON 单行日志（上海时区）；自动注入 contextvars 字段；敏感字段过滤器（Authorization、api_key、password…）；uvicorn / access 日志统一；可选按天轮转文件；可选 `[sls]` 阿里云 SLS 直传 Handler | 标准库；`[sls]` → `aliyun-log-python-sdk` | CRM AI `logging_config.py` | 所有 Python 服务 | S | ✅ 本期（见 §3 日志上传方案） |
-| C4 | `lunz-http` | httpx `AsyncClient` 工厂（默认超时、连接池、User-Agent）；出站 SSRF 守卫；可重试策略（仅幂等方法 / 指定状态码）；外部错误响应脱敏截断 | httpx | CRM AI `net_guard.py`、各 integration 的重复代码 | 所有出站调用方 | S | ✅ 本期 |
+| C1 | `lunz-core` | `ApiError` 错误基类与标准子类、通用错误码注册表（§2.5）；`contextvars` 上下文（request_id / staff_id / operator）；UTC / 上海时间工具；脱敏（手机号、微信、密钥、错误信息）；入参上限校验；UUIDv7 | 仅标准库 + pydantic | CRM AI `errors/util/input_limits`；Java `CrmMasks`、`StaffContext` | 所有 Python 服务 | S | ✅ 已实现 |
+| C2 | `lunz-config` | Settings 基类：YAML 作为低优先级源、**环境变量 > YAML > 默认值**、`env_prefix` / 嵌套分隔符、密钥字段非空校验、`SecretStr` 不入日志 | pydantic-settings、PyYAML | CRM AI `config.py` 通用部分；修正网关现 `config.py` 缺陷 | 所有 Python 服务 | S | ✅ 已实现 |
+| C3 | `lunz-logging` | JSON 单行日志（上海时区）；自动注入 contextvars 字段；敏感字段过滤器（Authorization、api_key、password…）；uvicorn / access 日志统一；可选按天轮转文件；可选 `[sls]` 阿里云 SLS 直传 Handler | 标准库；`[sls]` → `aliyun-log-python-sdk` | CRM AI `logging_config.py` | 所有 Python 服务 | S | ✅ 已实现（见 §3） |
+| C4 | `lunz-http` | httpx `AsyncClient` 工厂（默认超时、连接池、User-Agent）；出站 SSRF 守卫；可重试策略（仅幂等方法 / 指定状态码）；外部错误响应脱敏截断 | httpx | CRM AI `net_guard.py`、各 integration 的重复代码 | 所有出站调用方 | S | ✅ 已实现 |
 
 ### 2.2 平台集成层
 
 | ID | 包 | 内容 | 主要依赖 | 来源 | 使用方 | 体量 | 建议 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| P1 | `lunz-ucs` | 用户中心 / 认证中心 Python 客户端（等价 `usercenter-open-api` + CRM `UcsTokenClient`）：密码换票、刷新、用户信息、应用菜单拉取；JWT 验签（JWKS 缓存、iss / aud / exp）；按钮码提取（等价 `WidgetAuthorisation`）；角色映射；`[fastapi]` 扩展提供 `current_user`、`require_widget` 依赖与登录 / 刷新 / 菜单路由工厂 | httpx、PyJWT[crypto]；`[fastapi]` | CRM Java `AuthController`、`UcsTokenClient`、`CompositeJwtDecoder`、`WidgetAuthorisation` | AI 网关、CRM AI、后续所有 Python 管理后台 | M | ✅ 本期（网关 W1 直接用） |
-| P2 | `lunz-signing` | 服务间 `SAI-HMAC-SHA256` 签名 / 验签（与 Java `AiHmacSigner` 字节级兼容，头名前缀可配）；nonce 存储接口 + PG / Redis 实现；httpx Auth 插件（出站自动签名）；FastAPI 验签依赖 | 标准库；`[redis]` `[postgres]` `[fastapi]` | CRM AI `auth.py`、`nonces.py`；Java `AiHmacSigner` | CRM Java ↔ Python 服务、网关内部服务调用 | S | ✅ 本期 |
-| P3 | `lunz-db` | psycopg 异步连接池 lifespan；**Alembic 启动自动迁移**（advisory lock、lock_timeout、只升级不降级、含 procrastinate 分支，见 §4.3）与标准 `env.py`；CHAR(12) 前缀发号 SQL 片段；keyset / offset 分页助手；乐观锁更新助手；`[jobs]` procrastinate `App` 工厂；`realpg` 测试夹具（testcontainers） | psycopg[pool]、alembic、SQLAlchemy；`[jobs]` procrastinate；`[test]` testcontainers | CRM AI `pool.py`、`migrations/` | AI 网关、CRM AI | M | ✅ 本期 |
-| P4 | `lunz-fastapi` | 应用工厂助手：注册 `ApiError` 全局处理、请求 ID 中间件、请求日志中间件（替代 `@RequestLog`，只记方法 / 路径 / 状态 / 耗时）、`/health` `/ready`（可注册依赖检查，失败不降级）、分页请求 / 响应模型、文件下载响应（等价 `DownloadHeaders`，RFC 5987 文件名）、CSV 流式导出（带 BOM） | fastapi、C1、C3 | CRM AI `api/main.py`、Java `LogAop`、`DownloadHeaders`、`CsvTexts` | 所有 FastAPI 服务 | S | ✅ 本期 |
-| P5 | `lunz-files` | **附件管理**：对象存储抽象 `ObjectStorage`（`local` / `oss` / `stub`，put / get / delete / 签名 URL / key 前缀规范化）；上传校验（扩展名白名单、按类型限大小、魔数校验、文件名清洗、按月分目录）；附件元数据模型与生命周期（上传 → 绑定业务对象 → 撤销）；可选 PG 仓储 + `attachments` / `attachment_access_logs` DDL 模板；`[parse]` 文件 → 文本 / Markdown（txt / csv / json / pdf / docx，MinerU 客户端可选） | 核心仅标准库；`[oss]` → `alibabacloud-oss-v2`；`[parse]` → pypdf；`[magic]` → `filetype` | Java `ResourceServiceImpl`、`SalescrmOssProperties`、`AttachmentAccessLog`；CRM AI `oss.py`、`files.py`、`documents/convert.py` | CRM AI、网关（二期正文 / 附件）、后续业务服务 | M | ✅ 本期 |
-| P6 | `lunz-wecom` | 企业微信：access_token 缓存、应用消息推送、日程、回调验签解密 | httpx、cryptography | Java `WecomProperties`、`NoticeWriter`、`WecomScheduleCallbackController` | 有通知需求的服务、网关告警 | M | ⏸ 二期 |
+| P1 | `lunz-ucs` | 用户中心 / 认证中心 Python 客户端（等价 `usercenter-open-api` + CRM `UcsTokenClient`）：密码换票、刷新、用户信息、应用菜单拉取；JWT 验签（JWKS 缓存、iss / aud / exp）；按钮码提取（等价 `WidgetAuthorisation`）；角色映射；`[fastapi]` 扩展提供 `current_user`、`require_widget` 依赖与登录 / 刷新 / 菜单路由工厂 | httpx、PyJWT[crypto]；`[fastapi]` | CRM Java `AuthController`、`UcsTokenClient`、`CompositeJwtDecoder`、`WidgetAuthorisation` | AI 网关、CRM AI、后续所有 Python 管理后台 | M | ✅ 已实现 |
+| P2 | `lunz-signing` | 服务间 `SAI-HMAC-SHA256` 签名 / 验签（与 Java `AiHmacSigner` 字节级兼容，头名前缀可配）；nonce 存储接口 + PG / Redis 实现；httpx Auth 插件（出站自动签名）；FastAPI 验签依赖 | 标准库；`[redis]` `[postgres]` `[fastapi]` | CRM AI `auth.py`、`nonces.py`；Java `AiHmacSigner` | CRM Java ↔ Python 服务、网关内部服务调用 | S | ✅ 已实现 |
+| P3 | `lunz-db` | psycopg 异步连接池 lifespan；**Alembic 启动自动迁移**（advisory lock、lock_timeout、只升级不降级、含 procrastinate 分支，见 §4.3）与标准 `env.py`；CHAR(12) 前缀发号 SQL 片段；keyset / offset 分页助手；乐观锁更新助手；`[jobs]` procrastinate `App` 工厂；`realpg` 测试夹具（testcontainers） | psycopg[pool]、alembic、SQLAlchemy；`[jobs]` procrastinate；`[test]` testcontainers | CRM AI `pool.py`、`migrations/` | AI 网关、CRM AI | M | ✅ 已实现 |
+| P4 | `lunz-fastapi` | 应用工厂助手：注册 `ApiError` 全局处理、请求 ID 中间件、请求日志中间件（替代 `@RequestLog`，只记方法 / 路径 / 状态 / 耗时）、`/health` `/ready`（可注册依赖检查，失败不降级）、分页请求 / 响应模型、文件下载响应（等价 `DownloadHeaders`，RFC 5987 文件名）、CSV 流式导出（带 BOM） | fastapi、C1、C3 | CRM AI `api/main.py`、Java `LogAop`、`DownloadHeaders`、`CsvTexts` | 所有 FastAPI 服务 | S | ✅ 已实现 |
+| P5 | `lunz-files` | **附件管理**：对象存储抽象 `ObjectStorage`（`local` / `oss` / `stub`，put / get / delete / 签名 URL / key 前缀规范化）；上传校验（扩展名白名单、按类型限大小、魔数校验、文件名清洗、按月分目录）；附件元数据模型与生命周期（上传 → 绑定业务对象 → 撤销）；可选 PG 仓储 + `attachments` / `attachment_access_logs` DDL 模板；`[parse]` 文件 → 文本 / Markdown（txt / csv / json / pdf / docx，MinerU 客户端可选） | 核心仅标准库；`[oss]` → `alibabacloud-oss-v2`；`[parse]` → pypdf；`[magic]` → `filetype` | Java `ResourceServiceImpl`、`SalescrmOssProperties`、`AttachmentAccessLog`；CRM AI `oss.py`、`files.py`、`documents/convert.py` | CRM AI、网关（正文 / 附件）、后续业务服务 | M | ✅ 已实现 |
+| P6 | `lunz-wecom` | 企业微信：access_token 缓存、应用消息推送、日程、回调验签解密 | httpx、cryptography | Java `WecomProperties`、`NoticeWriter`、`WecomScheduleCallbackController` | 有通知需求的服务、网关告警 | M | ⏸ 待定 |
 | P7 | `lunz-recognition` | OCR（阿里云 RecognizeAllText）、ASR（百炼录音文件 / 实时）统一接口 `OcrClient` / `AsrClient` + Stub | 阿里云 SDK、httpx、websockets | CRM AI `ocr.py`、`asr.py`、`asr_realtime.py` | CRM AI | L | ⚠️ 见 §2.3 |
 
 ### 2.3 关于 OCR / ASR 是否抽包
 
-网关产品规划（req1 M03）中「转写」属于多模态别名，二期起应**经 AI 网关调用**，统一计量、限流与凭据保管。因此：
+网关产品规划（req1 M03）中「转写」属于多模态别名，应**经 AI 网关调用**，统一计量、限流与凭据保管。因此：
 
 - 短期：CRM AI 继续使用仓内实现，不急于抽包（体量大、供应商细节多、目前只有一个使用方）。
 - 中期：网关支持音频 / OCR 资源后，业务方通过 `ai-gateway-sdk` 调用，`lunz-recognition` **不再需要**。
@@ -195,7 +195,7 @@ Java `lunz-kernel` 是按异常类区分错误（`ValidationException`、`NotFou
 | 出站 HTTP | `httpx`、`tenacity` | 经 `lunz-http` 使用 |
 | 安全 | `PyJWT[crypto]`、`cryptography` | JWT 验签；AES-GCM、HMAC |
 | ID | `uuid-utils` | UUIDv7（Python 3.12 标准库尚无） |
-| 可观测 | `prometheus-client`；可选 `opentelemetry-*` | `/metrics`；链路追踪二期 |
+| 可观测 | `prometheus-client`；可选 `opentelemetry-*` | `/metrics`；链路追踪按需接入 |
 | 文件 | `python-multipart`、`filetype`、`pypdf`、`alibabacloud-oss-v2` | 经 `lunz-files` 使用 |
 | 日志投递 | `aliyun-log-python-sdk` | 经 `lunz-logging[sls]` 使用 |
 | 网关专用 | `litellm`（锁补丁版本）、`tiktoken` | 上游协议适配、Token 估算 |
@@ -238,7 +238,7 @@ Java `lunz-kernel` 是按异常类区分错误（`ValidationException`、`NotFou
 | 分发 / 导入 | `ai-gateway-sdk` / `ai_gateway`（req9 已定包名） |
 | Python 版本 | **≥ 3.10**。req9 写的是 3.9，但官方 `openai` 3.x 起要求 3.10（2.x 最后支持 3.9），且 Python 3.9 已于 2025-10 停止维护；需产品同步修改 req9（见 §8 D7） |
 | 依赖 | `openai>=3,<4`（底座，以 2026-12 最新 3.68 为基准）；`httpx`；可选 `[langchain]` → `langchain-openai` |
-| 发布 | 一期按 Git 标签引用（§6.4），SemVer |
+| 发布 | 云效 Packages PyPI（§6.6），SemVer |
 
 接口草案：
 
@@ -295,7 +295,7 @@ for chunk in client.chat.completions.create(model="qwen-max", messages=[...], st
 | OpenAI Agents SDK / LlamaIndex / 其他支持 OpenAI 协议的框架 | 用 `client.openai`（暴露底层官方客户端）或直接设置 `base_url` + `default_headers`；SDK 提供 `ai_gateway.headers(system=..., module=..., user=...)` 生成头字典 |
 | 个人智能体工具（Codex、WorkBuddy、Cursor 等） | 不需要 SDK：配置自定义 OpenAI 端点 = 网关地址、Key = 个人 Key（req2 U07） |
 | Dify / 低代码平台 | 作为「OpenAI 兼容模型供应商」接入网关；来源字段若平台不支持自定义头，则只按 Key 计量（req9：HTTP 直连不做来源校验） |
-| MCP（二期：GitMCP / DBMCP / 业务系统 MCP） | 网关以 MCP Streamable HTTP 对外；SDK 提供 `ai_gateway.mcp.client_headers(...)` / Java 同名方法，供官方 `mcp` Python SDK 或 Java MCP SDK 建连时带内部服务 Key 与来源字段。二期细化 |
+| MCP（GitMCP / DBMCP / 业务系统 MCP） | 网关以 MCP Streamable HTTP 对外；SDK 提供 `ai_gateway.mcp.client_headers(...)` / Java 同名方法，供官方 `mcp` Python SDK 或 Java MCP SDK 建连时带内部服务 Key 与来源字段 |
 
 ### 5.5 SDK 质量要求
 
@@ -313,11 +313,11 @@ for chunk in client.chat.completions.create(model="qwen-max", messages=[...], st
 
 | 方案 | 优点 | 问题 |
 | --- | --- | --- |
-| 放在 `ai-gateway-api` 仓内，直接发布 | 一期改动最快 | CRM AI 等其他服务要依赖「网关仓」，耦合到网关的分支、权限与发布节奏；网关镜像构建会带上无关代码；公共包的评审人只能是网关组 |
-| **单独 `lunz-python-commons` 仓（uv workspace）** | 归属清晰、独立版本与标签、任何服务都能引用；网关仓保持纯业务 | 多一个仓；一期需要跨仓联调（用本地路径依赖解决，见 §6.4） |
+| 放在 `ai-gateway-api` 仓内，直接发布 | 改动最快 | CRM AI 等其他服务要依赖「网关仓」，耦合到网关的分支、权限与发布节奏；网关镜像构建会带上无关代码；公共包的评审人只能是网关组 |
+| **单独 `lunz-python-commons` 仓（uv workspace）** | 归属清晰、独立版本与标签、任何服务都能引用；网关仓保持纯业务 | 多一个仓；需要跨仓联调（用本地路径依赖解决，见 §6.4） |
 | 每个包一个仓 | 隔离最彻底 | 9 个仓的 CI、版本、跨包改动成本过高 |
 
-建议路径：`D:\github\ai-gateway\lunz-python-commons`（一期与网关放同一目录便于联调；迁 GitLab 时放到平台组下）。
+建议路径：`D:\github\ai-gateway\lunz-python-commons`（与网关放同一目录便于联调；迁 GitLab 时放到平台组下）。
 
 ### 6.2 仓库布局
 
@@ -333,7 +333,7 @@ D:\github\ai-gateway\
     │   ├── lunz-config\  lunz-logging\  lunz-http\
     │   └── lunz-ucs\  lunz-signing\  lunz-db\  lunz-fastapi\  lunz-files\
     ├── AGENTS.md  README.md
-    └── Jenkinsfile               # lint + mypy + pytest；一期不发布
+    └── Jenkinsfile               # lint + mypy + pytest；发布见 §6.6
 ```
 
 包间依赖（单向）：
@@ -361,43 +361,43 @@ lunz-fastapi ── lunz-core, lunz-logging
 | 文档 | 包内 `README.md`：安装、最小示例、配置项、错误码 |
 | 标签 | `<包名>-v<版本>`，如 `lunz-ucs-v0.1.0`；禁止移动或删除已推送标签 |
 
-### 6.4 一期分发方式（不发制品库）
+### 6.4 消费方式（云效索引导入，2026-12-16 起统一）
 
-**开发期（同机联调）**：网关仓用本地路径可编辑依赖，改公共包立即生效。
+**所有场景——本地开发、CI 测试、镜像构建——统一从云效制品库导入**，不再使用本地路径 editable 或 Git 标签引用（两者已废止：前者导致测试与镜像产物版本可能不一致，后者把凭据问题复杂化）。
 
-```toml
-# ai-gateway-api/pyproject.toml
-[project]
-dependencies = ["lunz-core", "lunz-config", "lunz-logging", "lunz-http", "lunz-ucs[fastapi]", "lunz-db", "lunz-fastapi"]
-
-[tool.uv.sources]
-lunz-core    = { path = "../lunz-python-commons/packages/lunz-core", editable = true }
-lunz-ucs     = { path = "../lunz-python-commons/packages/lunz-ucs", editable = true }
-# ……其余同理
-```
-
-**测试 / 正式镜像**：改为按 Git 标签引用，锁文件记录具体提交。
+使用方 `pyproject.toml` 配置（以 ai-gateway-api 为样板）：
 
 ```toml
+[[tool.uv.index]]
+name = "lunz-snapshot"
+url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot"
+
 [tool.uv.sources]
-lunz-core = { git = "https://<git 地址>/lunz-python-commons.git", tag = "lunz-core-v0.1.0", subdirectory = "packages/lunz-core" }
-lunz-ucs  = { git = "https://<git 地址>/lunz-python-commons.git", tag = "lunz-ucs-v0.1.0",  subdirectory = "packages/lunz-ucs" }
+lunz-core = { index = "lunz-snapshot" }
+# ……每个 lunz-* 与 ai-gateway-sdk 都要写，间接依赖也要（防公共 PyPI 同名抢注）
+
+[tool.uv]
+exclude-newer-package = { lunz-core = false, ... }   # 云效包豁免 7 天 exclude-newer（dev 版本随时发）
 ```
 
-pip / requirements 等价写法：
+**凭据不进仓库**，uv 原生环境变量（索引名大写、横线转下划线）：
 
-```text
-lunz-core @ git+https://<git 地址>/lunz-python-commons.git@lunz-core-v0.1.0#subdirectory=packages/lunz-core
-lunz-ucs[fastapi] @ git+https://<git 地址>/lunz-python-commons.git@lunz-ucs-v0.1.0#subdirectory=packages/lunz-ucs
+```bash
+UV_INDEX_LUNZ_SNAPSHOT_USERNAME   # 云效账号
+UV_INDEX_LUNZ_SNAPSHOT_PASSWORD   # 云效令牌
 ```
 
-注意事项：
+| 场景 | 凭据落点 |
+| --- | --- |
+| 本地开发 | Windows 用户级环境变量（连同 `LUNZ_PYPI_*` 发布用变量）；**uv 的 lock/sync 不读 .env**，不要试 dotenv 路线 |
+| Jenkins | 凭据库 `LUNZ_PYPI`（Username/Password）注入容器环境变量 |
+| GitLab CI | Settings → CI/CD → Variables，Masked |
 
-1. **间接依赖要显式列出**：`[tool.uv.sources]` 只对使用方自己的 `pyproject.toml` 生效，`lunz-ucs` 依赖的 `lunz-core`、`lunz-http` 也必须在使用方的 sources 中写明 Git 地址，否则会去公共 PyPI 找同名包（存在被抢注的风险）。
-2. **镜像构建取代码的凭据**：Dockerfile 用 BuildKit `RUN --mount=type=secret` 或 `--mount=type=ssh` 拉私有仓，**不用** `ARG` / `ENV` 传 token（会残留在镜像层）；Jenkins 凭据单独配置。
-3. 一期 CI 只跑检查与测试，不产出发布物。
+**端点形态注意**：云效 PyPI 仓的简单索引**就在仓库根**（`/pypi/repo-snapshot/<pkg>/`），**没有 `/simple/` 后缀**——带后缀 404。uv/pip 索引 URL 都按根路径配置。
 
-### 6.5 后续发布（一期后再定）
+**版本升级流程**：公共包改动 → 公共仓递增 `.devN` + CHANGELOG + 测试 → `publish.py` 发 snapshot → 使用方 `uv lock --upgrade-package <包名>` 重钉 → 提交 lock。镜像构建的 `scripts/build_dist.py` 按 uv.lock 钉版下载 wheel，三方天然同源。
+
+### 6.5 公网发布原则
 
 - 公共 PyPI 发布等于**开源**：`lunz-*` 中的用户中心对接、服务间签名等属于公司内部实现细节，**建议不发公网**，改为公司私有制品库。
 - `ai-gateway-sdk` 若要给外部客户使用，可以考虑发公网 PyPI / Maven Central；发布前须：去除内部地址与默认值、确认许可证、完成安全评审、抢先注册包名。
@@ -450,34 +450,21 @@ cd lunz-python-commons && uv run python scripts/publish.py             # 全量�
 cd ai-gateway-sdk && uv run python scripts/publish.py                  # SDK 发布
 ```
 
-**消费侧**（镜像/CI）：`pip install --index-url "https://<user>:<pass>@packages.aliyun.com/<id>/pypi/repo-xxx/simple" lunz-core==0.1.0.dev0`；Dockerfile 凭据用 BuildKit secret 或 pip.conf 挂载，**不写进镜像层**。Jenkins 凭据单独配置（Username/Password 类型）。
+**消费侧**（镜像/CI）：`pip install --index-url "https://<user>:<pass>@packages.aliyun.com/<id>/pypi/repo-xxx/" lunz-core==0.1.0.dev0`（索引在仓库根，无 `/simple/` 后缀）；uv 消费见 §6.4。Dockerfile 凭据用 BuildKit secret 或 pip.conf 挂载，**不写进镜像层**；ai-gateway-api 采用「宿主机下载 wheel + 镜像内离线安装」形态（`scripts/build_dist.py`），凭据不进构建上下文。Jenkins 凭据单独配置（Username/Password 类型）。
+
+**sdist 不入索引**（2026-12 实测）：云效 PyPI 仓只索引进 wheel，sdist 上传不报错的版本也不出现在索引、部分场景直接 409——不影响消费（uv/pip 优先 wheel），但发布侧以 wheel 成功为完成标准。
 
 **Java 侧**：`ai-gateway-sdk/java` 待建时直接用现有 `repo-snapshot`/`repo-release` Maven 仓（凭据已在开发机 `~/.m2/settings.xml`；Jenkins 需把同一账号配为凭据）。
 
 ---
 
-## 7. 落地节奏（一期）
-
-| 阶段 | 内容 | 对应网关工作包 |
-| --- | --- | --- |
-| 第 1 步 | ✅ 已完成：建 `lunz-python-commons` 仓骨架（workspace、9 个空包、包间依赖、ruff/mypy/pytest 全绿）；下一步：网关仓改为本地路径依赖 | W0-1 / W0-8 |
-| 第 2 步 | `lunz-core` `lunz-config` `lunz-logging` `lunz-http` `lunz-fastapi` `lunz-db`（网关脚手架、配置修复、迁移器直接基于它们） | W0-1 / W0-2 / W0-6 |
-| 第 3 步 | `lunz-ucs`（网关登录 / 菜单 / 按钮权限直接基于它） | W1-1 ~ W1-4 |
-| 第 4 步 | `ai-gateway-sdk` Python 0.1（来源字段、scope、错误映射、LangChain 工厂） | W3-4 / W4-1 |
-| 第 5 步 | `lunz-signing` `lunz-files`（网关一期非关键路径，与 W2/W3 并行） | — |
-| 收口 | 各包打 `v0.1.0` 标签；网关镜像切换为 Git 标签依赖并通过测试环境发布 | W4-3 |
-
-风险：9 个包 + SDK 与网关主线并行，工作量明显增加。若进度吃紧，**按以下顺序后移**，不影响网关一期验收：`lunz-files` → `lunz-signing` → SDK 的 LangChain 扩展 → Java SDK（本就不在一期）。被后移的包在网关仓内不得另写一份临时实现。
-
----
-
-## 8. 待确认
+## 7. 待确认
 
 | # | 问题 | 状态 / 建议 |
 | --- | --- | --- |
-| D1 | 纳入本期的包 | ✅ 已定：C1~C4、P1~P5 |
+| D1 | 纳入的包 | ✅ 已定：C1~C4、P1~P5 |
 | D2 | 公共包是否单独建仓 | ✅ 已定：单独 `lunz-python-commons`（§6.1），骨架已建；后续用户建仓挂 Git 后改 remote |
-| D3 | 一期是否发布制品库 | ✅ 已定：发公司私有库（云效 Packages PyPI），公网 PyPI 不发（§6.5/§6.6） |
+| D3 | 是否发布制品库 | ✅ 已定：发公司私有库（云效 Packages PyPI），公网 PyPI 不发（§6.5/§6.6） |
 | D4 | `ai-gateway-sdk` 是否与网关同一 Git 组 / 同一发布节奏 | ✅ 已建仓骨架；主版本跟随网关协议版本 |
 | D5 | 错误码是否与 Java `lunz-kernel` 统一 | ✅ 已定：自行维护（§2.5），与 Java 通过适配器互通 |
 | D6 | 服务间签名头前缀沿用 `X-SAI-*` 还是改为通用 `X-LZ-*` | 包内可配置，默认保持 `X-SAI-*` 以兼容 CRM |

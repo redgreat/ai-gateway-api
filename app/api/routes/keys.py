@@ -10,6 +10,8 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, get_settings, require_widget
+from app.api.schemas.common import Count, Page
+from app.api.schemas.keys import ApiKey, ApiKeyCreated, ApiKeyListItem
 from app.domain.enums import KeyType, OwnerType
 from app.services import keys_service
 
@@ -42,7 +44,7 @@ class StatusBody(BaseModel):
     version: int
 
 
-@router.get("")
+@router.get("", response_model=Page[ApiKeyListItem])
 async def list_keys(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -53,13 +55,29 @@ async def list_keys(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("apikey:view")),
 ):
-    rows, total = await keys_service.list_keys(
+    rows = await keys_service.list_keys(
         conn, page=page, size=size, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
     )
-    return {"total": total, "page": page, "size": size, "items": rows}
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("", status_code=201)
+@router.get("/count", response_model=Count)
+async def count_keys(
+    keyword: str = "",
+    key_type: str = "",
+    bound_system_id: str = "",
+    status: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("apikey:view")),
+):
+    return {
+        "total": await keys_service.count_keys(
+            conn, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
+        )
+    }
+
+
+@router.post("", status_code=201, response_model=ApiKeyCreated)
 async def create_key(
     body: KeyCreate,
     request: Request,
@@ -79,7 +97,7 @@ async def create_key(
     return result
 
 
-@router.get("/{key_id}")
+@router.get("/{key_id}", response_model=ApiKey)
 async def get_key(
     key_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -88,7 +106,7 @@ async def get_key(
     return await keys_service.get_key(conn, key_id)
 
 
-@router.put("/{key_id}")
+@router.put("/{key_id}", response_model=ApiKey)
 async def update_key(
     key_id: str,
     body: KeyUpdate,
@@ -107,7 +125,7 @@ async def update_key(
     )
 
 
-@router.post("/{key_id}/enable")
+@router.post("/{key_id}/enable", response_model=ApiKey)
 async def enable_key(
     key_id: str,
     body: StatusBody,
@@ -125,7 +143,7 @@ async def enable_key(
     )
 
 
-@router.post("/{key_id}/disable")
+@router.post("/{key_id}/disable", response_model=ApiKey)
 async def disable_key(
     key_id: str,
     body: StatusBody,

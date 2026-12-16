@@ -12,6 +12,15 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.routing import (
+    RoutingKill,
+    RoutingKillListItem,
+    RoutingRule,
+    RoutingRuleListItem,
+    RuleUsage,
+    TrialItem,
+)
 from app.domain.enums import KillLayer, RuleAction, RuleLayer, RuleMetric, WindowUnit
 from app.services import routing_service
 
@@ -43,7 +52,7 @@ class KillCreate(BaseModel):
     expires_at: datetime | None = None
 
 
-@router.get("/routing-rules")
+@router.get("/routing-rules", response_model=Page[RoutingRuleListItem])
 async def list_rules(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -52,11 +61,21 @@ async def list_rules(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("routing:view")),
 ):
-    rows, total = await routing_service.list_rules(conn, page=page, size=size, layer=layer, target_key=target_key)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await routing_service.list_rules(conn, page=page, size=size, layer=layer, target_key=target_key)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("/routing-rules", status_code=201)
+@router.get("/routing-rules/count", response_model=Count)
+async def count_rules(
+    layer: str = "",
+    target_key: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("routing:view")),
+):
+    return {"total": await routing_service.count_rules(conn, layer=layer, target_key=target_key)}
+
+
+@router.post("/routing-rules", status_code=201, response_model=RoutingRule)
 async def create_rule(
     body: RuleCreate,
     request: Request,
@@ -69,7 +88,7 @@ async def create_rule(
     )
 
 
-@router.put("/routing-rules/{rule_id}")
+@router.put("/routing-rules/{rule_id}", response_model=RoutingRule)
 async def update_rule(
     rule_id: str,
     body: RuleUpdate,
@@ -103,7 +122,7 @@ async def delete_rule(
 # ---- 关停 ----
 
 
-@router.get("/routing-kills")
+@router.get("/routing-kills", response_model=Page[RoutingKillListItem])
 async def list_kills(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -111,11 +130,20 @@ async def list_kills(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("routing:view")),
 ):
-    rows, total = await routing_service.list_kills(conn, page=page, size=size, status=status)
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await routing_service.list_kills(conn, page=page, size=size, status=status)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("/routing-kills", status_code=201)
+@router.get("/routing-kills/count", response_model=Count)
+async def count_kills(
+    status: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("routing:view")),
+):
+    return {"total": await routing_service.count_kills(conn, status=status)}
+
+
+@router.post("/routing-kills", status_code=201, response_model=RoutingKill)
 async def create_kill(
     body: KillCreate,
     request: Request,
@@ -127,7 +155,7 @@ async def create_kill(
     )
 
 
-@router.post("/routing-kills/{kill_id}/lift")
+@router.post("/routing-kills/{kill_id}/lift", response_model=RoutingKill)
 async def lift_kill(
     kill_id: str,
     request: Request,
@@ -142,7 +170,7 @@ async def lift_kill(
 # ---- 试算与当前用量 ----
 
 
-@router.get("/routing-rules/trial")
+@router.get("/routing-rules/trial", response_model=Items[TrialItem])
 async def trial_rules(
     request: Request,
     alias: str = "",
@@ -170,7 +198,7 @@ class UsageQuery(BaseModel):
     rule_ids: list[str] = Field(min_length=1, max_length=100)
 
 
-@router.post("/routing-rules/usage")
+@router.post("/routing-rules/usage", response_model=RuleUsage)
 async def rules_usage(
     body: UsageQuery,
     request: Request,

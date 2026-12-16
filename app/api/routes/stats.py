@@ -7,6 +7,7 @@ from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
 from app.api.deps import current_user, db_conn
+from app.api.schemas.stats import StatsCost, StatsOverview, StatsTrend
 from app.repositories import stats_repo
 
 router = APIRouter()
@@ -15,7 +16,7 @@ router = APIRouter()
 ALLOWED_BUCKET_SECS = (60, 300, 900, 3600)
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=StatsOverview)
 async def get_overview(
     hours: int = Query(24, ge=1, le=168),
     conn: AsyncConnection = Depends(db_conn),
@@ -24,7 +25,7 @@ async def get_overview(
     return await stats_repo.overview(conn, hours)
 
 
-@router.get("/trend")
+@router.get("/trend", response_model=StatsTrend)
 async def get_trend(
     hours: int = Query(1, ge=1, le=168),
     bucket_secs: int = Query(300),
@@ -40,7 +41,7 @@ async def get_trend(
     return {"hours": hours, "bucket_secs": bucket_secs, "items": items}
 
 
-@router.get("/cost")
+@router.get("/cost", response_model=StatsCost)
 async def get_cost_by_dim(
     hours: int = Query(24, ge=1, le=2160),
     dim: str = Query("system", pattern="^(system|alias|user|key|module)$"),

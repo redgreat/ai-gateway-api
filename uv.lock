@@ -6,6 +6,18 @@ requires-python = "==3.13.*"
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
+[options.exclude-newer-package]
+ai-gateway-sdk = false
+lunz-config = false
+lunz-core = false
+lunz-db = false
+lunz-fastapi = false
+lunz-files = false
+lunz-http = false
+lunz-logging = false
+lunz-signing = false
+lunz-ucs = false
+
 [[package]]
 name = "ai-gateway-api"
 version = "0.1.0"
@@ -57,21 +69,21 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ai-gateway-sdk", marker = "extra == 'dev'", editable = "../ai-gateway-sdk/python" },
+    { name = "ai-gateway-sdk", marker = "extra == 'dev'", specifier = ">=0.1.0.dev0", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "cryptography", specifier = ">=44,<52" },
     { name = "fakeredis", extras = ["lua"], marker = "extra == 'dev'", specifier = ">=2.26,<3" },
     { name = "fastapi", specifier = "==0.141.1" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "litellm", specifier = "==1.112.2" },
-    { name = "lunz-config", editable = "../lunz-python-commons/packages/lunz-config" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "lunz-db", extras = ["jobs"], editable = "../lunz-python-commons/packages/lunz-db" },
-    { name = "lunz-fastapi", editable = "../lunz-python-commons/packages/lunz-fastapi" },
-    { name = "lunz-files", extras = ["oss"], editable = "../lunz-python-commons/packages/lunz-files" },
-    { name = "lunz-http", editable = "../lunz-python-commons/packages/lunz-http" },
-    { name = "lunz-logging", editable = "../lunz-python-commons/packages/lunz-logging" },
-    { name = "lunz-ucs", extras = ["fastapi"], editable = "../lunz-python-commons/packages/lunz-ucs" },
+    { name = "lunz-config", specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-core", specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-db", extras = ["jobs"], specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-fastapi", specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-files", extras = ["oss"], specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-http", specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-logging", specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
+    { name = "lunz-ucs", extras = ["fastapi"], specifier = ">=0.1.0.dev0,<0.2", index = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
     { name = "pixeltable-pgserver", marker = "extra == 'dev'", specifier = ">=0.7.2,<0.8" },
     { name = "procrastinate", extras = ["alembic"], specifier = ">=3.12,<4" },
@@ -100,24 +112,15 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "ai-gateway-sdk"
-version = "0.1.0.dev0"
-source = { editable = "../ai-gateway-sdk/python" }
+version = "0.1.0.dev1"
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "httpx2" },
     { name = "openai" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx2", specifier = ">=2,<3" },
-    { name = "langchain-openai", marker = "extra == 'langchain'", specifier = ">=1,<2" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
-    { name = "openai", specifier = ">=3,<4" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.25" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/ai-gateway-sdk/ai_gateway_sdk-0.1.0.dev1-py3-none-any.whl" },
 ]
-provides-extras = ["langchain", "dev"]
 
 [[package]]
 name = "aiohappyeyeballs"
@@ -1018,46 +1021,40 @@ wheels = [
 [[package]]
 name = "lunz-config"
 version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-config" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "lunz-core" },
     { name = "pydantic-settings" },
     { name = "pyyaml" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx", marker = "extra == 'remote'", specifier = ">=0.28,<1" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "pydantic-settings", specifier = ">=2.8,<3" },
-    { name = "pyyaml", specifier = ">=6,<7" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-config/lunz_config-0.1.0.dev0-py3-none-any.whl" },
 ]
-provides-extras = ["remote"]
 
 [[package]]
 name = "lunz-core"
 version = "0.1.0.dev6"
-source = { editable = "../lunz-python-commons/packages/lunz-core" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "pydantic" },
     { name = "uuid-utils" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "pydantic", specifier = ">=2.8,<3" },
-    { name = "uuid-utils", specifier = ">=0.10,<2" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-core/lunz_core-0.1.0.dev6-py3-none-any.whl" },
 ]
 
 [[package]]
 name = "lunz-db"
-version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-db" }
+version = "0.1.0.dev1"
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "alembic" },
     { name = "lunz-core" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "sqlalchemy" },
+]
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-db/lunz_db-0.1.0.dev1-py3-none-any.whl" },
 ]
 
 [package.optional-dependencies]
@@ -1065,42 +1062,28 @@ jobs = [
     { name = "procrastinate", extra = ["alembic"] },
 ]
 
-[package.metadata]
-requires-dist = [
-    { name = "alembic", specifier = ">=1.14,<2" },
-    { name = "asyncmy", marker = "extra == 'mysql'", specifier = ">=0.2.10,<0.4" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "pgserver", marker = "extra == 'test'", specifier = ">=0.1.4,<0.2" },
-    { name = "procrastinate", extras = ["alembic"], marker = "extra == 'jobs'", specifier = ">=3.12,<4" },
-    { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2,<4" },
-    { name = "pymysql", marker = "extra == 'mysql'", specifier = ">=1.1,<2" },
-    { name = "sqlalchemy", specifier = ">=2.0,<3" },
-]
-provides-extras = ["jobs", "mysql", "test"]
-
 [[package]]
 name = "lunz-fastapi"
 version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-fastapi" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "fastapi" },
     { name = "lunz-core" },
     { name = "lunz-logging" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", specifier = ">=0.115,<1" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "lunz-logging", editable = "../lunz-python-commons/packages/lunz-logging" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-fastapi/lunz_fastapi-0.1.0.dev0-py3-none-any.whl" },
 ]
 
 [[package]]
 name = "lunz-files"
 version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-files" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "lunz-core" },
+]
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-files/lunz_files-0.1.0.dev0-py3-none-any.whl" },
 ]
 
 [package.optional-dependencies]
@@ -1108,75 +1091,48 @@ oss = [
     { name = "oss2" },
 ]
 
-[package.metadata]
-requires-dist = [
-    { name = "filetype", marker = "extra == 'magic'", specifier = ">=1.2,<2" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "oss2", marker = "extra == 'oss'", specifier = ">=2.18,<3" },
-    { name = "psycopg", marker = "extra == 'postgres'", specifier = ">=3.2,<4" },
-    { name = "pypdf", marker = "extra == 'parse'", specifier = ">=5,<8" },
-    { name = "python-multipart", marker = "extra == 'fastapi'", specifier = ">=0.0.20,<0.1" },
-]
-provides-extras = ["oss", "magic", "parse", "postgres", "fastapi"]
-
 [[package]]
 name = "lunz-http"
 version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-http" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "httpx" },
     { name = "lunz-core" },
     { name = "tenacity" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx", specifier = ">=0.28,<1" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "tenacity", specifier = ">=9,<10" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-http/lunz_http-0.1.0.dev0-py3-none-any.whl" },
 ]
 
 [[package]]
 name = "lunz-logging"
 version = "0.1.0.dev0"
-source = { editable = "../lunz-python-commons/packages/lunz-logging" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "lunz-core" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "aliyun-log-python-sdk", marker = "extra == 'sls'", specifier = ">=0.9,<1" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-logging/lunz_logging-0.1.0.dev0-py3-none-any.whl" },
 ]
-provides-extras = ["sls"]
 
 [[package]]
 name = "lunz-ucs"
 version = "0.1.0.dev1"
-source = { editable = "../lunz-python-commons/packages/lunz-ucs" }
+source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "httpx" },
     { name = "lunz-core" },
     { name = "lunz-http" },
     { name = "pyjwt", extra = ["crypto"] },
 ]
+wheels = [
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-ucs/lunz_ucs-0.1.0.dev1-py3-none-any.whl" },
+]
 
 [package.optional-dependencies]
 fastapi = [
     { name = "fastapi" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115,<1" },
-    { name = "httpx", specifier = ">=0.28,<1" },
-    { name = "lunz-core", editable = "../lunz-python-commons/packages/lunz-core" },
-    { name = "lunz-http", editable = "../lunz-python-commons/packages/lunz-http" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10,<3" },
-    { name = "redis", marker = "extra == 'redis'", specifier = ">=6,<9" },
-]
-provides-extras = ["fastapi", "redis"]
 
 [[package]]
 name = "lupa"

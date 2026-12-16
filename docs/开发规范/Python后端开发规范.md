@@ -27,29 +27,24 @@ ai-gateway-api/
 ├── pyproject.toml / uv.lock / requirements.lock
 ├── conf/
 ├── db/migrations/        # Alembic：alembic.ini、env.py、versions/（DDL 事实源）
-├── scripts/{start.py}    # AIGW_ROLE=api|worker
+├── scripts/              # start.py（AIGW_ROLE=api|worker）、build_dist.py
 ├── tests/  docs/
 └── app/
     ├── config.py              # Settings 唯一入口
-    ├── errors.py              # ApiError 体系（管理面）
-    ├── logging_config.py      # JSON 日志 + request_id 注入
-    ├── context.py             # contextvars：request_id / staff_id / key_prefix
+    ├── main.py                # create_app + lifespan（探针注册、客户端/连接池装配）
+    ├── worker_main.py         # procrastinate worker 入口
+    ├── errors.py / error_codes.py  # 管理面 ApiError 体系
+    ├── crypto.py              # 渠道密钥加解密、API Key 哈希
     ├── api/
-    │   ├── main.py            # create_app + lifespan
-    │   ├── deps.py            # 依赖注入：当前人员、require_widget、分页、连接
+    │   ├── deps.py            # 依赖注入：UCS 安全链、require_widget、连接
     │   ├── schemas/           # 管理面请求 / 响应 Pydantic 模型，按域一文件
-    │   └── routes/            # health / auth_user / admin_<域> / openai_compat
-    ├── gateway/               # 调用面热路径：pipeline / key_auth / source_fields / ratelimit / selector / breaker / executor / call_log_sink
+    │   └── routes/            # auth / admin_<域> / ucs_proxy / invoke
+    ├── gateway/               # 调用面热路径：pipeline / key_auth / source_fields / ratelimit / selector / breaker / executor / sink
     ├── runtime/               # 进程内配置快照 + LISTEN/NOTIFY 刷新
     ├── services/              # 管理面领域服务（事务边界）
     ├── repositories/          # SQL，参数化
     ├── domain/                # 枚举、状态机、纯函数（无 I/O）
-    ├── auth/                  # UCS JWT、权限快照、widget
-    ├── integrations/
-    │   ├── ucs/               # token_client / menus_client
-    │   └── upstream/          # base.py（接口）/ openai_compatible.py / litellm_adapter.py / errors.py
-    ├── persistence/           # 连接池、Redis 客户端、迁移版本校验
-    └── workers/               # probe / partition / module_stats / call_log_replay
+    └── workers/               # probe / partitions 等 procrastinate 任务
 ```
 
 ### 1.1 依赖方向（单向）
@@ -115,6 +110,12 @@ uv run python scripts/start.py           # AIGW_ROLE=api|worker，启动时自�
 3. **语言**：注释、docstring、日志、接口 `message` 用简体中文；标识符与错误码英文。
 4. **命名**：模块 / 函数 / 变量 `snake_case`，类 `PascalCase`，常量 `UPPER_SNAKE_CASE`，私有 `_` 前缀。
 5. **密钥**：只走环境变量（`AIGW_` 前缀，嵌套用 `__`）；`conf/*.yml` 不写密钥。
+6. **公共能力只用 `lunz-*` 公共包，业务代码不得重写**。动手前先查 `lunz-python-commons` 各包顶层导出；公共包已有的能力直接引用，公共包缺通用能力时**改公共包**（补实现 + 测试 + CHANGELOG + 发版），不在本仓另写一份。当前硬性对照：
+   - widget 提取 `lunz.ucs.authorised_widget_ids`；分页 `lunz.db.offset_limit`；乐观锁更新 `lunz.db.update_with_version`（0 行抛 `VersionConflict`，是 `Conflict` 子类）；jsonb 参数适配 `lunz.db.jsonb`
+   - 健康探活 `lunz.fastapi.build_health_router` + `register_probe`（lifespan 注册、停机 `clear_probes`）
+   - HTTP 客户端一律 `lunz.http.create_client`（含 JWKS、探测、UCS 代发），禁止裸 `httpx.AsyncClient(...)`
+   - 请求 ID 用 `lunz.core.new_uuid7`；脱敏用 `lunz.core.masking`
+   - 有意豁免：`lunz.http.validate_outbound_url`（netguard）依赖出网 DNS 解析判内网，本网关部署在内网、渠道 base_url 大量是内网地址，**不适用**；渠道 URL 只做 scheme 校验，SSRF 面由网络层策略兜底
 
 ---
 
@@ -168,7 +169,9 @@ uv run python scripts/start.py           # AIGW_ROLE=api|worker，启动时自�
 
 - 管理面 `/api/v1/admin/...` + UCS JWT + `require_widget("<域>:<动作>")`；读接口也必须登录。
 - 状态流转用动作子路径（`POST /channels/{id}:activate`），不用通用 PATCH 改 `status`。
-- 请求 / 响应模型显式声明在 `api/schemas/`，禁止路由返回裸 `dict`；响应模型不得包含密文、哈希列。
+- 请求 / 响应模型显式声明在 `api/schemas/`（按域一文件），**每个路由必须声明 `response_model`**，禁止路由返回裸 `dict`；响应模型不得包含密文、哈希列。
+- **OpenAPI 是前后端契约的单一事实来源**：前端 `schema.d.ts` 由 `/api/openapi.json` 生成（openapi-typescript），改接口必须同步前端重新生成；只有透传型端点（UCS 代理 /menus、OpenAI 兼容 `/v1/*`、`/ready`）可以不声明响应模型，并加注释说明原因。
+- 契约测试 `tests/test_admin_api_contract.py` 用真实 HTTP 请求逐项校验管理面端点响应与声明的 `response_model` 严格一致，改接口时必须保持其通过。
 - 列表必分页且有上限；更新接口带 `version` 做乐观锁。
 - 创建 API Key 等非幂等操作支持 `Idempotency-Key` 头（Redis 记录 24h）。
 - 调用面路径与字段严格遵循 OpenAI 协议；网关扩展只通过 `X-GW-*` 请求头与 `X-Request-Id` 响应头。

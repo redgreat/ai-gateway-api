@@ -5,9 +5,8 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from lunz.db import jsonb, offset_limit
 from lunz.db.pool import DictConnection
-
-from app.persistence.sqlutil import jb
 
 LOG_COLS = (
     "id, staff_id, action, resource_type, resource_id, before_data, after_data, request_id, client_ip, created_at"
@@ -23,23 +22,15 @@ async def insert_operation_log(conn: DictConnection, values: dict[str, Any]) -> 
             values["action"],
             values.get("resource_type"),
             values.get("resource_id"),
-            jb(values.get("before_data")),
-            jb(values.get("after_data")),
+            jsonb(values.get("before_data")),
+            jsonb(values.get("after_data")),
             values.get("request_id"),
             values.get("client_ip"),
         ),
     )
 
 
-async def list_operation_logs(
-    conn: DictConnection,
-    *,
-    offset: int,
-    limit: int,
-    resource_type: str = "",
-    resource_id: str = "",
-    staff_id: str = "",
-) -> tuple[list[dict[str, Any]], int]:
+def _logs_where(resource_type: str = "", resource_id: str = "", staff_id: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if resource_type:
@@ -51,13 +42,33 @@ async def list_operation_logs(
     if staff_id:
         where += " AND staff_id = %s"
         params.append(staff_id)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM admin_operation_logs {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_operation_logs(
+    conn: DictConnection,
+    *,
+    offset: int,
+    limit: int,
+    resource_type: str = "",
+    resource_id: str = "",
+    staff_id: str = "",
+) -> list[dict[str, Any]]:
+    where, params = _logs_where(resource_type, resource_id, staff_id)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT {LOG_COLS} FROM admin_operation_logs {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT {LOG_COLS} FROM admin_operation_logs {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_operation_logs(
+    conn: DictConnection, *, resource_type: str = "", resource_id: str = "", staff_id: str = ""
+) -> int:
+    where, params = _logs_where(resource_type, resource_id, staff_id)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM admin_operation_logs {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 def sanitize_snapshot(data: dict[str, Any] | None) -> dict[str, Any] | None:

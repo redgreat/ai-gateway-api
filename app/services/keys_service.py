@@ -51,7 +51,7 @@ async def list_keys(
     key_type: str = "",
     bound_system_id: str = "",
     status: str = "",
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     return await keys_repo.list_keys(
         conn,
         offset=(page - 1) * size,
@@ -60,6 +60,14 @@ async def list_keys(
         key_type=key_type,
         bound_system_id=bound_system_id,
         status=status,
+    )
+
+
+async def count_keys(
+    conn: AsyncConnection, *, keyword: str = "", key_type: str = "", bound_system_id: str = "", status: str = ""
+) -> int:
+    return await keys_repo.count_keys(
+        conn, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
     )
 
 

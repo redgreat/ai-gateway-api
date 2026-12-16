@@ -11,10 +11,12 @@ from app.repositories import admin_logs_repo, staff_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
 
-async def list_staff(
-    conn: AsyncConnection, *, page: int, size: int, keyword: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+async def list_staff(conn: AsyncConnection, *, page: int, size: int, keyword: str = "") -> list[dict[str, Any]]:
     return await staff_repo.list_staff(conn, offset=(page - 1) * size, limit=size, keyword=keyword)
+
+
+async def count_staff(conn: AsyncConnection, *, keyword: str = "") -> int:
+    return await staff_repo.count_staff(conn, keyword=keyword)
 
 
 async def get_staff(conn: AsyncConnection, staff_id: str) -> dict[str, Any]:
@@ -51,7 +53,7 @@ async def set_status(
 
 async def list_operation_logs(
     conn: AsyncConnection, *, page: int, size: int, resource_type: str = "", resource_id: str = "", staff_id: str = ""
-) -> tuple[list[dict[str, Any]], int]:
+) -> list[dict[str, Any]]:
     return await admin_logs_repo.list_operation_logs(
         conn,
         offset=(page - 1) * size,
@@ -59,4 +61,12 @@ async def list_operation_logs(
         resource_type=resource_type,
         resource_id=resource_id,
         staff_id=staff_id,
+    )
+
+
+async def count_operation_logs(
+    conn: AsyncConnection, *, resource_type: str = "", resource_id: str = "", staff_id: str = ""
+) -> int:
+    return await admin_logs_repo.count_operation_logs(
+        conn, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
     )

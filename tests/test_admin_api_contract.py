@@ -1,0 +1,236 @@
+"""管理面响应契约：逐个端点走真实 HTTP，校验响应能被声明的 response_model 解析，且敏感字段不外泄。
+
+response_model 会按声明过滤字段：字段声明错了（必填却为空、类型不符）这里直接 500 暴露；
+新增端点必须在此补一条用例，前端类型由同一份 OpenAPI 生成。
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+pytestmark = pytest.mark.realpg
+
+SECRET_FIELDS = {"key_hash", "secret_ciphertext", "secret", "plaintext"}
+
+
+@pytest.fixture()
+def api(gateway_env, admin_token):
+    client = gateway_env["client"]
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    def call(method: str, path: str, expect: int = 200, **kwargs):
+        resp = client.request(method, f"/api/v1/admin{path}", headers=headers, **kwargs)
+        assert resp.status_code == expect, f"{method} {path} -> {resp.status_code}: {resp.text}"
+        return resp.json() if resp.content else None
+
+    return call
+
+
+def assert_no_secret(body, allow: frozenset[str] = frozenset()) -> None:
+    if isinstance(body, dict):
+        leaked = (SECRET_FIELDS - allow) & body.keys()
+        assert not leaked, f"响应泄漏敏感字段 {leaked}"
+        for value in body.values():
+            assert_no_secret(value, allow)
+    elif isinstance(body, list):
+        for item in body:
+            assert_no_secret(item, allow)
+
+
+def assert_page(body) -> list:
+    assert set(body) == {"page", "size", "items"}
+    return body["items"]
+
+
+class TestAdminApiContract:
+    async def test_channels(self, api, gateway_env) -> None:
+        channel_id = gateway_env["channel"]["id"]
+        rows = assert_page(api("GET", "/channels"))
+        assert rows and "model_count" in rows[0]
+        assert api("GET", "/channels/count")["total"] >= 1
+        detail = api("GET", f"/channels/{channel_id}")
+        assert detail["secret_fingerprint"]
+        assert_no_secret(detail)
+        models = api("GET", f"/channels/{channel_id}/models")["items"]
+        assert models and models[0]["channel_name"] == "ch-e2e"
+        result = api("POST", f"/channels/{channel_id}/test")
+        assert set(result) == {"ok", "latency_ms", "error", "tested_at"}
+        added = api(
+            "POST",
+            f"/channels/{channel_id}/models",
+            201,
+            json={"upstream_model": "gpt-extra", "capabilities": {"stream": True}},
+        )
+        updated = api(
+            "PUT", f"/channels/channel-models/{added['id']}", json={"version": added["version"], "context_window": 8192}
+        )
+        assert updated["context_window"] == 8192
+        detail = api("PUT", f"/channels/{channel_id}", json={"version": detail["version"], "remark": "契约"})
+        disabled = api("POST", f"/channels/{channel_id}/disable", json={"version": detail["version"]})
+        assert disabled["admin_status"] == "DISABLED"
+        assert disabled["active_alias_references"] >= 1
+        created = api(
+            "POST", "/channels", 201, json={"name": "ch-new", "base_url": "https://up.test.local", "secret": "sk-x"}
+        )
+        assert_no_secret(created)
+
+    async def test_models(self, api, gateway_env) -> None:
+        alias_id = gateway_env["alias"]["id"]
+        rows = assert_page(api("GET", "/model-aliases"))
+        assert rows and "route_count" in rows[0]
+        assert api("GET", "/model-aliases/count")["total"] >= 1
+        alias = api("GET", f"/model-aliases/{alias_id}")
+        routes = api("GET", f"/model-aliases/{alias_id}/routes")["items"]
+        assert routes and routes[0]["upstream_model"] == "gpt-real-1"
+        revisions = api("GET", f"/model-aliases/{alias_id}/revisions")["items"]
+        assert revisions and revisions[0]["candidates"][0]["upstream_model"] == "gpt-real-1"
+        route = api(
+            "PUT", f"/model-aliases/routes/{routes[0]['id']}", json={"version": routes[0]["version"], "weight": 50}
+        )
+        assert route["weight"] == 50
+        alias = api("PUT", f"/model-aliases/{alias_id}", json={"version": alias["version"], "remark": "契约"})
+        published = api("POST", f"/model-aliases/{alias_id}/publish", json={"version": alias["version"]})
+        assert published["revision"]["revision_no"] >= 2
+        rolled = api("POST", f"/model-aliases/{alias_id}/rollback", json={"source_revision_id": revisions[-1]["id"]})
+        assert rolled["revision"]["source_revision_id"] == revisions[-1]["id"]
+        created = api("POST", "/model-aliases", 201, json={"alias": "gpt-contract"})
+        api(
+            "POST",
+            f"/model-aliases/{created['id']}/routes",
+            201,
+            json={"channel_model_id": gateway_env["model"]["id"]},
+        )
+        disabled = api("POST", f"/model-aliases/{alias_id}/disable", json={"version": rolled["version"]})
+        assert disabled["status"] == "DISABLED"
+
+    async def test_systems_and_keys(self, api, gateway_env) -> None:
+        system_id = gateway_env["system"]["id"]
+        rows = assert_page(api("GET", "/systems"))
+        assert rows and "key_count" in rows[0]
+        assert api("GET", "/systems/count")["total"] >= 1
+        system = api("GET", f"/systems/{system_id}")
+        assert system["required_fields"] == {"module": True, "user": True}
+        system = api("PUT", f"/systems/{system_id}", json={"version": system["version"], "remark": "契约"})
+        system = api("POST", f"/systems/{system_id}/disable", json={"version": system["version"]})
+        api("POST", f"/systems/{system_id}/enable", json={"version": system["version"]})
+        assert api("GET", "/systems/modules")["items"] == []
+        api("POST", "/systems", 201, json={"system_code": "erp", "name": "ERP"})
+
+        keys = assert_page(api("GET", "/api-keys"))
+        assert keys and keys[0]["bound_system_code"] == "crm"
+        assert_no_secret(keys)
+        assert api("GET", "/api-keys/count")["total"] >= 1
+        created = api("POST", "/api-keys", 201, json={"name": "k2", "bound_system_id": system_id})
+        assert created["plaintext"].startswith(created["key_prefix"])
+        assert_no_secret(created, allow=frozenset({"plaintext"}))
+        key = api("GET", f"/api-keys/{created['id']}")
+        assert_no_secret(key)
+        key = api("PUT", f"/api-keys/{key['id']}", json={"version": key["version"], "rpm_override": 10})
+        key = api("POST", f"/api-keys/{key['id']}/disable", json={"version": key["version"]})
+        api("POST", f"/api-keys/{key['id']}/enable", json={"version": key["version"]})
+
+    async def test_routing(self, api) -> None:
+        rule = api(
+            "POST",
+            "/routing-rules",
+            201,
+            json={
+                "layer": "SYSTEM",
+                "target": {"system_code": "crm"},
+                "metric": "RPM",
+                "window_unit": "MINUTE",
+                "threshold": 60,
+            },
+        )
+        assert rule["threshold"] == 60
+        rows = assert_page(api("GET", "/routing-rules"))
+        assert rows and rows[0]["created_by_name"]
+        assert api("GET", "/routing-rules/count")["total"] >= 1
+        rule = api("PUT", f"/routing-rules/{rule['id']}", json={"version": rule["version"], "threshold": 30})
+        for _ in range(50):  # 试算读运行时快照：等 NOTIFY 重载
+            trial = api("GET", "/routing-rules/trial", params={"system_code": "crm"})["items"]
+            if trial and trial[0]["effective"]["threshold"] == 30:
+                break
+            await asyncio.sleep(0.1)
+        assert trial and trial[0]["effective"]["threshold"] == 30
+        usage = api("POST", "/routing-rules/usage", json={"rule_ids": [rule["id"]]})["usage"]
+        assert rule["id"] in usage
+        kill = api(
+            "POST", "/routing-kills", 201, json={"layer": "SYSTEM", "target": {"system_code": "crm"}, "reason": "演练"}
+        )
+        assert assert_page(api("GET", "/routing-kills"))
+        assert api("GET", "/routing-kills/count")["total"] >= 1
+        assert api("POST", f"/routing-kills/{kill['id']}/lift")["status"] != "ACTIVE"
+
+    async def test_pricing(self, api, gateway_env) -> None:
+        policy_id = gateway_env["price_policy"]["id"]
+        rows = assert_page(api("GET", "/price-policies"))
+        assert rows and "model_count" in rows[0]
+        assert api("GET", "/price-policies/count")["total"] >= 1
+        assert api("GET", "/price-policies/options")["items"]
+        detail = api("GET", f"/price-policies/{policy_id}")
+        assert detail["periods"] and detail["versions"] and detail["model_count"] >= 1
+        periods = [{"day_type": "ALL", "start_min": 0, "end_min": 1440, "input_price": 1, "output_price": 2}]
+        created = api("POST", "/price-policies", 201, json={"name": "契约价", "periods": periods})
+        assert created["current_version_no"] is None and len(created["versions"]) == 1
+        updated = api("PUT", f"/price-policies/{created['id']}", json={"version": created["version"], "remark": "r"})
+        published = api("POST", f"/price-policies/{created['id']}/publish", json={"version": updated["version"]})
+        assert published["status"] == "PUBLISHED"
+        api("POST", f"/price-policies/{created['id']}/disable", json={"version": published["version"]})
+
+    async def test_staff_and_me(self, api, gateway_env) -> None:
+        rows = assert_page(api("GET", "/staff"))
+        assert rows and rows[0]["zr_employee_no"] == "ZR00000001"
+        assert api("GET", "/staff/count")["total"] >= 1
+        staff = api("GET", f"/staff/{gateway_env['operator']}")
+        assert staff["status"] == "ACTIVE"
+        me = api("GET", "/me")
+        assert me["staff_id"] == gateway_env["operator"] and "channel:edit" in me["widgets"]
+        logs = assert_page(api("GET", "/operation-logs"))
+        assert logs and logs[0]["action"]
+        assert api("GET", "/operation-logs/count")["total"] >= 1
+
+    async def test_dicts_and_settings(self, api) -> None:
+        dict_type = api("POST", "/dict-types", 201, json={"type_code": "contract_kind", "type_name": "契约"})
+        rows = assert_page(api("GET", "/dict-types", params={"keyword": "contract_kind"}))
+        assert rows[0]["item_count"] == 0
+        assert api("GET", "/dict-types/count")["total"] >= 1
+        api(
+            "PUT",
+            "/dict-types/contract_kind",
+            json={"version": dict_type["version"], "type_name": "契约2", "status": "ACTIVE"},
+        )
+        item = api("POST", "/dict-types/contract_kind/items", 201, json={"item_value": "A", "item_label": "甲"})
+        assert api("GET", "/dict-types/contract_kind/items")["items"][0]["item_value"] == "A"
+        enabled = api("GET", "/dict-items/enabled", params={"type_code": "contract_kind"})["items"]
+        assert enabled == [{"item_value": "A", "item_label": "甲", "sort": 0}]
+        api(
+            "PUT",
+            f"/dict-items/{item['id']}",
+            json={"version": item["version"], "item_label": "乙", "status": "ACTIVE"},
+        )
+
+        secret = api(
+            "POST",
+            "/settings",
+            201,
+            json={
+                "setting_key": "contract.token",
+                "value": "s3cr3t",
+                "value_type": "string",
+                "setting_name": "令牌",
+                "is_secret": True,
+            },
+        )
+        assert secret["setting_value"] == "__configured__" and secret["configured"] is True
+        listing = api("GET", "/settings")
+        assert listing["total"] == len(listing["items"])
+        assert api("PUT", "/settings/contract.token", json={"value": "n3w"})["configured"] is True
+
+    async def test_monitor_and_ucs_meta(self, api) -> None:
+        snap = api("GET", "/monitor/system")
+        assert snap["dependencies"]["postgres"]["ok"] is True
+        assert snap["snapshot"]["loaded"] is True
+        assert api("GET", "/ucs-meta")["application_id"] == "menus"

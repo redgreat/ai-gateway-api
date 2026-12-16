@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from lunz.db import offset_limit, update_with_version
 from lunz.db.pool import DictConnection
 
 KEY_COLS = (
@@ -50,17 +51,9 @@ async def find_key_by_hash(conn: DictConnection, key_hash: str) -> dict[str, Any
     return await cur.fetchone()
 
 
-async def list_keys(
-    conn: DictConnection,
-    *,
-    offset: int,
-    limit: int,
-    keyword: str = "",
-    key_type: str = "",
-    bound_system_id: str = "",
-    status: str = "",
-) -> tuple[list[dict[str, Any]], int]:
-    # DBFirst：列表走 v_api_key_list 视图（关联系统/人员名，绝不含 key_hash）
+def _list_where(
+    keyword: str = "", key_type: str = "", bound_system_id: str = "", status: str = ""
+) -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
@@ -76,13 +69,35 @@ async def list_keys(
     if status:
         where += " AND status = %s"
         params.append(status)
-    cur = await conn.execute(f"SELECT count(*) AS total FROM v_api_key_list {where}", params)
-    total = (await cur.fetchone())["total"]
+    return where, params
+
+
+async def list_keys(
+    conn: DictConnection,
+    *,
+    offset: int,
+    limit: int,
+    keyword: str = "",
+    key_type: str = "",
+    bound_system_id: str = "",
+    status: str = "",
+) -> list[dict[str, Any]]:
+    # DBFirst：列表走 v_api_key_list 视图（关联系统/人员名，绝不含 key_hash）。不带 count——总数走 count_keys 懒查
+    where, params = _list_where(keyword, key_type, bound_system_id, status)
+    page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT * FROM v_api_key_list {where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        [*params, limit, offset],
+        f"SELECT * FROM v_api_key_list {where} ORDER BY created_at DESC, id {page_sql}",
+        [*params, *page_params],
     )
-    return list(await cur.fetchall()), total
+    return list(await cur.fetchall())
+
+
+async def count_keys(
+    conn: DictConnection, *, keyword: str = "", key_type: str = "", bound_system_id: str = "", status: str = ""
+) -> int:
+    where, params = _list_where(keyword, key_type, bound_system_id, status)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM v_api_key_list {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def update_key(
@@ -101,25 +116,25 @@ async def update_key(
     sets.append("updated_by_id = %s")
     params.append(operator_id)
     params += [key_id, version]
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE api_keys SET {", ".join(sets)}
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {KEY_COLS}""",
         params,
     )
-    return await cur.fetchone()
 
 
 async def set_key_status(
     conn: DictConnection, key_id: str, status: str, version: int, operator_id: str
 ) -> dict[str, Any] | None:
-    cur = await conn.execute(
+    return await update_with_version(
+        conn,
         f"""UPDATE api_keys SET status = %s, version = version + 1, updated_by_id = %s
             WHERE id = %s AND version = %s AND deleted IS FALSE
             RETURNING {KEY_COLS}""",
         (status, operator_id, key_id, version),
     )
-    return await cur.fetchone()
 
 
 async def soft_delete_key(conn: DictConnection, key_id: str, operator_id: str) -> bool:

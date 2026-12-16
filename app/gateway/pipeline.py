@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import random
 import time
-import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+from lunz.core import new_uuid7
 
 from app.crypto import hash_api_key
 from app.domain.enums import Endpoint
@@ -566,7 +566,7 @@ def estimate_request_tokens(payload: dict[str, Any]) -> int:
 
 
 def new_request_id() -> str:
-    return str(uuid.uuid4())
+    return str(new_uuid7())
 
 
 def pepper_hash(plaintext: str, pepper: str) -> str:

@@ -10,16 +10,20 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, get_settings, get_state, require_widget
+from app.api.schemas.channels import (
+    Channel,
+    ChannelDisabled,
+    ChannelListItem,
+    ChannelModel,
+    ChannelModelListItem,
+    ChannelTestResult,
+    TimeoutConfig,
+)
+from app.api.schemas.common import Count, Items, Page
 from app.domain.enums import Modality, Protocol
 from app.services import channels_service
 
 router = APIRouter()
-
-
-class TimeoutConfig(BaseModel):
-    connect_ms: int | None = None
-    first_token_ms: int | None = None
-    idle_ms: int | None = None
 
 
 class ChannelCreate(BaseModel):
@@ -75,7 +79,7 @@ def _validate_base_url(url: str) -> None:
         raise ValidationFailed(fields={"base_url": "必须是 http(s) 地址；生产环境要求 https"})
 
 
-@router.get("")
+@router.get("", response_model=Page[ChannelListItem])
 async def list_channels(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
@@ -84,13 +88,21 @@ async def list_channels(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("channel:view")),
 ):
-    rows, total = await channels_service.list_channels(
-        conn, page=page, size=size, keyword=keyword, admin_status=admin_status
-    )
-    return {"total": total, "page": page, "size": size, "items": rows}
+    rows = await channels_service.list_channels(conn, page=page, size=size, keyword=keyword, admin_status=admin_status)
+    return {"page": page, "size": size, "items": rows}
 
 
-@router.post("", status_code=201)
+@router.get("/count", response_model=Count)
+async def count_channels(
+    keyword: str = "",
+    admin_status: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("channel:view")),
+):
+    return {"total": await channels_service.count_channels(conn, keyword=keyword, admin_status=admin_status)}
+
+
+@router.post("", status_code=201, response_model=Channel)
 async def create_channel(
     body: ChannelCreate,
     request: Request,
@@ -112,7 +124,7 @@ async def create_channel(
     return row
 
 
-@router.get("/{channel_id}")
+@router.get("/{channel_id}", response_model=Channel)
 async def get_channel(
     channel_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -121,7 +133,7 @@ async def get_channel(
     return await channels_service.get_channel(conn, channel_id)
 
 
-@router.put("/{channel_id}")
+@router.put("/{channel_id}", response_model=Channel)
 async def update_channel(
     channel_id: str,
     body: ChannelUpdate,
@@ -146,7 +158,7 @@ async def update_channel(
     )
 
 
-@router.post("/{channel_id}/test")
+@router.post("/{channel_id}/test", response_model=ChannelTestResult)
 async def test_channel(
     channel_id: str,
     request: Request,
@@ -163,7 +175,7 @@ async def test_channel(
     )
 
 
-@router.post("/{channel_id}/activate")
+@router.post("/{channel_id}/activate", response_model=Channel)
 async def activate_channel(
     channel_id: str,
     request: Request,
@@ -175,7 +187,7 @@ async def activate_channel(
     )
 
 
-@router.post("/{channel_id}/disable")
+@router.post("/{channel_id}/disable", response_model=ChannelDisabled)
 async def disable_channel(
     channel_id: str,
     request: Request,
@@ -202,7 +214,7 @@ async def delete_channel(
 # ---- 渠道模型 ----
 
 
-@router.get("/{channel_id}/models")
+@router.get("/{channel_id}/models", response_model=Items[ChannelModelListItem])
 async def list_channel_models(
     channel_id: str,
     conn: AsyncConnection = Depends(db_conn),
@@ -211,7 +223,7 @@ async def list_channel_models(
     return {"items": await channels_service.list_channel_models(conn, channel_id)}
 
 
-@router.post("/{channel_id}/models", status_code=201)
+@router.post("/{channel_id}/models", status_code=201, response_model=ChannelModel)
 async def add_channel_model(
     channel_id: str,
     body: ChannelModelCreate,
@@ -223,7 +235,7 @@ async def add_channel_model(
     )
 
 
-@router.put("/channel-models/{model_id}")
+@router.put("/channel-models/{model_id}", response_model=ChannelModel)
 async def update_channel_model(
     model_id: str,
     body: ChannelModelUpdate,

@@ -166,3 +166,51 @@ class TestSelector:
             ordered = weighted_pick(candidates, rng=rng)
             counts[ordered[0].channel_model_id] += 1
         assert counts["heavy"] > counts["light"] * 3  # 大致 9:1
+
+
+class TestExtractWidgetCodes:
+    """UCS 菜单 widget 提取：镜像 CRM WidgetAuthorisationTest 参考用例。"""
+
+    def test_authorised_widget_is_accepted(self) -> None:
+        from app.api.deps import _extract_widget_codes
+
+        menu = [
+            {
+                "widgets": [
+                    {"id": "channel:edit", "authorised": True},
+                    {"id": "channel:delete", "authorised": False},
+                ],
+                "children": [{"widgets": [{"id": "model:view", "authorised": True}]}],
+            }
+        ]
+        codes = _extract_widget_codes(menu)
+        assert codes == {"channel:edit", "model:view"}
+
+    def test_data_wrapper_and_case_variants(self) -> None:
+        from app.api.deps import _extract_widget_codes
+
+        menu = {"data": [{"Widgets": [{"Id": "price:view", "Authorised": True}]}]}
+        assert _extract_widget_codes(menu) == {"price:view"}
+
+    def test_unauthorised_and_missing_id_excluded(self) -> None:
+        from app.api.deps import _extract_widget_codes
+
+        menu = [
+            {
+                "widgets": [
+                    {"id": "channel:edit", "authorised": False},
+                    {"id": "", "authorised": True},
+                    {"authorised": True},
+                    {"id": "log:view"},  # 无 authorised 字段视同未授权
+                ]
+            }
+        ]
+        assert _extract_widget_codes(menu) == set()
+
+    def test_empty_and_non_object_input(self) -> None:
+        from app.api.deps import _extract_widget_codes
+
+        assert _extract_widget_codes(None) == set()
+        assert _extract_widget_codes([]) == set()
+        assert _extract_widget_codes({"data": None}) == set()
+        assert _extract_widget_codes("not-a-menu") == set()

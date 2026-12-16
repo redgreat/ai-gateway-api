@@ -66,6 +66,11 @@ async def touch_last_login(conn: DictConnection, staff_id: str) -> None:
     await conn.execute("UPDATE staff SET last_login_at = now() WHERE id = %s", (staff_id,))
 
 
+async def sync_staff_name(conn: DictConnection, staff_id: str, name: str) -> None:
+    """登录时按 UCS 令牌姓名同步档案（不触碰版本号——非业务编辑，只是身份源对齐）。"""
+    await conn.execute("UPDATE staff SET name = %s WHERE id = %s", (name, staff_id))
+
+
 async def set_staff_status(
     conn: DictConnection, staff_id: str, status: str, version: int, operator_id: str
 ) -> dict[str, Any] | None:

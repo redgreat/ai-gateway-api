@@ -23,6 +23,25 @@ _LOGIN_ERROR_MESSAGES = {
 }
 
 
+def _display_name_from_token(access_token: str) -> str:
+    """从 UCS 签发的 JWT 载荷取姓名（name  claim，对齐 CRM /userinfo 口径）。
+
+    令牌刚从身份服务器换回、同响应可信，这里只解码不验签；验签在后续请求鉴权链照常进行。
+    """
+    if not access_token or access_token.count(".") != 2:
+        return ""
+    try:
+        import jwt as pyjwt
+
+        claims = pyjwt.decode(access_token, options={"verify_signature": False})
+    except Exception:  # noqa: BLE001 - 解码失败不阻断登录
+        return ""
+    value = claims.get("name")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return ""
+
+
 def login_fail_message(exc: UcsError) -> str:
     """按 OAuth 错误码映射用户文案；未识别的码用上游描述，实在没有给兜底。"""
     mapped = _LOGIN_ERROR_MESSAGES.get(exc.error)
@@ -59,12 +78,19 @@ async def login(
         raise Unauthenticated(login_fail_message(exc)) from exc
 
     access_token = str(token_body.get("access_token") or "")
-    display_name = str(token_body.get("name") or token_body.get("user_name") or username)
+    display_name = (
+        _display_name_from_token(access_token)
+        or str(token_body.get("name") or token_body.get("user_name") or "")
+        or username
+    )
 
-    # 建档 / 更新 staff（同事务）
+    # 建档 / 更新 staff（同事务）；UCS 姓名有变化时同步档案（首次建档可能是工号兜底）
     staff = await staff_repo.find_staff_by_employee_no(conn, username)
     if staff is None:
         staff = await staff_repo.insert_staff(conn, zr_employee_no=username, name=display_name)
+    elif display_name != username and staff["name"] != display_name:
+        await staff_repo.sync_staff_name(conn, str(staff["id"]), display_name)
+        staff["name"] = display_name
     await staff_repo.touch_last_login(conn, str(staff["id"]))
 
     # UCS 用户 id 绑定（如果令牌返回里有）
@@ -81,6 +107,7 @@ async def login(
     # 菜单 + widget 缓存（登录时拿到 access_token，代拉菜单）
     menus: Any = None
     widgets: list[str] = []
+    menus_ok = False
     if access_token and ucs.menus_url:
         try:
             status, menus = await ucs.fetch_menus(f"Bearer {access_token}")
@@ -88,9 +115,19 @@ async def login(
                 from app.api.deps import _extract_widget_codes
 
                 widgets = sorted(_extract_widget_codes(menus))
-        except Exception:  # noqa: BLE001,S110,SIM105 - 菜单失败不阻断登录
+                menus_ok = True
+                logger.info("UCS 菜单代拉成功 user=%s widgets=%d", username, len(widgets))
+                if not widgets:
+                    # 权限链排障关键证据：拉到了但提取为空——要么角色未授按钮，要么结构不符
+                    logger.warning("UCS 菜单零 widget user=%s body=%s", username, str(menus)[:2000])
+            else:
+                logger.warning("UCS 菜单代拉非 200 user=%s status=%s body=%s", username, status, str(menus)[:300])
+                menus = None
+        except Exception as exc:  # noqa: BLE001 - 菜单失败不阻断登录
+            logger.warning("UCS 菜单代拉异常 user=%s err=%s", username, exc)
             menus = None
-    if redis is not None and widgets:
+    if redis is not None and menus_ok:
+        # 拉取成功即覆写（含空集——权限被回收要及时生效）；拉取失败保留旧缓存
         try:
             await redis.set(widgets_cache_key(username), json.dumps(widgets), ex=3600)
         except Exception:  # noqa: BLE001,S110 - 缓存失败不影响登录

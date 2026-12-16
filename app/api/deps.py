@@ -78,28 +78,42 @@ def build_ucs_security(settings: Settings, state: Any) -> UcsSecurity:
 
 
 def _extract_widget_codes(menu_tree: Any) -> set[str]:
+    """从 UCS 菜单 JSON 提取已授权 widget id。
+
+    对齐 CRM `WidgetAuthorisation` 契约：递归 children/Children 与 data/Data 包裹层，
+    widgets/Widgets 数组里只收 `authorised` 为 true 的项，标识字段是 id/Id。
+    """
     out: set[str] = set()
-    if isinstance(menu_tree, dict):
-        data = menu_tree.get("data", menu_tree)
-        if isinstance(data, list):
-            items = data
-        elif isinstance(data, dict):
-            items = [data]
-        else:
-            items = []
-        for item in items:
-            out |= _extract_widget_codes(item)
-    elif isinstance(menu_tree, list):
-        for item in menu_tree:
-            if not isinstance(item, dict):
-                continue
-            code = item.get("widgetCode") or item.get("widget_code")
-            if isinstance(code, str) and code:
-                out.add(code)
-            for child_key in ("children", "widgets", "buttons"):
-                children = item.get(child_key)
-                if isinstance(children, list):
-                    out |= _extract_widget_codes(children)
+
+    def _first(obj: dict[str, Any], *keys: str) -> Any:
+        for key in keys:
+            if key in obj:
+                return obj[key]
+        return None
+
+    def _collect(node: Any) -> None:
+        if isinstance(node, list):
+            for item in node:
+                _collect(item)
+            return
+        if not isinstance(node, dict):
+            return
+        widgets = _first(node, "widgets", "Widgets")
+        if isinstance(widgets, list):
+            for item in widgets:
+                if not isinstance(item, dict):
+                    continue
+                if _first(item, "authorised", "Authorised") is not True:
+                    continue
+                wid = _first(item, "id", "Id")
+                if isinstance(wid, str) and wid:
+                    out.add(wid)
+        _collect(_first(node, "children", "Children"))
+        data = _first(node, "data", "Data")
+        if data is not node:
+            _collect(data)
+
+    _collect(menu_tree)
     return out
 
 

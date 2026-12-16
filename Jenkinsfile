@@ -32,7 +32,7 @@ pipeline {
         ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
         NAMESPACE = 'lunz-bod'
         DOCKERFILE = 'Dockerfile'
-        PYTHON_IMAGE = 'registry.cn-hangzhou.aliyuncs.com/redgreat/python:3.13.18-slim'
+        PYTHON_IMAGE = 'swr.cn-east-3.myhuaweicloud.com/lunz-devops/python:3.13.18-slim'
         PIP_INDEX_URL = 'https://mirrors.aliyun.com/pypi/simple'
         PIP_DEFAULT_TIMEOUT = '120'
         PIP_RETRIES = '10'

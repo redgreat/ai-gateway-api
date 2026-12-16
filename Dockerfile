@@ -1,5 +1,5 @@
 # ai-gateway-api：纯 Python 运行镜像（管理台在独立前端仓，不在此构建）
-ARG PYTHON_IMAGE=registry.cn-hangzhou.aliyuncs.com/redgreat/python:3.13.18-slim
+ARG PYTHON_IMAGE=swr.cn-east-3.myhuaweicloud.com/lunz-devops/python:3.13.18-slim
 
 FROM ${PYTHON_IMAGE}
 

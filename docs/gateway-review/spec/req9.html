@@ -27,7 +27,7 @@
 <tr><td>自定义 x- 头是否可用</td><td>可用。LiteLLM 将标签与元数据放在 <code>x-litellm-*</code> 头中，说明网关侧用自定义 x- 头承载计量与标签是常见做法。</td><td>LiteLLM Request Headers 文档</td></tr>
 <tr><td>是否同时写入 body metadata</td><td>不作为来源。同时写入会产生两个来源、以谁为准的问题，且 metadata 会随请求进入上游。若需要在不支持自定义头的代理后面调用，由网关侧另行配置，不由 SDK 写 body。</td><td>本规范决定</td></tr>
 <tr><td>头大小</td><td>整体 Header 不超过 4 KB（附件清单为主要占用）；超限返回 400 SOURCE_FORMAT_INVALID，不静默截断。</td><td>本规范决定</td></tr>
-<tr><td>流式与重试</td><td>流式响应不影响 Header；重试沿用同一 X-GW-Trace-Id，网关按 trace_id 去重。</td><td>本规范决定</td></tr>
+<tr><td>流式与重试</td><td>流式响应不影响 Header；重试沿用同一 X-GW-Trace-Id，网关按 trace_id 去重。SDK 默认不重试（max_retries=0）：429 限流窗口为分钟/日/月，秒级退避重试不可能成功且每次重试消耗额度；调用方显式开启需谨慎。</td><td>本规范决定</td></tr>
 </tbody></table></div>
 
 <h2>二、按上报字段校验</h2>
@@ -44,7 +44,7 @@
 <tr><td>按次设置模块与人员</td><td>with client.scope(module=..., user=...): 内的调用生效</td><td>try (Scope s = client.scope().module(..).user(..).open()) 内的调用生效</td></tr>
 <tr><td>异步与线程</td><td>上下文随 contextvars 传递</td><td>上下文随 ThreadLocal 传递；提供包装线程池的工具方法</td></tr>
 <tr><td>本地校验</td><td>仅校验格式，不判断是否绑定；缺字段时本地抛出异常并提示</td><td>同左</td></tr>
-<tr><td>重试</td><td>同一 trace_id 的重试视为同一次调用，网关去重</td><td>同左</td></tr>
+<tr><td>重试</td><td>同一 trace_id 的重试视为同一次调用，网关去重；SDK 默认 max_retries=0 不自动重试，调用方显式开启</td><td>同左</td></tr>
 <tr><td>错误处理</td><td>抛出 GatewayError，携带 code 与 message</td><td>抛出 GatewayException，携带 code 与 message</td></tr>
 <tr><td>附件</td><td>attachments 参数传元数据列表；内容由业务自行保存</td><td>同左，类型为 Attachment 列表</td></tr>
 </tbody></table></div>

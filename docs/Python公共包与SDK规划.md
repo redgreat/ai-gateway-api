@@ -269,7 +269,7 @@ for chunk in client.chat.completions.create(model="qwen-max", messages=[...], st
 
 1. `Client` 组合官方 `openai.OpenAI`（不继承私有实现），`chat` / `embeddings` / `models` 透传官方资源对象；额外参数 `attachments`、`ext` 在 SDK 层转为 `extra_headers`，不进入请求 body。
 2. `scope()` 基于 `contextvars`：同步、asyncio、线程池（提供 `ai_gateway.wrap_executor`）下都正确传递；嵌套 scope 内层覆盖外层。
-3. 通过 httpx `event_hooks` 在**每次发送**时注入 `X-GW-*`：未传 `trace_id` 时生成 UUID；官方 SDK 自动重试时复用同一请求头，满足 req9「重试沿用同一 trace_id」。
+3. 通过 httpx `event_hooks` 在**每次发送**时注入 `X-GW-*`：未传 `trace_id` 时生成 UUID；官方 SDK 自动重试时复用同一请求头，满足 req9「重试沿用同一 trace_id」。**SDK 默认 `max_retries=0` 不自动重试**（2026-12 拍板）：网关 429 窗口为分钟/日/月，秒级退避不可能成功且每次重试消耗额度；网关侧已对上游做候选故障转移，SDK 层重试是重复语义。调用方显式开启需知悉其对 429/熔断同样生效。
 4. 本地校验（req9 §三）：字段格式、附件 ≤ 20 项、Header 总长 ≤ 4KB、扩展字段 ≤ 16 项；不合规直接抛 `GatewayError(code="SOURCE_FORMAT_INVALID")`，不发请求。
 5. 错误映射：把网关返回的 `error.code`（`SOURCE_FIELD_REQUIRED`、`rate_limited`、`killed`、`SDK_VERSION_TOO_OLD` …）转为 `GatewayError` 子类，保留 `request_id`、`retry_after`。
 6. 响应附带 `request_id`（取响应头 `X-Request-Id`），便于业务日志关联。

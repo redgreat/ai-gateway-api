@@ -1,7 +1,7 @@
 # Python 后端开发规范（ai-gateway-api）
 
 > 2026-12-14 第二版。强制约束，写代码前必读。  
-> 配套：[技术实现文档](./技术实现文档.md)、[PostgreSQL数据库规范](./PostgreSQL数据库规范.md)、[一期功能拆分与排期](./一期功能拆分与排期.md)。  
+> 配套：[PostgreSQL数据库规范](./PostgreSQL数据库规范.md)、[Python公共包与SDK规划](./Python公共包与SDK规划.md)。  
 > 工程习惯对齐 `sales-crm-ai` 的 `docs/前后端开发规范.md` §2，按网关场景裁剪；第二版新增调用面目录、工具链、异步与资源管理、测试分层。
 
 ## 0. 仓库边界
@@ -13,7 +13,7 @@
 | `conf/` | 非密钥配置；示例用 `.example` |
 | `scripts/` | 启动、迁移、运维脚本 |
 | `tests/` | pytest |
-| `docs/` | 规范与设计；`gateway-review/` 为产品原型 |
+| `docs/` | 开发规范与过程知识库 |
 | `Jenkinsfile` / `Dockerfile` | CI 镜像 |
 
 **禁止**把 `ai-gateway-ui` 源码放进本仓。跨仓改动先改 OpenAPI 契约并写清影响面。

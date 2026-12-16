@@ -6,12 +6,11 @@
 
 | 文档 | 说明 |
 | --- | --- |
-| [docs/一期功能拆分与排期.md](docs/一期功能拆分与排期.md) | 一期模块拆分与元旦前排期 |
-| [docs/技术实现文档.md](docs/技术实现文档.md) | 架构、开源选型、UCS/认证、调用面链路、CI |
-| [docs/PostgreSQL数据库规范.md](docs/PostgreSQL数据库规范.md) | 表设计约定 + 一期表设计基线 |
-| [docs/Python后端开发规范.md](docs/Python后端开发规范.md) | 目录、分层、编码与红线 |
-| [docs/Python公共包与SDK规划.md](docs/Python公共包与SDK规划.md) | 内部 pip 公共包候选清单、ai-gateway-sdk 设计与发布 |
-| [docs/gateway-review/](docs/gateway-review/) | 产品原型与规格 |
+| [docs/开发规范/PostgreSQL数据库规范.md](docs/开发规范/PostgreSQL数据库规范.md) | 表设计约定与迁移纪律 |
+| [docs/开发规范/Python后端开发规范.md](docs/开发规范/Python后端开发规范.md) | 目录、分层、编码与红线 |
+| [docs/开发规范/Python公共包与SDK规划.md](docs/开发规范/Python公共包与SDK规划.md) | 内部 pip 公共包候选清单、ai-gateway-sdk 设计与发布 |
+| [docs/开发过程知识库/UCS对接与上线清单.md](docs/开发过程知识库/UCS对接与上线清单.md) | 认证中心/用户中心/OSS 对接步骤、排障手册、上线差异 |
+| [docs/gateway-review/](docs/gateway-review/) | 产品原型与规格（只读参考） |
 | [AGENTS.md](AGENTS.md) | Agent / 协作者入口 |
 
 ## 本地快速启动
@@ -33,13 +32,13 @@ pwsh scripts/dev.ps1 -ApiPort 9000 -UiPort 5174
 ## 测试与质量
 
 ```bash
-uv run pytest                # 162 个测试：pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
+uv run pytest                # 170 个测试：pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
 uv run ruff check .          # lint（全绿）
 ```
 
 分层：`test_domain`（纯内存）→ `test_admin_services`（真实库服务层）→ `test_invoke_flow` / `test_streaming` /
 `test_workers`（端到端）→ `test_sdk_contract`（真实 ai-gateway-sdk 打真实应用的契约测试）。
-mypy strict 为已知跟进项，见技术实现文档 §9.2。
+mypy strict 为已知跟进项。
 
 ## 镜像构建
 
@@ -48,11 +47,9 @@ uv run python scripts/build_dist.py   # 生成 dist/wheels（lunz-* 9 个 wheel�
 docker build -t ai-gateway-api .
 ```
 
-依赖分层与过渡方案见技术实现文档 §9.1。
-
 ## CI
 
-Jenkins Multibranch，规则对齐 CRM `sales-crm-ai`：`develop` → snapshot 测环境；标签 `v*-pro` → 正式。详见技术实现文档 §9。
+Jenkins Multibranch，规则对齐 CRM `sales-crm-ai`：`develop` → snapshot 测环境；标签 `v*-pro` → 正式。基础镜像用华为云 SWR（lunz-devops/python）。
 
 ## 一期范围
 

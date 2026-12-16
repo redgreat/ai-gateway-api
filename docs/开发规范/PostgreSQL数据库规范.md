@@ -1,7 +1,6 @@
 # PostgreSQL 数据库规范（AI Gateway）
 
 > 2026-12-14 第二版。约定部分沿用 CRM 主库规范（`sales-crm-api-service/docs/知识库/开发文档/数据库说明.md`）并按网关场景调整；新增类型、索引、分区、迁移模板与一期表设计。  
-> 逐表逐字段权威清单见 [数据字典.md](数据字典.md)——由 `scripts/export_data_dictionary.py` 从库目录 COMMENT 自动生成，结构变更后重跑。  
 > DDL 事实源：`db/migrations/`。本文 §6 的表设计是**评审基线**，落迁移时以迁移文件 + `COMMENT` 为准，分歧回写本文 §9。  
 > 约定本身不因业务增减而放松。
 

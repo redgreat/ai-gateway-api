@@ -17,6 +17,7 @@ ucs:
   issuer: "${UCS_ISSUER_URI}"
   client_id: "${UCS_CLIENT_ID}"
   client_secret: "${UCS_CLIENT_SECRET}"
+  scopes: "ai-gw uc-users-outside-api"
   menus_url: "${UCS_MENUS_URL}"
   role_map:
     platform_admin: []
@@ -37,5 +38,5 @@ oss:
   bucket: "${AIGW_OSS_BUCKET}"
   access_key_id: "${AIGW_OSS_ACCESS_KEY_ID}"
   access_key_secret: "${AIGW_OSS_ACCESS_KEY_SECRET}"
-  key_prefix: "aigw/prod/"
+  key_prefix: "AIGW/pro/"
   signed_url_ttl: 3600

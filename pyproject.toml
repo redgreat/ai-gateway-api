@@ -38,6 +38,7 @@ dependencies = [
     "lunz-db[jobs]>=0.1.0.dev0,<0.2",
     "lunz-ucs[fastapi]>=0.1.0.dev0,<0.2",
     "lunz-files[oss]>=0.1.0.dev0,<0.2",
+    "psutil>=6,<8",
 ]
 
 [project.optional-dependencies]

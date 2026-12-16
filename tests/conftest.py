@@ -145,6 +145,8 @@ ALL_WIDGETS = [
     "log:view",
     "price:view",
     "price:edit",
+    "setting:view",
+    "setting:edit",
 ]
 
 

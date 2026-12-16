@@ -169,6 +169,21 @@ class SnapshotStore:
     def published_aliases(self) -> list[str]:
         return sorted(name for name, row in self._aliases.items() if row["status"] == "PUBLISHED")
 
+    def stats(self) -> dict[str, int | bool]:
+        """监控端点用的快照规模计数（不暴露行内容）。"""
+        return {
+            "loaded": self.loaded.is_set(),
+            "channels": len(self._channels),
+            "channel_models": len(self._channel_models),
+            "aliases": len(self._aliases),
+            "rules": len(self._rules),
+            "kills": len(self._kills),
+            "systems": len(self._systems),
+            "keys": len(self._keys_by_hash),
+            "price_policies": len(self._price_policies),
+            "settings": len(self._settings),
+        }
+
 
 class SnapshotReloader:
     """后台任务：全量装载 + NOTIFY 触发即时重载 + 兜底轮询。"""

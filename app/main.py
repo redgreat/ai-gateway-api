@@ -211,12 +211,14 @@ def create_app() -> FastAPI:
         invoke,
         keys,
         models,
+        monitor,
         pricing,
         routing,
         settings,
         staff,
         stats,
         systems,
+        ucs_proxy,
     )
 
     app.include_router(auth.router, prefix="/api/v1/user", tags=["auth"])
@@ -232,6 +234,8 @@ def create_app() -> FastAPI:
     app.include_router(call_logs.router, prefix="/api/v1/admin/call-logs", tags=["call-logs"])
     app.include_router(settings.router, prefix="/api/v1/admin/settings", tags=["settings"])
     app.include_router(dicts.router, prefix="/api/v1/admin", tags=["dicts"])
+    app.include_router(ucs_proxy.router, prefix="/api/v1/admin", tags=["ucs-proxy"])
+    app.include_router(monitor.router, prefix="/api/v1/admin/monitor", tags=["monitor"])
     app.include_router(invoke.router, prefix="/v1", tags=["invoke"])
 
     from app.api import meta

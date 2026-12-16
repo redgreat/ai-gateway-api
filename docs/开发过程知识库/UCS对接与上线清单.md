@@ -60,10 +60,11 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | 监控与审计 | （目录） | — | `fa fa-line-chart` |
 | | 调用日志 | `/logs` | `fa fa-file-text-o` |
 | 系统管理 | （目录） | — | `fa fa-cogs` |
-| | 账号 | `/staff` | `fa fa-user` |
-| | 角色与菜单 | `/roles` | `fa fa-id-card` |
+| | 用户管理 | `/staff` | `fa fa-user` |
+| | 角色管理 | `/roles` | `fa fa-id-card` |
 | | 字典管理 | `/dicts` | `fa fa-book` |
 | | 系统设置 | `/settings` | `fa fa-cog` |
+| | 系统监控 | `/monitor` | `fa fa-tachometer` |
 
 ## 5. 控件清单（19 个，目标控件ID 原样录入）
 
@@ -76,10 +77,11 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | 系统对接 | 查看系统 / 编辑系统 | `system:view` / `system:edit` |
 | API Key | 查看Key / 编辑Key | `apikey:view` / `apikey:edit` |
 | 调用日志 | 查看调用日志 | `log:view` |
-| 账号 | 查看账号 / 编辑账号 | `staff:view` / `staff:edit` |
-| 角色与菜单 | （共用账号的） | `staff:view` |
+| 用户管理 | 查看账号 / 编辑账号 | `staff:view` / `staff:edit` |
+| 角色管理 | （共用账号的） | `staff:view` / `staff:edit` |
 | 字典管理 | 查看设置 / 编辑设置 | `setting:view` / `setting:edit` |
 | 系统设置 | （共用字典的） | `setting:view` / `setting:edit` |
+| 系统监控 | （共用字典的） | `setting:view` |
 
 语义：`view` 控制菜单可见性与只读接口；`edit` 涵盖新建/修改/删除/停用全部写操作；
 `model:publish` 管发布状态机；`routing:kill` 管一键熔断/关停这类高危操作。
@@ -92,7 +94,7 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | 接入运维 | 渠道/模型/价格策略/路由策略全控件 + 调用日志 `log:view` + 概览 |
 | 应用方管理员 | 系统对接/API Key 全控件 + `log:view` + 概览 |
 | 费用审计 | 渠道/模型/价格/路由的 view + `log:view` + 概览（纯只读） |
-| 系统管理员 | 账号/角色与菜单/字典/系统设置全控件 + 概览 |
+| 系统管理员 | 用户管理/角色管理/字典/系统设置全控件 + 概览 |
 
 ## 7. 网关侧接线（conf/config.yml）
 
@@ -116,7 +118,39 @@ ucs:
 - **UCS 权限变更必须重新登录才生效**（缓存在登录时刷新）
 - widget 提取契约：菜单 JSON 的 `widgets` 数组项 `{id, authorised}`，只收 `authorised=true` 的 `id`；递归 `children`/`data` 包裹层（与 CRM `WidgetAuthorisation` 语义一致）
 
-## 8. OSS 对象存储对接（SRE 平台 + 认证中心联动）
+## 8. 用户中心角色/用户 API 契约（2026-12 全部实证）
+
+系统内「角色管理」页通过网关代理 `/api/v1/admin/ucs/{path}` 转发到 uc-users-api（**转发用户令牌**，上游状态码/响应体原样透传，对齐 CRM `UcsProxyController`）。以下契约全部在 fat 实测（含建删探测角色验证），base 为 `http://uc-users-api.fat.lunz.cn/api`：
+
+| 操作 | 方法与路径 | 请求体 | 响应 |
+| --- | --- | --- | --- |
+| 应用下全部角色 | GET `/v1/user/roles/applications/{appId}` | — | `[{id,name,sortOrder,applicationId,remark}]` 裸数组 |
+| 新建角色 | POST `/v1/user/roles` | `{name, applicationId, remark}` | 角色对象（sortOrder 服务端分配，传了也被覆盖） |
+| 编辑角色 | PUT `/v1/user/roles` | `{id, name, applicationId, remark}` | **204 无响应体** |
+| 删除角色 | DELETE `/v1/user/roles/ids` | **`["uuid",...]` 裸数组**（不是 `{list}`！传错返 400 参数无效） | 204 |
+| 角色已选用户 | POST `/v1/user/roles/users/extension/paging` | `{filter:{op:'and',rules:[{field:'roleId',op:'eq',data:角色id}]}, pageIndex, pageSize}` | 用户数组 |
+| 已选用户总数 | POST `…/paging/count` | 同上 | **裸数字**（不是对象） |
+| 全用户检索 | POST `/v1/user/users/extension/paging`（+/count） | 同结构，rules 自由组合 | 用户数组/裸数字 |
+| 加成员 | POST `/v1/user/roles/{roleId}/users/ids` | `{list:[用户id]}` | 200 |
+| 移成员 | DELETE `/v1/user/roles/{roleId}/users/ids` | `{list:[用户id]}` | 200 |
+
+用户对象关键字段：`{id, name（姓名）, loginName（工号）, departmentName, enterpriseMail, enabled(0/1), latestLoginAt, roles[…全部角色跨应用], organizations[]}`。
+
+**filter 方言**（jqGrid 风格）：
+
+- 支持 `eq/ne/cn/nc/bw/ew`；`cn`=包含。`like`/`in` 不支持（400/500）
+- 顶层 `filter.op` 支持 `and`/`or`——工号+姓名双路搜索用 `or` 组合两条 `cn` 规则（已实证）
+- **不能**用 `roleId` 过滤全用户接口（500 SQL 错误——只有角色用户接口认识这个字段）
+- 全用户库是公司全员（fat 57 万+），必须关键词检索，不要裸分页
+
+**代理路由设计要点**（`app/api/routes/ucs_proxy.py`）：
+
+- 白名单前缀：`v1/user/roles`、`v1/user/users`、`v1/organization/`；拒绝 `..`/反斜杠
+- 只读（GET 与 `*/paging`/`*/paging/count` 分页 POST）要 `staff:view`，写操作要 `staff:edit`
+- API base 从 `menus_url` 截 `/api` 前缀派生，应用 ID 取 URL 末段（`/api/v1/admin/ucs-meta` 透给前端）
+- 实测 client_credentials 令牌也能调这些接口（fat），但线上按 CRM 口径转发用户令牌
+
+## 9. OSS 对象存储对接（SRE 平台 + 认证中心联动）
 
 链路：identity 换 token（client_credentials + `sre-service-api` scope）→ `sre-open-api` 的 `buckets/sts` 换 STS 临时凭证 → oss2 上传。
 
@@ -127,7 +161,7 @@ ucs:
 | 3 | 认证中心给 `ai-gw-client` 加 `sre-service-api` scope | 见 §2；SRE 原话"用你们自己项目的 client 信息就可以" |
 | 4 | config.yml 的 `oss.key_prefix` 必须在授权前缀内 | 现用 `AIGW/fat/`——fat/pro 同桶时用中段做环境隔离 |
 
-## 9. 排障手册（全部实测踩坑）
+## 10. 排障手册（全部实测踩坑）
 
 | 现象 | 根因 | 处置 |
 | --- | --- | --- |
@@ -143,7 +177,7 @@ ucs:
 `invalid_grant` = 该 scope 有效且密码校验在执行；`invalid_scope` = 该 scope 未授权；
 `unauthorized_client` = 授权类型没开通。逐个 scope 单独试可精确定位。
 
-## 10. 上线（fat → pro）差异清单
+## 11. 上线（fat → pro）差异清单
 
 | 项 | fat | pro 要换 |
 | --- | --- | --- |

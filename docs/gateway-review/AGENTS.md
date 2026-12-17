@@ -17,17 +17,6 @@
 - 页面顶部 `.ry-head` 含面包屑与标题；标题旁的操作区 `.ry-head__actions` 放「页面说明」按钮（`id="ry-page-notes-trigger"`）。
 - 示例角色通过 `sessionStorage` 模拟；按角色显隐用 `data-demo-roles="平台管理员,财务"`，角色与菜单清单在 `console.js` 的 `roles`/`entries`/`pageToSpec` 中维护，新增页面必须同步这三处。
 
-## 说明文字四层规范（参照瑞赢 HTML 原型全局交互规范）
-
-同一事实只维护一份；不在界面上散落常驻说明文字。
-
-1. **实际交互**：字段、必填、状态、结果数、错误提示直接显示，不藏进说明。
-2. **页面说明**：页级契约/用途/字段要求/角色差异/原型边界，写在页面尾部 `<script>window.PCN_PAGE={id,scope,ref,coverage,sections:[{title,body}]}</script>`，由 `page-notes.js` 渲染为右侧抽屉。入口按钮固定叫「页面说明」。
-3. **操作说明**：承载新增/编辑等业务的 `<dialog>` 在 `.dlg-head` 标题旁放黄色 `button.help`（文本固定为「操作说明」），内容写适用场景、字段要求与提交结果。
-4. **局部规则标签**：字段/列/卡片旁的局部规则用 `button.pcn-tag`（黄色、「编号+短标题」），编号按页内出现顺序、同一容器内不重复；内容写在 `window.PCN_TAGS` 里，点击在就近浮窗展示。简单字段提示可用 `button.help` 加 `data-help`/`data-help-text`（`?` 样式）。
-
-判定规则：只描述操作过程或重复字段本身的常驻提示直接删除；规则/边界类内容按归属收入以上四层。
-
 ## 样式与组件约定
 
 - 卡片 `.ry-card` + `.ry-card__head`/`.ry-card__body`；表格 `.ry-table` 包 `.ry-table__wrap`；表单栅格 `.ry-grid2` + `.ry-field`。

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>系统监控 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　系统管理　/　系统监控</div><h1>系统监控</h1>
+  <p class="lead">网关自身的运行状况：主机资源、进程资源、依赖探活（PostgreSQL / Redis）、配置快照装载与对象计数、运行环境。每 5 秒自动刷新，只读不可操作。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>系统监控</span></div>
+        <h1 class="ry-title">系统监控<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="mon-refresh">01 五秒刷新</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>主机资源</b><span class="ry-hint">最近刷新：<span id="m-updated">—</span></span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>指标</th><th>当前值</th><th>阈值 / 说明</th></tr></thead><tbody>
+      <tr><td>CPU 使用率</td><td id="m-cpu">23%</td><td>近 1 分钟平均；持续 &gt; 85% 告警</td></tr>
+      <tr><td>内存使用率</td><td id="m-mem">61%</td><td>已用 / 总量（8 GB）</td></tr>
+      <tr><td>磁盘使用率</td><td id="m-disk">47%</td><td>/ 数据分区（500 GB），日志分区单独统计</td></tr>
+      <tr><td>系统负载（1 min）</td><td id="m-load">0.82</td><td>与 CPU 核数（4）比较</td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>进程资源</b><span class="ry-hint">api 与 worker 两种启动方式分别统计</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>进程</th><th>CPU</th><th>内存</th><th>线程</th><th>状态</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">ai-gateway-api</td><td id="m-p1cpu">6.4%</td><td id="m-p1mem">412 MB</td><td>28</td><td><span class="ry-tag ry-tag--ok">运行中</span></td></tr>
+      <tr><td class="ry-cellname">ai-gateway-worker</td><td id="m-p2cpu">3.1%</td><td id="m-p2mem">286 MB</td><td>19</td><td><span class="ry-tag ry-tag--ok">运行中</span></td></tr>
+      <tr><td class="ry-cellname">procrastinate worker（default 队列）</td><td>1.2%</td><td>154 MB</td><td>8</td><td><span class="ry-tag ry-tag--ok">运行中</span></td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>依赖探活</b><span class="ry-hint">任一依赖不可用即显式失败，不放行</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>依赖</th><th>用途</th><th>状态</th><th>延迟</th><th>最近检查</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">PostgreSQL</td><td>配置、日志、账目</td><td><span class="ry-tag ry-tag--ok" id="m-pg-status">正常</span></td><td id="m-pg-lat">3 ms</td><td id="m-pg-time">—</td></tr>
+      <tr><td class="ry-cellname">Redis</td><td>限流、并发、熔断计数</td><td><span class="ry-tag ry-tag--ok" id="m-redis-status">正常</span></td><td id="m-redis-lat">1 ms</td><td id="m-redis-time">—</td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>快照装载与对象计数</b><span class="ry-hint">热路径只读内存快照；变更经 Redis 发布订阅推送</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>项目</th><th>值</th><th>说明</th></tr></thead><tbody>
+      <tr><td>快照版本</td><td id="m-snap-ver">v1284</td><td>规则与对象变更即 +1</td></tr>
+      <tr><td>装载时间</td><td id="m-snap-time">—</td><td>本实例最近一次装载完成时刻</td></tr>
+      <tr><td>装载耗时</td><td id="m-snap-cost">186 ms</td><td>超过 10 秒视为装载失败并显式报错</td></tr>
+      <tr><td>模型别名</td><td>42</td><td>快照内对象计数（含草稿 / 已发布 / 已停用）</td></tr>
+      <tr><td>渠道 / 上游模型</td><td>11 / 68</td><td>渠道数与挂载的上游模型数</td></tr>
+      <tr><td>启用中 Key</td><td>316</td><td>快照内可鉴权的 Key 数（不含已停用 / 已删除）</td></tr>
+      <tr><td>路由规则 / 关停</td><td>57 / 3</td><td>编译进快照的生效规则与立即关停条目</td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>运行环境</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>项目</th><th>值</th></tr></thead><tbody>
+      <tr><td>服务版本</td><td>ai-gateway-api v0.9.0（image digest sha256:9f3c…a71）</td></tr>
+      <tr><td>运行角色</td><td>api · worker（同一镜像两种启动方式）</td></tr>
+      <tr><td>Python / 依赖</td><td>3.13.18 · uv 锁定（requirements.lock）</td></tr>
+      <tr><td>业务时区</td><td>Asia/Shanghai（与系统设置 time.timezone 一致）</td></tr>
+      <tr><td>配置来源</td><td>config.yml + 配置中心 overlay；运行期热调参数见 sys_settings</td></tr>
+      <tr><td>启动时间</td><td>2026-12-17 09:12:40（已运行 12 小时 49 分）</td></tr>
+    </tbody></table></div></div></div>
+  </div></div></div>
+  <h2>监控口径</h2>
+  <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>刷新频率</td><td>本页每 5 秒自动刷新一次，无需手动操作；刷新只更新数值与时间戳，不产生业务写入。</td></tr>
+    <tr><td>只读</td><td>本页仅展示，不提供重启、清缓存、改配置等操作；变更入口在各自管理页。</td></tr>
+    <tr><td>探活语义</td><td>PG 与 Redis 任一不可用时网关显式失败、不放行；探活失败在本页标红并在预警日志留痕。</td></tr>
+    <tr><td>与概览的关系</td><td>概览看业务流量、失败率与费用；本页看网关进程与依赖自身的健康度。</td></tr>
+    <tr><td>指标抓取</td><td>Prometheus 指标端点见系统设置 monitor.metrics_endpoint；本页为管理台内嵌视图。</td></tr>
+  </tbody></table></div>
+  <p><a href="dashboard.html">查看概览 →</a>　<a href="settings.html">查看系统设置 →</a>　<a href="../spec/req6.html">查看运行与部署 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-MONITOR-01', scope: 'PC', ref: '《运行与部署》',
+  coverage: '网关运行状况只读视图：主机 CPU / 内存 / 磁盘 / 负载、进程 CPU / 内存 / 线程、PG 与 Redis 探活、配置快照版本与对象计数、运行环境；5 秒自动刷新。',
+  sections: [
+    { title: '页面介绍', body: '本页回答「网关本身现在健不健康」。数值每 5 秒自动刷新，只读不可操作。业务流量与费用在概览，平台参数在系统设置。' },
+    { title: '角色与权限', body: '全部登录角色可查看；本页无任何操作按钮。' },
+    { title: '原型边界', body: '示例数值，不连接真实主机、数据库或 Redis。' }
+  ]
+};
+window.PCN_TAGS = {
+  'mon-refresh': { title: '五秒刷新', body: '页面每 5 秒拉取一次最新指标并更新时间戳；离开本页即停止轮询，不产生后台写入。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/monitor.js"></script><script src="../assets/js/page-notes.js"></script></html>

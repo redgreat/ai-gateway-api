@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字典维护 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　系统管理　/　字典维护</div><h1>字典维护</h1>
+  <p class="lead">枚举的可配置化载体：先维护字典类型，再维护该类型下的字典项（两层 CRUD）。内置类型由代码引用，只能改显示名、排序与状态，不可改取值或删除。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>字典维护</span></div>
+        <h1 class="ry-title">字典维护<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="dict-system">01 内置字典</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions">
+        <button type="button" class="ry-btn ry-btn--primary" id="dict-type-add" data-demo-roles="平台管理员">新增字典类型</button>
+        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
+      </div>
+    </div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>字典类型</b><span class="ry-hint">类型编码创建后不可修改</span></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>类型编码</th><th>类型名称</th><th>字典项数</th><th>性质</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">source_field</td><td>来源必传字段</td><td>4</td><td><span class="ry-tag ry-tag--warn">内置</span></td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存类型 source_field 的显示名 / 排序 / 状态">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">access_mode</td><td>系统接入方式</td><td>3</td><td><span class="ry-tag ry-tag--warn">内置</span></td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存类型 access_mode 的显示名 / 排序 / 状态">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">alert_type</td><td>预警类型</td><td>4</td><td><span class="ry-tag ry-tag--warn">内置</span></td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存类型 alert_type 的显示名 / 排序 / 状态">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">call_status</td><td>调用结果</td><td>3</td><td><span class="ry-tag ry-tag--warn">内置</span></td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存类型 call_status 的显示名 / 排序 / 状态">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">biz_tag</td><td>业务标签</td><td>2</td><td><span class="ry-tag">自定义</span></td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已打开编辑类型 biz_tag">编辑</button> <button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已删除类型 biz_tag 及其字典项">删除</button></td></tr>
+    </tbody></table></div></div></div>
+
+    <div class="ry-card"><div class="ry-card__head"><b>字典项 · source_field（来源必传字段）</b><span class="ry-hint">内置类型：取值创建后不可修改、不可删除，只能改显示名、排序与状态</span>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <select class="ry-input" id="dict-type-pick" style="width:auto"><option>source_field · 来源必传字段</option><option>access_mode · 系统接入方式</option><option>alert_type · 预警类型</option><option>call_status · 调用结果</option><option>biz_tag · 业务标签</option></select>
+        <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="dict-item-add" data-demo-roles="平台管理员">新增字典项</button>
+      </div>
+    </div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>取值</th><th>显示名</th><th>排序</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      <tr><td class="ry-cellname">module</td><td>模块</td><td>1</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存字典项 module 的显示名 / 排序 / 状态（取值不可改）">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型的字典项不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">user</td><td>使用人登录账号</td><td>2</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存字典项 user 的显示名 / 排序 / 状态（取值不可改）">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型的字典项不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">user_name</td><td>使用人姓名</td><td>3</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存字典项 user_name 的显示名 / 排序 / 状态（取值不可改）">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型的字典项不可删除">删除</button></td></tr>
+      <tr><td class="ry-cellname">trace_id</td><td>链路追踪 ID</td><td>4</td><td><span class="ry-tag ry-tag--ok">启用</span></td><td><button type="button" class="ry-btn ry-btn--sm" data-demo-roles="平台管理员" data-demo-save="已保存字典项 trace_id 的显示名 / 排序 / 状态（取值不可改）">编辑</button> <button type="button" class="ry-btn ry-btn--sm" disabled title="内置类型的字典项不可删除">删除</button></td></tr>
+    </tbody></table></div></div></div>
+
+    <dialog id="dict-dlg" aria-label="新增字典项">
+      <div class="dlg-head"><div><h3>新增字典项</h3></div><button type="button" class="help" data-help data-help-text="取值保存后不可修改（内置类型）；显示名、排序、状态可随时调整。删除字典项前检查是否被业务数据引用，被引用则拒绝。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form class="dlg-grid" onsubmit="event.preventDefault();this.closest('dialog').close();">
+        <label>所属类型<select><option>source_field · 来源必传字段</option><option>access_mode · 系统接入方式</option><option>alert_type · 预警类型</option></select></label>
+        <label>取值<input required placeholder="如：module（小写蛇形，创建后不可改）"></label>
+        <label>显示名<input required placeholder="如：模块"></label>
+        <label>排序<input type="number" value="5" min="1"></label>
+        <label>状态<select><option>启用</option><option>停用</option></select></label>
+        <div class="dlg-actions full"><button type="submit">保存</button></div>
+      </form>
+    </dialog>
+  </div></div></div>
+  <h2>字典维护规则</h2>
+  <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>两层结构</td><td>先建字典类型，再在类型下建字典项。业务页面（如系统对接的必传来源字段、预警类型）从字典项下拉取值。</td></tr>
+    <tr><td>内置类型</td><td>与代码枚举严格对齐的类型标记为内置：只能修改显示名、排序与状态，取值不可改、类型与字典项均不可删除（操作置灰并提示）。</td></tr>
+    <tr><td>自定义类型</td><td>可新建、编辑、删除；删除前检查字典项与业务数据引用，被引用则拒绝并提示先解除引用。</td></tr>
+    <tr><td>取值格式</td><td>小写蛇形（如 source_field、trace_id），类型编码创建后不可修改；字典项取值创建后同样不可修改。</td></tr>
+    <tr><td>变更生效</td><td>显示名与排序即时生效；状态停用后新选择不可见，已引用的存量数据不受影响。变更记入后台操作日志。</td></tr>
+  </tbody></table></div>
+  <p><a href="settings.html">查看系统设置 →</a>　<a href="systems.html">查看系统对接（字典取值使用处） →</a>　<a href="../spec/req6.html">查看运行与部署 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-DICT-01', scope: 'PC', ref: '《运行与部署》',
+  coverage: '字典类型与字典项两层 CRUD：类型编码、类型名称、性质（内置 / 自定义）、状态；字典项取值、显示名、排序、状态。内置类型只允许改显示名、排序与状态。',
+  sections: [
+    { title: '页面介绍', body: '字典维护回答「界面上的下拉选项从哪来」。上半区是字典类型列表，下半区是选中类型的字典项列表，两层各自增删改。菜单与控件授权不在本页。' },
+    { title: '字段要求', body: '类型编码与字典项取值为小写蛇形，创建后不可修改；显示名、排序、状态可改。内置类型的删除按钮置灰。' },
+    { title: '角色与权限', body: '仅平台管理员可新增、编辑与删除；其他角色只读。变更记入后台操作日志。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不连接真实数据库。' }
+  ]
+};
+window.PCN_TAGS = {
+  'dict-system': { title: '内置字典', body: '内置类型（is_system=true）由代码引用，与后端枚举严格对齐：只允许改显示名、排序与状态，取值与删除一律禁止，避免改坏运行逻辑。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/page-notes.js"></script></html>

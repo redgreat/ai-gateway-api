@@ -17,57 +17,57 @@
       <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
     </div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>站点与地址</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>网关名称</td><td>企业 AI 网关</td><td>页眉与对外文档显示的名称</td></tr>
-      <tr><td>对外 API 地址（Base URL）</td><td>https://ai-gateway.lunz.cn/v1</td><td>SDK 与各系统调用的唯一入口，OpenAI 兼容路径</td></tr>
-      <tr><td>管理后台地址</td><td>https://ai-gateway-admin.lunz.cn</td><td>仅内网访问，经公司统一认证入口登录</td></tr>
-      <tr><td>服务状态页</td><td>https://status.lunz.cn/ai-gateway</td><td>对外公告上游故障与计划维护</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>站点与地址</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>网关名称</td><td>企业 AI 网关</td><td><code>site.gateway_name</code></td><td>页眉与对外文档显示的名称</td></tr>
+      <tr><td>对外 API 地址（Base URL）</td><td>https://ai-gateway.lunz.cn/v1</td><td><code>site.public_api_url</code></td><td>SDK 与各系统调用的唯一入口，OpenAI 兼容路径</td></tr>
+      <tr><td>管理后台地址</td><td>https://ai-gateway-admin.lunz.cn</td><td><code>site.console_url</code></td><td>仅内网访问，经公司统一认证入口登录</td></tr>
+      <tr><td>服务状态页</td><td>https://status.lunz.cn/ai-gateway</td><td><code>site.status_page_url</code></td><td>对外公告上游故障与计划维护，空为不展示</td></tr>
     </tbody></table></div></div></div>
 
     <div class="ry-card"><div class="ry-card__head"><b>接入配置（复制配置片段）</b>
       <button type="button" class="pcn-tag" data-pcn-tag="integration-snippet">02 占位符渲染</button>
-    </div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>内网 OpenAI 兼容端点</td><td>https://ai-gateway.lunz.cn/v1</td><td>integration.base_url.openai；模型类 Key 复制配置片段中的 base_url</td></tr>
-      <tr><td>对外客户端点</td><td>https://ai-gateway-open.lunz.cn/v1</td><td>integration.base_url.customer；客户 Key 片段的 base_url，域名/后缀可与内网不同</td></tr>
-      <tr><td>MCP 端点</td><td>https://ai-gateway.lunz.cn/mcp</td><td>integration.base_url.mcp；内部服务 Key 的 MCP 配置 JSON 使用（二期）</td></tr>
-      <tr><td>模型类片段模板</td><td>integration.snippet.model</td><td>含 base_url、Key、已发布模型清单与使用提示（应用 Key 附来源字段上报说明，个人 Key 不附）；占位符 {base_url} {key} {models}</td></tr>
-      <tr><td>MCP 片段模板</td><td>integration.snippet.mcp</td><td>MCP 配置 JSON + AI 全局提示词（引导 AI 主动使用 MCP 工具）；占位符 {base_url} {key}</td></tr>
-      <tr><td>客户片段模板</td><td>integration.snippet.customer</td><td>对外 base_url + Key + 简版调用说明（不含内部细节）；占位符 {base_url} {key}</td></tr>
-      <tr><td>Key 到期提醒天数</td><td>14 天</td><td>alert.key_expiry_days；有效期落在该天数内的启用中 Key 向预警对象推送提醒，同一 Key 每日去重</td></tr>
-      <tr><td>个人 Key 滥用占比阈值</td><td>30%</td><td>alert.personal_key_abuse_ratio；个人 Key 带系统字段调用占比近 7 天超该值时推送滥用预警</td></tr>
+    </div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>内网 OpenAI 兼容端点</td><td>https://ai-gateway.lunz.cn/v1</td><td><code>integration.base_url.openai</code></td><td>模型类 Key 复制配置片段中的 base_url</td></tr>
+      <tr><td>对外客户端点</td><td>https://ai-gateway-open.lunz.cn/v1</td><td><code>integration.base_url.customer</code></td><td>客户 Key 片段的 base_url，域名/后缀可与内网不同</td></tr>
+      <tr><td>MCP 端点</td><td>https://ai-gateway.lunz.cn/mcp</td><td><code>integration.base_url.mcp</code></td><td>内部服务 Key 的 MCP 配置 JSON 使用（二期）</td></tr>
+      <tr><td>模型类片段模板</td><td>含 base_url、Key、已发布模型清单与使用提示</td><td><code>integration.snippet.model</code></td><td>应用 Key 附来源字段上报说明，个人 Key 不附；占位符 {base_url} {key} {models}</td></tr>
+      <tr><td>MCP 片段模板</td><td>MCP 配置 JSON + AI 全局提示词</td><td><code>integration.snippet.mcp</code></td><td>引导 AI 主动使用 MCP 工具；占位符 {base_url} {key}</td></tr>
+      <tr><td>客户片段模板</td><td>对外 base_url + Key + 简版调用说明</td><td><code>integration.snippet.customer</code></td><td>不含内部细节；占位符 {base_url} {key}</td></tr>
+      <tr><td>Key 到期提醒天数</td><td>14 天</td><td><code>alert.key_expiry_days</code></td><td>有效期落在该天数内的启用中 Key 向预警对象推送提醒，同一 Key 每日去重</td></tr>
+      <tr><td>个人 Key 滥用占比阈值</td><td>20%</td><td><code>alert.personal_key_abuse_ratio</code></td><td>个人 Key 带系统字段调用占比近 7 天超该值时推送滥用预警；实现按 0.2 小数存储</td></tr>
     </tbody></table></div></div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>监控与告警</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>指标端点</td><td>/metrics（Prometheus 格式）</td><td>供公司监控平台采集请求量、错误率、延迟与健康度</td></tr>
-      <tr><td>渠道探测间隔</td><td>60 秒</td><td>健康度按近 60 分钟探测成功率计算，探测间隔见渠道详情</td></tr>
-      <tr><td>告警通知</td><td>企业微信群机器人（预警对象维护）</td><td>接收对象在「预警对象」页维护；熔断、限额触发、关停、渠道异常、Key 到期、个人 Key 滥用等事件推送；发送记录见「预警日志」</td></tr>
-      <tr><td>额度预警阈值</td><td>80%</td><td>对接系统与模型用量达到上限的该比例时提醒负责人</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>监控与告警</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>指标端点</td><td>/metrics（Prometheus 格式）</td><td><code>monitor.metrics_endpoint</code></td><td>供公司监控平台采集请求量、错误率、延迟与健康度</td></tr>
+      <tr><td>渠道探测间隔</td><td>60 秒</td><td><code>monitor.channel_probe_seconds</code></td><td>健康度按近 60 分钟探测成功率计算，探测间隔见渠道详情</td></tr>
+      <tr><td>告警通知</td><td>企业微信群机器人（预警对象维护）</td><td><code>alert.notify_enabled</code></td><td>总开关：关闭后预警规则与内置预警均不推送；接收对象在「预警对象」页维护；发送记录见「预警日志」</td></tr>
+      <tr><td>额度预警阈值</td><td>80%</td><td><code>alert.quota_warn_ratio</code></td><td>对接系统与模型用量达到上限的该比例时提醒负责人</td></tr>
     </tbody></table></div></div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>日志与保留</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>模型调用日志保留</td><td>180 天</td><td>各系统上传的模型调用。应用调用日志同样保留 180 天</td></tr>
-      <tr><td>审计日志保留</td><td>180 天</td><td>保留期待安全负责人确认后调整</td></tr>
-      <tr><td>提示词与回复正文</td><td>不采集</td><td>仅应用在 Key 上显式开启时采集，且按脱敏规则存储</td></tr>
-      <tr><td>密钥明文</td><td>不记录</td><td>日志中只保留指纹</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>日志与保留</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>模型调用日志保留</td><td>180 天</td><td><code>log.retention_days</code></td><td>模型调用、预警与后台操作日志统一保留期；应用调用日志同口径</td></tr>
+      <tr><td>审计日志保留</td><td>180 天</td><td><code>log.retention_days</code></td><td>与上一行同键统一保留；保留期待安全负责人确认后调整</td></tr>
+      <tr><td>提示词与回复正文</td><td>不采集</td><td><code>log.capture_prompt</code></td><td>false 时提示词正文不入日志（附件正文同口径）；仅显式开启时采集并按脱敏规则存储</td></tr>
+      <tr><td>密钥明文</td><td>不记录</td><td><code>log.mask_secret</code></td><td>日志中只保留指纹</td></tr>
     </tbody></table></div></div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>镜像与制品</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>容器镜像仓库</td><td>registry.lunz.cn/ai-gateway</td><td>网关服务镜像；生产环境禁止使用 latest 标签</td></tr>
-      <tr><td>Python 包索引</td><td>pypi.lunz.cn/simple</td><td>发布 ai-gateway-sdk（Python 包）</td></tr>
-      <tr><td>Maven 制品库</td><td>maven.lunz.cn/releases</td><td>发布 ai-gateway-sdk（Java jar）</td></tr>
-      <tr><td>SDK 最低可用版本</td><td>Python 1.4.0 · Java 1.4.0</td><td>低于该版本的调用返回 426，各系统需升级</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>镜像与制品</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>容器镜像仓库</td><td>registry.lunz.cn/ai-gateway</td><td>config.yml</td><td>网关服务镜像；生产环境禁止使用 latest 标签</td></tr>
+      <tr><td>Python 包索引</td><td>pypi.lunz.cn/simple</td><td>config.yml</td><td>发布 ai-gateway-sdk（Python 包）</td></tr>
+      <tr><td>Maven 制品库</td><td>maven.lunz.cn/releases</td><td>config.yml</td><td>发布 ai-gateway-sdk（Java jar）</td></tr>
+      <tr><td>SDK 最低可用版本</td><td>Python 1.4.0 · Java 1.4.0</td><td>config.yml</td><td>低于该版本的调用返回 426，各系统需升级</td></tr>
     </tbody></table></div></div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>时间与日历</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>业务时区</td><td>Asia/Shanghai（北京时间）</td><td>价格策略的峰谷时段、路由窗口（每日、每月）均按此时区计算</td></tr>
-      <tr><td>周末与节假日</td><td>周六、周日；公司节假日日历</td><td>价格策略中「周末及节假日」按此日历判定，每年 12 月导入下一年</td></tr>
-      <tr><td>当前节假日日历</td><td>2027 年版（已导入）</td><td>未导入的年份，节假日按工作日处理，并在告警中提示</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>时间与日历</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>业务时区</td><td>Asia/Shanghai（北京时间）</td><td><code>time.timezone</code></td><td>价格策略的峰谷时段、路由窗口（每日、每月）均按此时区计算</td></tr>
+      <tr><td>周末与节假日</td><td>周六、周日；公司节假日日历</td><td><code>time.holiday_calendar</code></td><td>价格策略中「周末及节假日」按此日历判定，每年 12 月导入下一年</td></tr>
+      <tr><td>当前节假日日历</td><td>2027 年版（已导入）</td><td><code>time.holiday_calendar</code></td><td>未导入的年份，节假日按工作日处理，并在告警中提示</td></tr>
     </tbody></table></div></div></div>
 
-    <div class="ry-card"><div class="ry-card__head"><b>运行默认值</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
-      <tr><td>请求超时（默认）</td><td>120 秒</td><td>模型别名可单独覆盖</td></tr>
-      <tr><td>流式保活心跳</td><td>15 秒</td><td>流式响应空闲时发送保活帧，避免中间代理断开</td></tr>
-      <tr><td>请求体上限</td><td>8 MB</td><td>超出返回 413；附件内容不随请求体上传时无需调高</td></tr>
+    <div class="ry-card"><div class="ry-card__head"><b>运行默认值</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>配置键</th><th>说明</th></tr></thead><tbody>
+      <tr><td>请求超时（默认）</td><td>120 秒</td><td><code>invoke.request_timeout_seconds</code></td><td>调用面单次请求整体超时；模型别名可单独覆盖</td></tr>
+      <tr><td>流式保活心跳</td><td>15 秒</td><td><code>invoke.stream_keepalive_seconds</code></td><td>流式响应空闲时发送保活帧，避免中间代理断开</td></tr>
+      <tr><td>请求体上限</td><td>8 MB</td><td><code>invoke.body_max_mb</code></td><td>超出返回 413；附件内容不随请求体上传时无需调高</td></tr>
     </tbody></table></div></div></div>
 
     <div class="ry-actions-row"><button type="button" class="ry-btn ry-btn--primary" id="sys-save" data-demo-roles="平台管理员">保存</button><output id="sys-output" aria-live="polite" class="ry-hint"></output></div>
@@ -80,7 +80,7 @@
     <tr><td>模型价格</td><td>价格策略（按模型别名选择），不按 Key 或分组另定倍率</td></tr>
     <tr><td>模型配置（请求透传、思考后缀、协议适配）</td><td>渠道详情（协议与透传）；模型详情（思考后缀豁免）</td></tr>
     <tr><td>请求策略（亲和性、重试、熔断冷却、流并发）</td><td>模型详情（亲和性、候选重试）；渠道详情（熔断冷却）；API Key 管理（流并发）</td></tr>
-    <tr><td>速率限制（网关默认限额、Key 层覆盖）</td><td>路由策略 页的网关默认限额；单把 Key 的 RPM/TPM 覆盖见 API Key 管理；费用额度见路由策略各层</td></tr>
+    <tr><td>速率限制（网关默认限额、Key 层覆盖）</td><td>路由策略 页的网关默认限额；频率与 Token 限额只在路由策略，Key 上无 RPM/TPM 覆盖字段；费用额度见路由策略各层</td></tr>
     <tr><td>令牌限制（Key 数量与有效期）</td><td>API Key 管理（令牌限制）</td></tr>
     <tr><td>身份与权限</td><td>账号（用户中心）与角色（用户中心角色映射）；API Key 权限在 API Key 管理</td></tr>
   </tbody></table></div>
@@ -90,7 +90,7 @@ window.PCN_PAGE = {
   id: 'GW-SETTINGS-02', scope: 'PC', ref: '《运行与部署》',
   coverage: '平台级配置：对外地址、接入配置（复制配置片段的端点与模板、预警阈值）、监控告警、日志保留、镜像与制品、时区与节假日、运行默认值。',
   sections: [
-    { title: '页面介绍', body: '本页只放整个网关共用、不属于某个模型、渠道、价格、路由或 Key 的配置。业务参数不在此维护，表中给出了去向。' },
+    { title: '页面介绍', body: '本页只放整个网关共用、不属于某个模型、渠道、价格、路由或 Key 的配置。业务参数不在此维护，表中给出了去向。「配置键」列为 sys_settings 的键名（运行期可热调）；未落库的部署硬性参数标注 config.yml，改动需重启生效。' },
     { title: '【卡片】各分区', body: '位置：每个分区卡片。作用与结果：查看当前值与说明；修改后统一保存。可用条件/权限：仅平台管理员可保存，其他角色只读。' },
     { title: '原型边界', body: '示例值；保存只写入当前页面，不影响真实配置。' }
   ]

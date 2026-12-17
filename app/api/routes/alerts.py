@@ -140,7 +140,7 @@ async def count_alert_logs(
     return {"total": await alerts_service.count_send_logs(conn, alert_type=alert_type, status=status)}
 
 
-class RuleCreate(BaseModel):
+class AlertRuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     metric: str = Field(
         pattern="^(LIMIT_HIT|COST_LIMIT_HIT|CIRCUIT_HIT|UPSTREAM_ERROR_RATE|UPSTREAM_TIMEOUT_RATE|ALERT_RULE_HIT)$"
@@ -155,7 +155,7 @@ class RuleCreate(BaseModel):
     remark: str | None = Field(default=None, max_length=500)
 
 
-class RuleUpdate(BaseModel):
+class AlertRuleUpdate(BaseModel):
     version: int
     name: str | None = Field(default=None, max_length=64)
     metric: str | None = Field(
@@ -195,7 +195,7 @@ async def count_rules(
 
 @router.post("/alert-rules", status_code=201, response_model=dict)
 async def create_rule(
-    body: RuleCreate,
+    body: AlertRuleCreate,
     request: Request,
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("alert-rule:edit")),
@@ -220,7 +220,7 @@ async def get_rule(
 @router.put("/alert-rules/{rule_id}", response_model=dict)
 async def update_rule(
     rule_id: str,
-    body: RuleUpdate,
+    body: AlertRuleUpdate,
     request: Request,
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("alert-rule:edit")),

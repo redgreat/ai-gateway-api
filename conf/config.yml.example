@@ -14,10 +14,9 @@ ucs:
   client_id: "${UCS_CLIENT_ID}"
   client_secret: "${UCS_CLIENT_SECRET}"
   menus_url: "https://uc.example/api/v1/user/users/menus/applications/<APP_ID>"
-  role_map:
-    platform_admin: []
-    operator: []
-    viewer: []
+  # UCS 角色码 -> 本系统角色码；required_roles 非空时须至少命中其一才可登录管理台
+  role_map: {}
+  required_roles: []
 
 security:
   # API Key 哈希盐，仅环境变量

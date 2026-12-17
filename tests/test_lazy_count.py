@@ -74,6 +74,22 @@ class TestCountEndpoints:
         assert resp.status_code == 200, resp.text
         assert resp.json()["total"] == 2
 
+    async def test_call_logs_export_respects_filters(self, gateway_env, admin_token) -> None:
+        marker = f"sys-{uuid.uuid4().hex[:8]}"
+        async with gateway_env["pool"].connection() as conn:
+            await _insert_log(conn, system_code=marker)
+            await _insert_log(conn, system_code=marker)
+            await _insert_log(conn, system_code="other")
+        resp = gateway_env["client"].get(
+            f"/api/v1/admin/call-logs/export?system_code={marker}", headers=_headers(admin_token)
+        )
+        assert resp.status_code == 200, resp.text
+        assert "text/csv" in resp.headers.get("content-type", "")
+        lines = [line for line in resp.text.strip().splitlines() if line.strip()]
+        assert lines[0].startswith("created_at,")
+        assert len(lines) == 3  # header + 2 rows
+        assert all(marker in line for line in lines[1:])
+
 
 class TestCallLogsOffsetPaging:
     async def test_offset_pagination_walks_pages(self, gateway_env, admin_token) -> None:

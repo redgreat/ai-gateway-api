@@ -156,13 +156,14 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         # X-GW-Ext-* 扩展字段与 X-GW-Attachments 附件元数据头（留痕性质，超限静默丢弃）
         ext_fields = extract_ext_fields(headers)
         header_attachments = extract_header_attachments(headers)
-        # 2. Key 鉴权 + 系统绑定 + 关停 + 别名解析（同步快照）
+        # 2. Key 鉴权 + 关停 + 别名解析（同步快照）
         alias = _extract_alias(payload)
         if not alias:
             from lunz.core.errors import BadRequest
 
             raise BadRequest("model 不能为空")
         client_ip = _valid_ip(request.client.host if request.client else None)
+        reported_user = source.user_login
         identity, alias_row = pipeline.precheck(
             authorization=headers.get("authorization"),
             source=source,
@@ -170,7 +171,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             endpoint=endpoint,
             client_ip=client_ip,
         )
-        # 3. 契约校验分野（0016）：个人 Key 全免（归属已覆写绑定员工）；应用 Key 走系统契约
+        # 3. 个人 Key 归属已覆写为绑定员工，其余 Key 校验系统契约
         if identity.owner_type != "PERSONAL":
             if not source.system_code:
                 raise SourceFieldRequired(["system（系统编码）"])
@@ -191,6 +192,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             client_ip=client_ip,
             started=started,
             alias_revision_no=int(alias_row["revision"]["revision_no"]),
+            reported_user=reported_user if identity.owner_type == "PERSONAL" else None,
         )
         # 计价上下文准入时捕获：改价后历史请求仍按发生时版本口径（版本冻结）
         ctx.pricing = pipeline.snapshot.pricing_for_alias(alias_row)

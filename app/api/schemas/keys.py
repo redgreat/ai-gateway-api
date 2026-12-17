@@ -19,13 +19,13 @@ class ApiKeyListItem(ApiModel):
     expires_at: datetime | None = None
     rpm_override: int | None = None
     tpm_override: int | None = None
+    allowed_ips: list[str] | None = None
     last_used_at: datetime | None = None
     remark: str | None = None
     version: int
     created_at: datetime
     bound_staff_id: str | None = None
     bound_staff_name: str | None = None
-    allowed_ips: list[str] | None = None
 
 
 class ApiKey(ApiModel):
@@ -41,10 +41,10 @@ class ApiKey(ApiModel):
     expires_at: datetime | None = None
     rpm_override: int | None = None
     tpm_override: int | None = None
+    allowed_ips: list[str] | None = None
     last_used_at: datetime | None = None
     version: int
     remark: str | None = None
-    allowed_ips: list[str] | None = None
     created_at: datetime
     created_by_id: str | None = None
     updated_at: datetime

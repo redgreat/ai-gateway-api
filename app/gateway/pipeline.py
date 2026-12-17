@@ -100,7 +100,7 @@ class CallContext:
     attachments: list[dict[str, Any]] = field(default_factory=list)
     ext_fields: dict[str, str] | None = None  # X-GW-Ext-* 扩展字段（留痕日志 ext 列）
     alert_hits: list[dict[str, Any]] = field(default_factory=list)  # ALERT 动作限额命中（放行但落标）
-    reported_system: str | None = None  # 个人 Key 滥用打标用：覆写前上报的原始 system
+    reported_user: str | None = None  # 个人 Key 上报的登录名，仅用于日志
     # 本次请求命中的限流规则（请求级状态，必须挂 ctx——pipeline 是单例，挂实例会被并发请求互相污染）
     limit_rules: list[dict[str, Any]] = field(default_factory=list)
     is_retry: bool = False
@@ -177,7 +177,7 @@ class GatewayPipeline:
         """个人 Key：上报来源字段仅留痕不采信，归属一律覆写为绑定员工（req2-U07）。
 
         user_login 采用员工工号（= UCS 登录名）——与对接系统上报的同一登录名合并计数，
-        实现路由策略 USER 层「人」的全局限额。滥用打标由调用方按 ctx.reported_system 判定。
+        实现路由策略 USER 层「人」的全局限额。个人 Key 携带系统来源字段时在日志中打标。
         """
         staff = self.snapshot.staff(identity.bound_staff_id)
         if staff is not None:
@@ -393,6 +393,12 @@ class GatewayPipeline:
         merged = dict(ctx.ext_fields or {})
         if ctx.identity.owner_type == "PERSONAL" and ctx.source.system_code:
             merged["personal_key_system"] = ctx.source.system_code
+
+        if ctx.identity.owner_type == "PERSONAL":
+            if ctx.reported_user and ctx.reported_user != ctx.source.user_login:
+                merged["reported_user"] = ctx.reported_user
+            if ctx.source.module:
+                merged["reported_module"] = ctx.source.module
         if ctx.alert_hits:
             merged["limit_alert"] = ctx.alert_hits
         return merged or None

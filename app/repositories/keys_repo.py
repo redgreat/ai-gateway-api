@@ -31,7 +31,7 @@ async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, 
             values.get("rpm_override"),
             values.get("tpm_override"),
             values.get("remark"),
-            jsonb(values.get("allowed_ips")),
+            jsonb(values.get("allowed_ips") or []),
             values.get("created_by_id"),
         ),
     )
@@ -99,9 +99,10 @@ async def update_key(
     sets: list[str] = []
     params: list[Any] = []
     for key, value in changes.items():
-        if key in allowed:
-            sets.append(f"{key} = %s")
-            params.append(jsonb(value) if key == "allowed_ips" else value)
+        if key not in allowed:
+            continue
+        sets.append(f"{key} = %s")
+        params.append(jsonb(value or []) if key == "allowed_ips" else value)
     if not sets:
         return await find_key(conn, key_id)
     sets.append("version = version + 1")
@@ -138,6 +139,18 @@ async def soft_delete_key(conn: DictConnection, key_id: str, operator_id: str) -
     return cur.rowcount > 0
 
 
+async def disable_personal_keys_for_staff(conn: DictConnection, staff_id: str, operator_id: str) -> int:
+    """员工停用时级联停用其个人 Key（U07）；触发器会 NOTIFY 快照重载。"""
+    cur = await conn.execute(
+        """UPDATE api_keys
+           SET status = 'DISABLED', version = version + 1, updated_by_id = %s
+           WHERE bound_staff_id = %s AND owner_type = 'PERSONAL'
+             AND deleted IS FALSE AND status = 'ACTIVE'""",
+        (operator_id, staff_id),
+    )
+    return int(cur.rowcount or 0)
+
+
 async def touch_last_used(conn: DictConnection, key_ids: list[str]) -> None:
     """日志写入器批量回写 last_used_at。"""
     if not key_ids:
@@ -146,13 +159,3 @@ async def touch_last_used(conn: DictConnection, key_ids: list[str]) -> None:
         "UPDATE api_keys SET last_used_at = now() WHERE id = ANY(%s)",
         (key_ids,),
     )
-
-
-async def disable_personal_keys_of_staff(conn: DictConnection, staff_id: str, operator_id: str) -> int:
-    """员工停用联动：禁用其名下全部 ACTIVE 个人 Key（U07 口径）。返回禁用数量。"""
-    cur = await conn.execute(
-        """UPDATE api_keys SET status = 'DISABLED', version = version + 1, updated_by_id = %s
-           WHERE bound_staff_id = %s AND owner_type = 'PERSONAL' AND status = 'ACTIVE' AND deleted IS FALSE""",
-        (operator_id, staff_id),
-    )
-    return cur.rowcount

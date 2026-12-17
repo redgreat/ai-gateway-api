@@ -16,11 +16,13 @@ router = APIRouter()
 
 @router.get("/me", response_model=Me)
 async def me(user: CurrentUser = Depends(current_user)):
+    # 优先返回映射后的本系统角色；未配置 role_map 时回落 UCS 原始角色
+    roles = list(user.system_roles) if user.system_roles else list(user.identity.roles)
     return {
         "staff_id": user.staff_id,
         "username": user.identity.username,
         "display_name": user.identity.display_name,
-        "roles": user.identity.roles,
+        "roles": roles,
         "widgets": sorted(user.widgets),
     }
 

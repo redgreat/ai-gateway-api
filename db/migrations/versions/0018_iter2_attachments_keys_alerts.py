@@ -1,6 +1,6 @@
-"""0017 迭代二三：扩展字段留痕 + Key 增强 + 复制配置 + 预警体系
+"""0018 迭代二三：扩展字段留痕 + Key 增强 + 复制配置 + 预警体系
 
-Revision ID: 0017
+Revision ID: 0018
 
 背景（PRD 对齐）：
 - 附件链路改「透传 data URI + Redis 暂存异步归档 OSS」，日志引用确定性摘要键，无需新列
@@ -12,7 +12,7 @@ Revision ID: 0017
 
 变更：
 1. 调用日志复用既有 ext JSONB 列承载 X-GW-Ext-*（不再新增列）
-2. api_keys：增加 allowed_ips JSONB；废除 bound_system_id 列与索引；v_api_key_list 视图重建
+2. api_keys：废除 bound_system_id 列与索引；v_api_key_list 视图重建
 3. 新表 alert_senders / alert_send_logs（CHAR(12) 前缀主键、全套注释、软删/版本/审计列）
 4. sys_settings 种子：integration.base_url.*/snippet.*、alert.*、invoke.personal_key_default_*
 5. 字典：alert_type / alert_send_status
@@ -22,8 +22,8 @@ import json
 
 from alembic import op
 
-revision = "0017"
-down_revision = "0016"
+revision = "0018"
+down_revision = "0017"
 branch_labels = None
 depends_on = None
 
@@ -89,9 +89,8 @@ def upgrade() -> None:
     # ---- 1. ext_fields 不新增列：复用 0005 既有 ext JSONB 列（注释口径即「扩展字段 JSON」）----
 
     # ---- 2. api_keys：IP 白名单 + 去系统绑定 ----
-    op.execute("ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS allowed_ips JSONB")
     op.execute(
-        "COMMENT ON COLUMN api_keys.allowed_ips IS '来源 IP 白名单（JSON 数组，支持 CIDR）；空/NULL 不限制；鉴权首道校验'"
+        "COMMENT ON COLUMN api_keys.allowed_ips IS '来源 IP 白名单（JSON 数组，支持 CIDR）；空数组不限制；鉴权首道校验'"
     )
     op.execute("DROP INDEX IF EXISTS idx_api_keys_bound_system")
     # 依赖列的视图先于列删除重建：v_system_list 的 key_count 口径随绑定取消而废止
@@ -339,4 +338,3 @@ COMMENT ON COLUMN alert_send_logs.created_at IS '发送时间'
 def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS alert_send_logs")
     op.execute("DROP TABLE IF EXISTS alert_senders")
-    op.execute("ALTER TABLE api_keys DROP COLUMN IF EXISTS allowed_ips")

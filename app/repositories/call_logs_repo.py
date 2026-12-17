@@ -138,6 +138,28 @@ async def query_logs(conn: DictConnection, *, offset: int = 0, limit: int = 50, 
     return list(await cur.fetchall())
 
 
+# 导出上限：防止一次拖垮 DB / 内存（U03 沿用当前筛选权限）
+EXPORT_MAX_ROWS = 10_000
+
+# 导出列：面向运营可读，不含 attempts/attachments 等大 JSON
+EXPORT_COLS = (
+    "created_at, request_id, system_code, module, user_login, alias, key_prefix, status, "
+    "http_status, error_code, reject_layer, prompt_tokens, completion_tokens, total_tokens, "
+    "usage_source, latency_ms, total_cost, cost_status, trace_id, client_ip"
+)
+
+
+async def export_logs(conn: DictConnection, *, limit: int = EXPORT_MAX_ROWS, **filters: Any) -> list[dict[str, Any]]:
+    """按与列表相同的筛选导出（倒序，硬上限）。"""
+    capped = max(1, min(int(limit), EXPORT_MAX_ROWS))
+    where, params = _logs_where(**filters)
+    cur = await conn.execute(
+        f"SELECT {EXPORT_COLS} FROM model_call_logs {where} ORDER BY created_at DESC, id DESC LIMIT %s",
+        [*params, capped],
+    )
+    return list(await cur.fetchall())
+
+
 async def count_logs(conn: DictConnection, **filters: Any) -> int:
     where, params = _logs_where(**filters)
     cur = await conn.execute(f"SELECT count(*) AS total FROM model_call_logs {where}", params)

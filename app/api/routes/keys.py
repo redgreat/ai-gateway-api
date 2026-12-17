@@ -26,7 +26,7 @@ class KeyCreate(BaseModel):
     expires_at: datetime | None = None
     rpm_override: int | None = Field(default=None, ge=1)
     tpm_override: int | None = Field(default=None, ge=1)
-    allowed_ips: list[str] | None = Field(default=None, max_length=50)
+    allowed_ips: list[str] | None = Field(default=None, max_length=64)
     remark: str | None = Field(default=None, max_length=500)
 
 
@@ -37,7 +37,7 @@ class KeyUpdate(BaseModel):
     expires_at: datetime | None = None
     rpm_override: int | None = Field(default=None, ge=1)
     tpm_override: int | None = Field(default=None, ge=1)
-    allowed_ips: list[str] | None = None
+    allowed_ips: list[str] | None = Field(default=None, max_length=64)
     remark: str | None = Field(default=None, max_length=500)
 
 

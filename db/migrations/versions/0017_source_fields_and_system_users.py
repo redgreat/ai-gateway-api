@@ -1,6 +1,6 @@
-"""0016 来源字段契约改版 + 使用人自动捕获 + USER 限额全局化
+"""0017 来源字段契约改版 + 使用人自动捕获 + USER 限额全局化
 
-Revision ID: 0016
+Revision ID: 0017
 
 背景（PRD 对齐）：
 - 使用人升级为双字段：X-GW-User（登录账号）+ X-GW-User-Name（姓名），只验空与长度（≤100，对齐 UCS VARCHAR(100)）
@@ -18,8 +18,8 @@ Revision ID: 0016
 
 from alembic import op
 
-revision = "0016"
-down_revision = "0015"
+revision = "0017"
+down_revision = "0016"
 branch_labels = None
 depends_on = None
 

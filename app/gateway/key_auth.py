@@ -29,9 +29,9 @@ def _ip_allowed(allowed_ips: object, client_ip: str | None) -> bool:
 
     配置了白名单但取不到客户端 IP 时按拒绝处理（白名单语义是「只允许这些来源」）。
     """
-    if not allowed_ips or not isinstance(allowed_ips, list) or not allowed_ips:
+    if not allowed_ips:
         return True
-    if not client_ip:
+    if not isinstance(allowed_ips, list) or not client_ip:
         return False
     try:
         ip = ipaddress.ip_address(client_ip)
@@ -80,8 +80,8 @@ def authenticate_key(
         raise InvalidApiKey()
 
     # 个人 Key 双保险：绑定员工已停用/离职时 Key 同步失效（staff 停用联动之外的快照兜底，30s 内收敛）
-    if row["owner_type"] == "PERSONAL" and row.get("bound_staff_id"):
-        staff = store.staff(row["bound_staff_id"])
+    if row["owner_type"] == "PERSONAL":
+        staff = store.staff(row.get("bound_staff_id"))
         if staff is None or staff.get("status") != "ACTIVE":
             raise InvalidApiKey()
 

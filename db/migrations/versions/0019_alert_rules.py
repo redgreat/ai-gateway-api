@@ -1,6 +1,6 @@
-"""0018 预警规则：指标×维度×窗口×阈值自定义预警
+"""0019 预警规则：指标×维度×窗口×阈值自定义预警
 
-Revision ID: 0018
+Revision ID: 0019
 
 背景（PRD req10「预警体系」2026-12-17 版）：
 - 预警规则页自定义阈值预警：指标（限流命中/费用超限/熔断命中/上游失败率/上游超时率/用量告警触达）
@@ -16,8 +16,8 @@ Revision ID: 0018
 
 from alembic import op
 
-revision = "0018"
-down_revision = "0017"
+revision = "0019"
+down_revision = "0018"
 branch_labels = None
 depends_on = None
 

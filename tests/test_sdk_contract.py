@@ -90,11 +90,9 @@ async def contract_env(pg_dsn, fake_redis, monkeypatch) -> AsyncIterator[dict]:
     for key, value in env.items():
         monkeypatch.setenv(key, value)
 
-    from app.api import deps
     from app.config import reset_settings_cache
 
     reset_settings_cache()
-    deps.reset_security_cache()
 
     from app.main import create_app
 
@@ -179,7 +177,6 @@ async def contract_env(pg_dsn, fake_redis, monkeypatch) -> AsyncIterator[dict]:
     from app.config import reset_settings_cache as reset2
 
     reset2()
-    deps.reset_security_cache()
 
 
 async def wait_sink(state, minimum: int = 1, timeout: float = 4.0) -> None:  # noqa: ASYNC109

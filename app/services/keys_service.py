@@ -15,10 +15,10 @@ from app.repositories.admin_logs_repo import sanitize_snapshot
 _COPY_CONFIG_KEY_PLACEHOLDER = "<粘贴你签发时保存的 Key>"  # noqa: S105 - 占位符非密码
 
 
-def _validate_allowed_ips(value: Any) -> list[str] | None:
-    """IP 白名单校验：每项须为合法 IP 或 CIDR；空列表视为不限制（存 NULL）。"""
+def _validate_allowed_ips(value: Any) -> list[str]:
+    """IP 白名单校验：每项须为合法 IP 或 CIDR；空列表视为不限制。"""
     if value is None:
-        return None
+        return []
     if not isinstance(value, list):
         raise ValidationFailed(fields={"allowed_ips": "必须是数组"})
     out: list[str] = []
@@ -28,13 +28,15 @@ def _validate_allowed_ips(value: Any) -> list[str] | None:
             continue
         try:
             if "/" in text:
-                ipaddress.ip_network(text, strict=False)
+                network = ipaddress.ip_network(text, strict=False)
+                if network.prefixlen == 0:
+                    raise ValidationFailed(fields={"allowed_ips": f"不接受全网段：{text}"})
             else:
                 ipaddress.ip_address(text)
         except ValueError as exc:
             raise ValidationFailed(fields={"allowed_ips": f"非法 IP/CIDR：{text}"}) from exc
         out.append(text)
-    return out or None
+    return out
 
 
 async def _setting_value(conn: AsyncConnection, key: str, default: Any = None) -> Any:

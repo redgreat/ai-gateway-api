@@ -213,11 +213,9 @@ async def app_client(pg_dsn, fake_redis, rsa_keys, monkeypatch):
 
     import respx
 
-    from app.api import deps
     from app.config import reset_settings_cache
 
     reset_settings_cache()
-    deps.reset_security_cache()
 
     with respx.mock:
         respx.get(JWKS_URL).respond(200, json=rsa_keys["jwks"])
@@ -234,7 +232,6 @@ async def app_client(pg_dsn, fake_redis, rsa_keys, monkeypatch):
             yield client
 
     reset_settings_cache()
-    deps.reset_security_cache()
 
 
 @pytest.fixture()

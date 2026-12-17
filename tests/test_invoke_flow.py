@@ -362,3 +362,172 @@ class TestTraceRetry:
         by_id = {row["request_id"]: row for row in rows}
         assert by_id[request_ids[0]]["is_retry"] in (None, False)
         assert by_id[request_ids[1]]["is_retry"] is True
+
+
+class TestPersonalKey:
+    """req2 U07：个人 Key 不强制来源契约，归属记绑定员工；停用员工后 Key 失效。"""
+
+    async def test_personal_key_without_source_fields(self, gateway_env) -> None:
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "INSERT INTO staff (zr_employee_no, name) VALUES ('ZR26100004', 'personal') RETURNING id"
+            )
+            staff_id = (await cur.fetchone())["id"]
+            key = await keys_service.create_key(
+                conn,
+                values={
+                    "name": "personal-key",
+                    "key_type": "MODEL",
+                    "owner_type": "PERSONAL",
+                    "bound_staff_id": staff_id,
+                },
+                pepper="test-pepper-0123456789",
+                key_prefix="sk-gw",
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+
+        from conftest import TEST_PEPPER
+
+        from app.crypto import hash_api_key
+
+        digest = hash_api_key(key["plaintext"], TEST_PEPPER)
+        store = gateway_env["client"].app.state.aigw.snapshot
+        for _ in range(100):
+            row = store.key_by_hash(digest)
+            if row is not None and store.staff(staff_id) is not None:
+                break
+            await asyncio.sleep(0.1)
+        else:
+            raise TimeoutError("个人 Key 快照未装载绑定员工")
+
+        client = gateway_env["client"]
+        headers = {
+            "Authorization": f"Bearer {key['plaintext']}",
+            # 故意不传 X-GW-System / Module / User
+        }
+        with respx.mock:
+            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
+            resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
+        assert resp.status_code == 200, resp.text
+
+        await wait_sink(client)
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT user_login, system_code, ext FROM model_call_logs WHERE request_id = %s",
+                (resp.headers["x-request-id"],),
+            )
+            row = await cur.fetchone()
+        assert row is not None
+        assert row["user_login"] == "zr26100004"
+        assert row["system_code"] in (None, "")
+
+    async def test_personal_key_disabled_staff_rejected(self, gateway_env) -> None:
+        from app.services import staff_service
+
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "INSERT INTO staff (zr_employee_no, name) VALUES ('ZR26100005', 'gone') RETURNING id, version"
+            )
+            staff = await cur.fetchone()
+            staff_id = staff["id"]
+            key = await keys_service.create_key(
+                conn,
+                values={
+                    "name": "personal-key-2",
+                    "key_type": "MODEL",
+                    "owner_type": "PERSONAL",
+                    "bound_staff_id": staff_id,
+                },
+                pepper="test-pepper-0123456789",
+                key_prefix="sk-gw",
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+
+        from conftest import TEST_PEPPER
+
+        from app.crypto import hash_api_key
+
+        digest = hash_api_key(key["plaintext"], TEST_PEPPER)
+        store = gateway_env["client"].app.state.aigw.snapshot
+        for _ in range(100):
+            if store.key_by_hash(digest) is not None:
+                break
+            await asyncio.sleep(0.1)
+
+        async with pool.connection() as conn:
+            await staff_service.set_status(
+                conn,
+                staff_id,
+                status="DISABLED",
+                version=int(staff["version"]),
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+
+        for _ in range(100):
+            row = store.key_by_hash(digest)
+            if row is not None and row.get("status") == "DISABLED":
+                break
+            await asyncio.sleep(0.1)
+        else:
+            raise TimeoutError("停用员工后个人 Key 快照未变为 DISABLED")
+
+        client = gateway_env["client"]
+        resp = client.post(
+            "/v1/chat/completions",
+            json=CHAT_PAYLOAD,
+            headers={"Authorization": f"Bearer {key['plaintext']}"},
+        )
+        assert resp.status_code == 401
+        assert resp.json()["error"]["code"] == "INVALID_API_KEY"
+
+
+class TestKeyIpAllowlist:
+    """req2 / req10：Key 来源 IP 白名单。
+
+    TestClient 的 client.host 为 testclient（非合法 IP），有白名单时走「无法识别来源」拒绝；
+    命中/未命中判定见 tests/test_key_ip_allowlist.py。
+    """
+
+    async def test_allowed_ips_rejects_when_client_ip_unknown(self, gateway_env) -> None:
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            key = await keys_service.create_key(
+                conn,
+                values={
+                    "name": "ip-locked",
+                    "key_type": "MODEL",
+                    "owner_type": "SYSTEM",
+                    "allowed_ips": ["10.0.0.1"],
+                },
+                pepper="test-pepper-0123456789",
+                key_prefix="sk-gw",
+                operator_id=gateway_env["operator"],
+            )
+            await conn.commit()
+
+        from conftest import TEST_PEPPER
+
+        from app.crypto import hash_api_key
+
+        digest = hash_api_key(key["plaintext"], TEST_PEPPER)
+        store = gateway_env["client"].app.state.aigw.snapshot
+        for _ in range(100):
+            row = store.key_by_hash(digest)
+            if row is not None and row.get("allowed_ips") == ["10.0.0.1"]:
+                break
+            await asyncio.sleep(0.1)
+        else:
+            raise TimeoutError("IP 白名单 Key 快照未装载")
+
+        resp = gateway_env["client"].post(
+            "/v1/chat/completions",
+            json=CHAT_PAYLOAD,
+            headers=invoke_headers(key["plaintext"]),
+        )
+        assert resp.status_code == 403
+        assert resp.json()["error"]["code"] == "KEY_IP_FORBIDDEN"

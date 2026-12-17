@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from lunz.db import jsonb, update_with_version
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
 
 COLS = (
@@ -13,9 +13,32 @@ COLS = (
 )
 
 
-async def list_settings(conn: DictConnection) -> list[dict[str, Any]]:
-    cur = await conn.execute(f"SELECT {COLS} FROM sys_settings WHERE deleted IS FALSE ORDER BY setting_key")
+def _keyword_where(keyword: str) -> tuple[str, list[Any]]:
+    where = "WHERE deleted IS FALSE"
+    params: list[Any] = []
+    if keyword:
+        where += " AND (setting_key ILIKE %s OR setting_name ILIKE %s)"
+        params.append(f"%{keyword}%")
+        params.append(f"%{keyword}%")
+    return where, params
+
+
+async def list_settings(
+    conn: DictConnection, *, offset: int = 0, limit: int = 200, keyword: str = ""
+) -> list[dict[str, Any]]:
+    where, params = _keyword_where(keyword)
+    page_sql, page_params = offset_limit(offset, limit)
+    cur = await conn.execute(
+        f"SELECT {COLS} FROM sys_settings {where} ORDER BY setting_key {page_sql}",
+        [*params, *page_params],
+    )
     return list(await cur.fetchall())
+
+
+async def count_settings(conn: DictConnection, *, keyword: str = "") -> int:
+    where, params = _keyword_where(keyword)
+    cur = await conn.execute(f"SELECT count(*) AS total FROM sys_settings {where}", params)
+    return int((await cur.fetchone())["total"])
 
 
 async def find_by_key(conn: DictConnection, setting_key: str) -> dict[str, Any] | None:

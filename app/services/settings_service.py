@@ -58,9 +58,15 @@ def mask_row(row: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
-async def list_settings(conn: DictConnection) -> list[dict[str, Any]]:
-    rows = await settings_repo.list_settings(conn)
+async def list_settings(
+    conn: DictConnection, *, offset: int = 0, limit: int = 200, keyword: str = ""
+) -> list[dict[str, Any]]:
+    rows = await settings_repo.list_settings(conn, offset=offset, limit=limit, keyword=keyword)
     return [mask_row(row) for row in rows]
+
+
+async def count_settings(conn: DictConnection, *, keyword: str = "") -> int:
+    return await settings_repo.count_settings(conn, keyword=keyword)
 
 
 async def put_setting(

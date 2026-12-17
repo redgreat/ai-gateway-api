@@ -8,12 +8,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
+from app.api.schemas.common import Count
 from app.api.schemas.settings import Setting, SettingList
 from app.crypto import decode_master_key
 from app.services import settings_service
@@ -40,11 +41,24 @@ def _master_key(request: Request) -> bytes:
 
 @router.get("", response_model=SettingList)
 async def list_settings(
+    page: int = Query(1, ge=1),
+    size: int = Query(200, ge=1, le=200),
+    keyword: str = "",
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("setting:view")),
 ):
-    items = await settings_service.list_settings(conn)
-    return {"total": len(items), "items": items}
+    items = await settings_service.list_settings(conn, offset=(page - 1) * size, limit=size, keyword=keyword)
+    total = await settings_service.count_settings(conn, keyword=keyword)
+    return {"total": total, "items": items}
+
+
+@router.get("/count", response_model=Count)
+async def count_settings(
+    keyword: str = "",
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("setting:view")),
+):
+    return {"total": await settings_service.count_settings(conn, keyword=keyword)}
 
 
 @router.post("", status_code=201, response_model=Setting)

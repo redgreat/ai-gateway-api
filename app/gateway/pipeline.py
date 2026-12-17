@@ -20,7 +20,13 @@ from app.domain.rules import kill_lookup_keys, rate_limit_lookup_keys
 from app.errors import InvalidApiKey, Killed, ModelNotPublished, NoAvailableUpstream, RateLimitUnavailable
 from app.gateway import executor
 from app.gateway.breaker import CircuitBreaker
-from app.gateway.key_auth import KeyIdentity, authenticate_key, check_system_binding
+from app.gateway.key_auth import (
+    KeyIdentity,
+    apply_personal_key_attribution,
+    authenticate_key,
+    check_allowed_ip,
+    check_system_binding,
+)
 from app.gateway.ratelimit import RateLimiter
 from app.gateway.selector import compile_candidates, weighted_pick
 from app.gateway.sink import LogSink
@@ -101,6 +107,7 @@ class CallContext:
     input_cost: Any = None
     output_cost: Any = None
     total_cost: Any = None
+    ext: dict[str, Any] | None = None
 
 
 class GatewayPipeline:
@@ -134,12 +141,18 @@ class GatewayPipeline:
         source: SourceFields,
         alias: str,
         endpoint: Endpoint,
-    ) -> tuple[KeyIdentity, dict[str, Any]]:
+        client_ip: str | None = None,
+    ) -> tuple[KeyIdentity, dict[str, Any], dict[str, Any] | None]:
         if not authorization or not authorization.lower().startswith("bearer "):
             raise InvalidApiKey()
         plaintext = authorization[7:].strip()
         identity = authenticate_key(self.snapshot, plaintext, pepper=self.pepper)
-        check_system_binding(identity, source.system_code)
+        check_allowed_ip(identity, client_ip)
+        check_system_binding(identity, source.system_code or None)
+        # 个人 Key：关停/限额的人员维按绑定员工计（自报 user 不采信）
+        personal_ext: dict[str, Any] | None = None
+        if identity.is_personal:
+            personal_ext = apply_personal_key_attribution(identity, source)
 
         # 系统状态与 SDK 版本契约在路由层已查快照校验；此处查别名
         alias_row = self.snapshot.alias(alias)
@@ -156,7 +169,7 @@ class GatewayPipeline:
         kill_hit = self.snapshot.kill_match(lookup)
         if kill_hit is not None:
             raise Killed(str(kill_hit.get("reason") or ""), layer=str(kill_hit.get("hit_layer") or ""))
-        return identity, alias_row
+        return identity, alias_row, personal_ext
 
     async def check_limits(self, ctx: CallContext, *, est_tokens: int = 0) -> None:
         """限额判定：快照规则 + Key 级 rpm/tpm_override 覆盖（req6）。
@@ -381,6 +394,7 @@ class GatewayPipeline:
                 "is_retry": ctx.is_retry or None,
                 "sdk_version": ctx.source.sdk_version,
                 "client_ip": ctx.client_ip,
+                "ext": ctx.ext or None,
                 "status": status,
                 "http_status": http_status,
                 "error_code": error_code or None,

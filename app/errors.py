@@ -24,6 +24,7 @@ __all__ = [
     "ChannelNotVerified",
     "ChannelTestFailed",
     "InvalidApiKey",
+    "IpNotAllowed",
     "Killed",
     "LastActiveRoute",
     "ModelNotPublished",
@@ -41,6 +42,11 @@ __all__ = [
 class InvalidApiKey(Unauthenticated):
     code = "INVALID_API_KEY"
     default_message = "API Key 无效或已停用"
+
+
+class IpNotAllowed(Forbidden):
+    code = "IP_NOT_ALLOWED"
+    default_message = "来源 IP 不在 Key 白名单内"
 
 
 class SourceFieldRequired(BadRequest):

@@ -64,7 +64,7 @@ def extract_source_fields(
     conversation_id = _clean(headers, HEADER_CONVERSATION)
 
     missing: list[str] = []
-    if not system_code:
+    if system_must_exist and not system_code:
         missing.append("system")
     if required.get("module") and not module:
         missing.append("module")

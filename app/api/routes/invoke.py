@@ -16,7 +16,7 @@ from lunz.core import context
 from lunz.core.errors import ApiError, Forbidden
 
 from app.domain.enums import Endpoint
-from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld
+from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld, SourceFieldRequired
 from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, estimate_request_tokens, new_request_id
 from app.gateway.source_fields import enforce_required_fields, extract_source_fields, sdk_version_below
 
@@ -136,24 +136,31 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     headers = {k.lower(): v for k, v in request.headers.items()}
 
     try:
-        # 1. 来源字段提取第一阶段：系统未知，只强制 system 本身与格式（module/user 待契约细化）
-        source = extract_source_fields(headers, required_fields={"module": False, "user": False})
-        # 2. Key 鉴权 + 系统绑定 + 关停 + 别名解析（同步快照）
+        # 1. 来源字段第一阶段：先不强制 system（个人 Key 可不传）；module/user 待契约或个人分支细化
+        source = extract_source_fields(
+            headers, required_fields={"module": False, "user": False}, system_must_exist=False
+        )
+        # 2. Key 鉴权 + 系统绑定/个人归属 + 关停 + 别名解析（同步快照）
         alias = _extract_alias(payload)
         if not alias:
             from lunz.core.errors import BadRequest
 
             raise BadRequest("model 不能为空")
-        identity, alias_row = pipeline.precheck(
+        client_ip = _valid_ip(request.client.host if request.client else None)
+        identity, alias_row, personal_ext = pipeline.precheck(
             authorization=headers.get("authorization"),
             source=source,
             alias=alias,
             endpoint=endpoint,
+            client_ip=client_ip,
         )
-        # 3. 系统契约：登记/启用/SDK 最低版本
-        system = _check_system_contract(pipeline, source)
-        # 4. 来源字段第二阶段：按该系统契约补验 module/user 必填
-        enforce_required_fields(source, system.get("required_fields"))
+        if not identity.is_personal:
+            # 系统 Key：system 必填 + 登记/启用/SDK + 契约补验 module/user
+            if not source.system_code:
+                raise SourceFieldRequired(["system"])
+            system = _check_system_contract(pipeline, source)
+            enforce_required_fields(source, system.get("required_fields"))
+        # 个人 Key（U07）：跳过系统契约；归属与留痕已在 precheck 处理
 
         ctx = CallContext(
             request_id=request_id,
@@ -162,9 +169,10 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             endpoint=endpoint,
             alias=alias,
             is_stream=bool(payload.get("stream")),
-            client_ip=_valid_ip(request.client.host if request.client else None),
+            client_ip=client_ip,
             started=started,
             alias_revision_no=int(alias_row["revision"]["revision_no"]),
+            ext=personal_ext or None,
         )
         # 计价上下文准入时捕获：改价后历史请求仍按发生时版本口径（版本冻结）
         ctx.pricing = pipeline.snapshot.pricing_for_alias(alias_row)

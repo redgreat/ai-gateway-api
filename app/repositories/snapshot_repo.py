@@ -52,9 +52,12 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
     out["integrated_systems"] = list(await cur.fetchall())
 
     cur = await conn.execute(
-        """SELECT id, key_prefix, key_hash, status, expires_at, rpm_override, tpm_override,
-                  bound_system_id, key_type, owner_type
-           FROM api_keys WHERE deleted IS FALSE"""
+        """SELECT k.id, k.key_prefix, k.key_hash, k.status, k.expires_at, k.rpm_override, k.tpm_override,
+                  k.bound_system_id, k.bound_staff_id, k.key_type, k.owner_type, k.allowed_ips,
+                  s.zr_employee_no AS bound_employee_no, s.status AS bound_staff_status
+           FROM api_keys k
+           LEFT JOIN staff s ON s.id = k.bound_staff_id AND s.deleted IS FALSE
+           WHERE k.deleted IS FALSE"""
     )
     out["api_keys"] = list(await cur.fetchall())
 

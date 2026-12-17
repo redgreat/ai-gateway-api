@@ -8,6 +8,7 @@ from lunz.core.errors import Conflict, NotFound
 from psycopg import AsyncConnection
 
 from app.crypto import generate_api_key, hash_api_key, key_prefix_of
+from app.gateway.key_auth import normalize_allowed_ips
 from app.repositories import admin_logs_repo, keys_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -25,6 +26,7 @@ async def create_key(
     plaintext = generate_api_key(key_prefix)
     values["key_prefix"] = key_prefix_of(plaintext)
     values["key_hash"] = hash_api_key(plaintext, pepper)
+    values["allowed_ips"] = normalize_allowed_ips(values.get("allowed_ips"))
     values["created_by_id"] = operator_id
     async with conn.transaction():
         row = await keys_repo.insert_key(conn, values)
@@ -82,6 +84,8 @@ async def update_key(
     conn: AsyncConnection, key_id: str, *, version: int, changes: dict[str, Any], operator_id: str, request_id: str = ""
 ) -> dict[str, Any]:
     before = await get_key(conn, key_id)
+    if "allowed_ips" in changes:
+        changes["allowed_ips"] = normalize_allowed_ips(changes.get("allowed_ips"))
     async with conn.transaction():
         row = await keys_repo.update_key(conn, key_id, version, changes, operator_id)
         if row is None:

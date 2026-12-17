@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from lunz.db import offset_limit, update_with_version
@@ -9,7 +10,8 @@ from lunz.db.pool import DictConnection
 
 KEY_COLS = (
     "id, name, key_type, owner_type, bound_system_id, bound_staff_id, key_prefix, status, "
-    "expires_at, rpm_override, tpm_override, last_used_at, version, remark, created_at, created_by_id, updated_at, updated_by_id"
+    "expires_at, rpm_override, tpm_override, allowed_ips, last_used_at, version, remark, "
+    "created_at, created_by_id, updated_at, updated_by_id"
 )
 KEY_COLS_WITH_HASH = KEY_COLS + ", key_hash"
 
@@ -17,8 +19,8 @@ KEY_COLS_WITH_HASH = KEY_COLS + ", key_hash"
 async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
     cur = await conn.execute(
         f"""INSERT INTO api_keys (name, key_type, owner_type, bound_system_id, bound_staff_id, key_prefix, key_hash,
-                                  expires_at, rpm_override, tpm_override, remark, created_by_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                  expires_at, rpm_override, tpm_override, allowed_ips, remark, created_by_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s)
             RETURNING {KEY_COLS}""",
         (
             values["name"],
@@ -31,6 +33,7 @@ async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, 
             values.get("expires_at"),
             values.get("rpm_override"),
             values.get("tpm_override"),
+            json.dumps(values.get("allowed_ips") or []),
             values.get("remark"),
             values.get("created_by_id"),
         ),
@@ -103,11 +106,16 @@ async def count_keys(
 async def update_key(
     conn: DictConnection, key_id: str, version: int, changes: dict[str, Any], operator_id: str
 ) -> dict[str, Any] | None:
-    allowed = {"name", "expires_at", "rpm_override", "tpm_override", "remark", "bound_system_id"}
+    allowed = {"name", "expires_at", "rpm_override", "tpm_override", "remark", "bound_system_id", "allowed_ips"}
     sets: list[str] = []
     params: list[Any] = []
     for key, value in changes.items():
-        if key in allowed:
+        if key not in allowed:
+            continue
+        if key == "allowed_ips":
+            sets.append("allowed_ips = %s::jsonb")
+            params.append(json.dumps(value or []))
+        else:
             sets.append(f"{key} = %s")
             params.append(value)
     if not sets:
@@ -144,6 +152,18 @@ async def soft_delete_key(conn: DictConnection, key_id: str, operator_id: str) -
         (operator_id, key_id),
     )
     return cur.rowcount > 0
+
+
+async def disable_personal_keys_for_staff(conn: DictConnection, staff_id: str, operator_id: str) -> int:
+    """员工停用时级联停用其个人 Key（U07）；触发器会 NOTIFY 快照重载。"""
+    cur = await conn.execute(
+        """UPDATE api_keys
+           SET status = 'DISABLED', version = version + 1, updated_by_id = %s
+           WHERE bound_staff_id = %s AND owner_type = 'PERSONAL'
+             AND deleted IS FALSE AND status = 'ACTIVE'""",
+        (operator_id, staff_id),
+    )
+    return int(cur.rowcount or 0)
 
 
 async def touch_last_used(conn: DictConnection, key_ids: list[str]) -> None:

@@ -199,15 +199,19 @@ def resolve_trial_rules(
             if row.get("key_prefix") == key_prefix:
                 from app.gateway.key_auth import KeyIdentity
 
+                raw_ips = row.get("allowed_ips") or []
                 identity = KeyIdentity(
                     key_id=str(row["id"]),
                     key_prefix=key_prefix,
                     owner_type=str(row.get("owner_type") or ""),
                     key_type=str(row.get("key_type") or ""),
                     bound_system_id=row.get("bound_system_id"),
+                    bound_staff_id=row.get("bound_staff_id"),
+                    bound_employee_no=row.get("bound_employee_no"),
                     rpm_override=row.get("rpm_override"),
                     tpm_override=row.get("tpm_override"),
                     system_code=None,
+                    allowed_ips=[str(item) for item in raw_ips] if isinstance(raw_ips, list) else [],
                 )
                 rules = _apply_key_overrides(rules, identity)
                 break

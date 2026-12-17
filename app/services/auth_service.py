@@ -6,11 +6,13 @@ import json
 import logging
 from typing import Any
 
-from lunz.core.errors import Unauthenticated, ValidationFailed
+from lunz.core.errors import Forbidden, Unauthenticated, ValidationFailed
 from lunz.ucs.client import UcsClient, UcsError
+from lunz.ucs.jwt import extract_roles
 from psycopg import AsyncConnection
 
-from app.api.deps import widgets_cache_key
+from app.api.deps import WIDGETS_CACHE_TTL_SECONDS, role_mapping, widgets_cache_key
+from app.config import get_settings
 from app.repositories import staff_repo
 
 logger = logging.getLogger("aigw.auth")
@@ -21,6 +23,25 @@ _LOGIN_ERROR_MESSAGES = {
     "invalid_grant": "账号或密码错误",
     "unauthorized_client": "登录服务配置异常，请联系管理员",
 }
+
+
+def _unverified_claims(access_token: str) -> dict:
+    """登录刚换回的令牌只拆 payload，不验签。"""
+    if not access_token or access_token.count(".") != 2:
+        return {}
+    try:
+        import base64
+
+        payload = access_token.split(".")[1]
+        padded = payload + "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(padded))
+        return claims if isinstance(claims, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _roles_from_token(access_token: str) -> list[str]:
+    return extract_roles(_unverified_claims(access_token))
 
 
 def _display_name_from_token(access_token: str) -> str:
@@ -84,8 +105,16 @@ async def login(
         or username
     )
 
+    # 角色门槛：UCS 角色映射后须命中 required_roles（空配置 = 不限制）
+    ucs_roles = _roles_from_token(access_token)
+    mapping = role_mapping(get_settings())
+    if not mapping.has_required_role(ucs_roles):
+        raise Forbidden("未分配本系统角色，无法登录管理台")
+
     # 建档 / 更新 staff（同事务）；UCS 姓名有变化时同步档案（首次建档可能是工号兜底）
     staff = await staff_repo.find_staff_by_employee_no(conn, username)
+    if staff is not None and staff["status"] != "ACTIVE":
+        raise Unauthenticated("账号已停用")
     if staff is None:
         staff = await staff_repo.insert_staff(conn, zr_employee_no=username, name=display_name)
     elif display_name != username and staff["name"] != display_name:
@@ -129,7 +158,7 @@ async def login(
     if redis is not None and menus_ok:
         # 拉取成功即覆写（含空集——权限被回收要及时生效）；拉取失败保留旧缓存
         try:
-            await redis.set(widgets_cache_key(username), json.dumps(widgets), ex=3600)
+            await redis.set(widgets_cache_key(username), json.dumps(widgets), ex=WIDGETS_CACHE_TTL_SECONDS)
         except Exception:  # noqa: BLE001,S110 - 缓存失败不影响登录
             logger.debug("widget 缓存写入失败")
 

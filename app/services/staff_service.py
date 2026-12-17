@@ -7,7 +7,7 @@ from typing import Any
 from lunz.core.errors import Conflict, NotFound
 from psycopg import AsyncConnection
 
-from app.repositories import admin_logs_repo, staff_repo
+from app.repositories import admin_logs_repo, keys_repo, staff_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
 
@@ -36,6 +36,9 @@ async def set_status(
         row = await staff_repo.set_staff_status(conn, staff_id, status, version, operator_id)
         if row is None:
             raise Conflict("版本冲突，请刷新后重试")
+        if status == "DISABLED":
+            # U07 / accept：账号停用后个人 Key 立即失效
+            await keys_repo.disable_personal_keys_for_staff(conn, staff_id, operator_id)
         await admin_logs_repo.insert_operation_log(
             conn,
             {

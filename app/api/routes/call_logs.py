@@ -1,11 +1,14 @@
-"""模型调用日志查询路由：offset 分页 + 总数懒查。"""
+"""模型调用日志查询路由：offset 分页 + 总数懒查 + 同条件导出。"""
 
 from __future__ import annotations
 
+import csv
+import io
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
@@ -124,6 +127,65 @@ async def count_logs(
         time_to=time_to,
     )
     return {"total": await call_logs_repo.count_logs(conn, **filters)}
+
+
+@router.get("/export")
+async def export_logs(
+    system_code: str = "",
+    module: str = "",
+    user_login: str = "",
+    api_key_id: str = "",
+    alias: str = "",
+    status: str = "",
+    request_id: str = "",
+    trace_id: str = "",
+    channel_id: str = "",
+    cost_status: str = Query("", pattern="^(PRICED|NO_POLICY|NO_USAGE|PENDING_REVIEW)?$"),
+    usage_source: str = Query("", pattern="^(UPSTREAM|ESTIMATED|MISSING)?$"),
+    time_from: datetime | None = None,
+    time_to: datetime | None = None,
+    limit: int = Query(call_logs_repo.EXPORT_MAX_ROWS, ge=1, le=call_logs_repo.EXPORT_MAX_ROWS),
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("log:view")),
+):
+    """U03：沿用当前查询筛选导出 CSV（权限同列表）。"""
+    filters = _log_filters(
+        system_code=system_code,
+        module=module,
+        user_login=user_login,
+        api_key_id=api_key_id,
+        alias=alias,
+        status=status,
+        request_id=request_id,
+        trace_id=trace_id,
+        channel_id=channel_id,
+        cost_status=cost_status,
+        usage_source=usage_source,
+        time_from=time_from,
+        time_to=time_to,
+    )
+    rows = await call_logs_repo.export_logs(conn, limit=limit, **filters)
+    headers = [col.strip() for col in call_logs_repo.EXPORT_COLS.split(",")]
+
+    def _iter_csv():
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(headers)
+        yield buf.getvalue()
+        buf.seek(0)
+        buf.truncate(0)
+        for row in rows:
+            writer.writerow([row.get(col) for col in headers])
+            yield buf.getvalue()
+            buf.seek(0)
+            buf.truncate(0)
+
+    filename = "model-call-logs.csv"
+    return StreamingResponse(
+        _iter_csv(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{request_id}", response_model=CallLog)

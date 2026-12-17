@@ -68,6 +68,28 @@ class TestAdminApiContract:
         )
         assert updated["context_window"] == 8192
         detail = api("PUT", f"/channels/{channel_id}", json={"version": detail["version"], "remark": "契约"})
+        # 已发布别名 gpt-e2e 仅此渠道一个候选：停用被拒（409），信息列出受影响别名
+        rejected = api("POST", f"/channels/{channel_id}/disable", 409, json={"version": detail["version"]})
+        assert "gpt-e2e" in str(rejected)
+        # 补一个备用渠道候选并重新发布后，停用放行
+        backup = api(
+            "POST", "/channels", 201, json={"name": "ch-backup", "base_url": "https://up2.test.local", "secret": "sk-b"}
+        )
+        async with gateway_env["pool"].connection() as conn:
+            await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (backup["id"],))
+            await conn.commit()
+        api("POST", f"/channels/{backup['id']}/activate")
+        backup_model = api(
+            "POST", f"/channels/{backup['id']}/models", 201, json={"upstream_model": "gpt-real-2", "capabilities": {}}
+        )
+        alias_id = gateway_env["alias"]["id"]
+        api(
+            "POST",
+            f"/model-aliases/{alias_id}/routes",
+            201,
+            json={"channel_model_id": backup_model["id"]},
+        )
+        api("POST", f"/model-aliases/{alias_id}/publish")
         disabled = api("POST", f"/channels/{channel_id}/disable", json={"version": detail["version"]})
         assert disabled["admin_status"] == "DISABLED"
         assert disabled["active_alias_references"] >= 1

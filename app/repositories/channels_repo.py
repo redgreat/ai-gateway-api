@@ -171,6 +171,29 @@ async def soft_delete_channel(conn: DictConnection, channel_id: str, operator_id
     return cur.rowcount > 0
 
 
+async def list_aliases_losing_last_candidate(conn: DictConnection, channel_id: str) -> list[str]:
+    """停用该渠道后将失去最后一个可用候选的「已发布」模型别名名称（按名排序）。
+
+    口径与运行时一致：已发布别名按当前生效修订的候选链服务；候选可用 = 上游模型启用且未删、
+    所属渠道为 ACTIVE 且未删。仅统计「当前有可用候选，且可用候选全部来自该渠道」的别名
+    （本来就无可用候选的别名不是因本次停用而失去，不计入）。
+    """
+    cur = await conn.execute(
+        """SELECT a.alias
+           FROM model_aliases a
+           JOIN model_alias_revisions rev ON rev.id = a.current_revision_id
+           CROSS JOIN LATERAL jsonb_array_elements(rev.candidates) cand
+           JOIN channel_models cm ON cm.id = (cand->>'channel_model_id') AND cm.deleted IS FALSE AND cm.is_enabled
+           JOIN channels ch ON ch.id = cm.channel_id AND ch.deleted IS FALSE AND ch.admin_status = 'ACTIVE'
+           WHERE a.deleted IS FALSE AND a.status = 'PUBLISHED'
+           GROUP BY a.id, a.alias
+           HAVING bool_or(ch.id = %s) AND NOT bool_or(ch.id <> %s)
+           ORDER BY a.alias""",
+        (channel_id, channel_id),
+    )
+    return [row["alias"] for row in await cur.fetchall()]
+
+
 # ---- channel_models ----
 
 

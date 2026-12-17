@@ -125,6 +125,14 @@ async def count_models_using(conn: DictConnection, policy_id: str) -> int:
     return int((await cur.fetchone())["n"])
 
 
+async def list_model_aliases_using(conn: DictConnection, policy_id: str) -> list[str]:
+    """绑定该策略的模型别名名称（未删除，按名排序），用于停用被拒时的提示。"""
+    cur = await conn.execute(
+        "SELECT alias FROM model_aliases WHERE price_policy_id = %s AND deleted IS FALSE ORDER BY alias", (policy_id,)
+    )
+    return [row["alias"] for row in await cur.fetchall()]
+
+
 async def soft_delete_policy(conn: DictConnection, policy_id: str, operator_id: str) -> bool:
     cur = await conn.execute(
         """UPDATE price_policies SET deleted = TRUE, deleted_at = now(), deleted_by_id = %s

@@ -305,34 +305,6 @@ class TestGatewayContractFixes:
             )
         assert resp2.status_code == 200, resp2.text
 
-    async def test_key_rpm_override_enforced(self, gateway_env) -> None:
-        """Key 的 rpm_override 编译为限额规则：无层级规则时也能限住（req6 Key 覆盖）。"""
-        pool = gateway_env["pool"]
-        async with pool.connection() as conn:
-            await keys_service.update_key(
-                conn,
-                str(gateway_env["key"]["id"]),
-                version=0,
-                changes={"rpm_override": 2},
-                operator_id=gateway_env["operator"],
-            )
-            await conn.commit()
-        await asyncio.sleep(1.0)
-
-        client = gateway_env["client"]
-        statuses = []
-        with respx.mock:
-            respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(return_value=Response(200, json=CHAT_RESPONSE))
-            for _ in range(4):
-                resp = client.post(
-                    "/v1/chat/completions", json=CHAT_PAYLOAD, headers=invoke_headers(gateway_env["key"]["plaintext"])
-                )
-                statuses.append(resp.status_code)
-        assert statuses[:2] == [200, 200], statuses
-        assert 429 in statuses[2:], statuses
-        # Retry-After 与 details 完整
-        assert resp.headers.get("retry-after") is not None or statuses[-1] != 429
-
 
 class TestTraceRetry:
     async def test_same_trace_id_marked_retry(self, gateway_env) -> None:

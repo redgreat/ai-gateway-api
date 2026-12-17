@@ -30,6 +30,7 @@ class SystemListItem(ApiModel):
     version: int
     created_at: datetime
     updated_at: datetime
+    owner_staff_id: str | None = None
     owner_name: str | None = None
     module_count: int
     user_count: int

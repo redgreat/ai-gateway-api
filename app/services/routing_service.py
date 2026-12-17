@@ -181,9 +181,8 @@ def resolve_trial_rules(
     user: str = "",
     key_prefix: str = "",
 ) -> list[dict[str, Any]]:
-    """按运行时同一条目解析适用规则（取最严全层 + 默认兜底 + Key 覆盖）。"""
+    """按运行时同一条目解析适用规则（取最严全层 + 默认兜底）。"""
     from app.domain.rules import rate_limit_lookup_keys
-    from app.gateway.pipeline import _apply_key_overrides
 
     lookup = rate_limit_lookup_keys(
         alias=alias or None,
@@ -192,25 +191,7 @@ def resolve_trial_rules(
         user=user or None,
         key_prefix=key_prefix or None,
     )
-    rules = snapshot.rules_for(lookup)
-    if key_prefix:
-        # 快照反查 Key 的 override（按前缀扫描，管理面低频操作可接受）
-        for row in snapshot._keys_by_hash.values():
-            if row.get("key_prefix") == key_prefix:
-                from app.gateway.key_auth import KeyIdentity
-
-                identity = KeyIdentity(
-                    key_id=str(row["id"]),
-                    key_prefix=key_prefix,
-                    owner_type=str(row.get("owner_type") or ""),
-                    key_type=str(row.get("key_type") or ""),
-                    bound_staff_id=row.get("bound_staff_id"),
-                    rpm_override=row.get("rpm_override"),
-                    tpm_override=row.get("tpm_override"),
-                )
-                rules = _apply_key_overrides(rules, identity)
-                break
-    return rules
+    return snapshot.rules_for(lookup)
 
 
 async def trial_calc(

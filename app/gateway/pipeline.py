@@ -47,38 +47,6 @@ class RateLimited(Exception):
         self.action = action
 
 
-def _apply_key_overrides(rules: list[dict[str, Any]], identity: KeyIdentity) -> list[dict[str, Any]]:
-    """Key 上的 rpm/tpm_override 编译为虚拟规则（req6「Key 上的单独设置只覆盖该 Key」）。
-
-    语义：覆盖**网关默认限额**——同 (metric, MINUTE) 组合下剔除 GLOBAL_DEFAULT 命中，
-    Key 规则作为独立一层并入取最严集合（系统/模块/人员等治理层规则不受 Key 覆盖影响）。
-    """
-    overrides = [
-        ("RPM", identity.rpm_override),
-        ("TPM", identity.tpm_override),
-    ]
-    out = list(rules)
-    for metric, value in overrides:
-        if not value:
-            continue
-        out = [
-            r
-            for r in out
-            if not (r["metric"] == metric and r["window_unit"] == "MINUTE" and r["layer"] == "GLOBAL_DEFAULT")
-        ]
-        out.append(
-            {
-                "layer": "API",
-                "target_key": f"API:{identity.key_prefix}",
-                "metric": metric,
-                "window_unit": "MINUTE",
-                "threshold": float(value),
-                "action": "REJECT",
-            }
-        )
-    return out
-
-
 @dataclass
 class CallContext:
     request_id: str
@@ -186,9 +154,8 @@ class GatewayPipeline:
             source.user_name = staff["name"]
 
     async def check_limits(self, ctx: CallContext, *, est_tokens: int = 0) -> None:
-        """限额判定：快照规则 + Key 级 rpm/tpm_override 覆盖（req6）。
+        """限额判定：快照规则（req6）。
 
-        override 语义为「覆盖」：同指标同窗口替换快照命中规则（Key 自身定额优先于层级规则）。
         est_tokens：本次请求 token 粗估（max_tokens + 输入估算），用于 token 类准入预检（§5.6.4）。
         """
         identity = ctx.identity
@@ -201,7 +168,6 @@ class GatewayPipeline:
             key_prefix=identity.key_prefix,
         )
         rules = self.snapshot.rules_for(lookup)
-        rules = _apply_key_overrides(rules, identity)
         # 动作分组（req6）：ALERT 告警放行——计数照记、超限只记录不拒绝；REJECT/CIRCUIT_BREAK 强制
         enforce_rules = [r for r in rules if (r.get("action") or "REJECT") != "ALERT"]
         alert_rules = [r for r in rules if (r.get("action") or "REJECT") == "ALERT"]

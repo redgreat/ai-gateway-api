@@ -7,7 +7,7 @@ import io
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
@@ -15,7 +15,7 @@ from psycopg import AsyncConnection
 from app.api.deps import db_conn, require_widget
 from app.api.schemas.call_logs import CallLog
 from app.api.schemas.common import Count, Page
-from app.repositories import call_logs_repo
+from app.repositories import admin_logs_repo, call_logs_repo
 
 router = APIRouter()
 
@@ -131,6 +131,7 @@ async def count_logs(
 
 @router.get("/export")
 async def export_logs(
+    request: Request,
     system_code: str = "",
     module: str = "",
     user_login: str = "",
@@ -148,7 +149,7 @@ async def export_logs(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("log:view")),
 ):
-    """U03：沿用当前查询筛选导出 CSV（权限同列表）。"""
+    """U03：沿用当前查询筛选导出 CSV（权限同列表；导出动作记审计）。"""
     filters = _log_filters(
         system_code=system_code,
         module=module,
@@ -165,6 +166,18 @@ async def export_logs(
         time_to=time_to,
     )
     rows = await call_logs_repo.export_logs(conn, limit=limit, **filters)
+    async with conn.transaction():
+        await admin_logs_repo.insert_operation_log(
+            conn,
+            {
+                "staff_id": user.staff_id,
+                "action": "call_log.export",
+                "resource_type": "call_log",
+                "resource_id": None,
+                "after_data": {"filters": {key: str(value) for key, value in filters.items() if value}},
+                "request_id": request.headers.get("x-request-id", ""),
+            },
+        )
     headers = [col.strip() for col in call_logs_repo.EXPORT_COLS.split(",")]
 
     def _iter_csv():

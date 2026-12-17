@@ -89,6 +89,16 @@ async def update_sender(
     )
 
 
+async def count_rules_by_sender(conn: DictConnection, sender_id: str) -> int:
+    """引用检查：还有多少条未删除的预警规则绑定该对象（sender_ids JSONB 数组包含）。"""
+    cur = await conn.execute(
+        """SELECT count(*) AS total FROM alert_rules
+           WHERE deleted IS FALSE AND sender_ids @> %s::jsonb""",
+        (f'["{sender_id}"]',),
+    )
+    return int((await cur.fetchone())["total"])
+
+
 async def soft_delete_sender(conn: DictConnection, sender_id: str, operator_id: str) -> bool:
     cur = await conn.execute(
         """UPDATE alert_senders SET deleted = TRUE, deleted_at = now(), deleted_by_id = %s

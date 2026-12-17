@@ -20,8 +20,6 @@ class KeyIdentity:
     owner_type: str
     key_type: str
     bound_staff_id: str | None
-    rpm_override: int | None
-    tpm_override: int | None
 
 
 def _ip_allowed(allowed_ips: object, client_ip: str | None) -> bool:
@@ -91,6 +89,4 @@ def authenticate_key(
         owner_type=row["owner_type"],
         key_type=row["key_type"],
         bound_staff_id=row.get("bound_staff_id"),
-        rpm_override=row.get("rpm_override"),
-        tpm_override=row.get("tpm_override"),
     )

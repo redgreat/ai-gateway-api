@@ -168,6 +168,9 @@ async def update_sender(
 
 async def delete_sender(conn: AsyncConnection, sender_id: str, *, operator_id: str, request_id: str = "") -> None:
     before = await get_sender(conn, sender_id)
+    used = await alerts_repo.count_rules_by_sender(conn, sender_id)
+    if used:
+        raise Conflict(f"该预警对象已被 {used} 条预警规则引用，请先修改规则再删除")
     async with conn.transaction():
         done = await alerts_repo.soft_delete_sender(conn, sender_id, operator_id)
         if not done:

@@ -24,8 +24,6 @@ class KeyCreate(BaseModel):
     owner_type: OwnerType = OwnerType.SYSTEM
     bound_staff_id: str | None = Field(default=None, min_length=12, max_length=12)
     expires_at: datetime | None = None
-    rpm_override: int | None = Field(default=None, ge=1)
-    tpm_override: int | None = Field(default=None, ge=1)
     allowed_ips: list[str] | None = Field(default=None, max_length=64)
     remark: str | None = Field(default=None, max_length=500)
 
@@ -35,8 +33,6 @@ class KeyUpdate(BaseModel):
     version: int
     name: str | None = Field(default=None, max_length=64)
     expires_at: datetime | None = None
-    rpm_override: int | None = Field(default=None, ge=1)
-    tpm_override: int | None = Field(default=None, ge=1)
     allowed_ips: list[str] | None = Field(default=None, max_length=64)
     remark: str | None = Field(default=None, max_length=500)
 

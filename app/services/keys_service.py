@@ -61,12 +61,6 @@ async def create_key(
     values["key_hash"] = hash_api_key(plaintext, pepper)
     values["created_by_id"] = operator_id
     values["allowed_ips"] = _validate_allowed_ips(values.get("allowed_ips"))
-    # 个人 Key 默认带更严限额（sys_settings 可配默认值；表单显式传入时以表单为准）
-    if values.get("owner_type") == "PERSONAL":
-        if values.get("rpm_override") is None:
-            values["rpm_override"] = await _setting_value(conn, "invoke.personal_key_default_rpm", 30)
-        if values.get("tpm_override") is None:
-            values["tpm_override"] = await _setting_value(conn, "invoke.personal_key_default_tpm", 100000)
     async with conn.transaction():
         row = await keys_repo.insert_key(conn, values)
         await admin_logs_repo.insert_operation_log(

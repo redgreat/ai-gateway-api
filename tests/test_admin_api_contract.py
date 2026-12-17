@@ -132,7 +132,7 @@ class TestAdminApiContract:
         assert snippet["has_real_key"] is False and created["plaintext"] not in snippet["content"]
         key = api("GET", f"/api-keys/{created['id']}")
         assert_no_secret(key)
-        key = api("PUT", f"/api-keys/{key['id']}", json={"version": key["version"], "rpm_override": 10})
+        key = api("PUT", f"/api-keys/{key['id']}", json={"version": key["version"], "remark": "契约更新"})
         key = api("POST", f"/api-keys/{key['id']}/disable", json={"version": key["version"]})
         api("POST", f"/api-keys/{key['id']}/enable", json={"version": key["version"]})
 

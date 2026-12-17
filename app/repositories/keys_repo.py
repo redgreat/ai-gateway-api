@@ -9,7 +9,7 @@ from lunz.db.pool import DictConnection
 
 KEY_COLS = (
     "id, name, key_type, owner_type, bound_staff_id, key_prefix, status, "
-    "expires_at, rpm_override, tpm_override, last_used_at, version, remark, allowed_ips, created_at, created_by_id, updated_at, updated_by_id"
+    "expires_at, last_used_at, version, remark, allowed_ips, created_at, created_by_id, updated_at, updated_by_id"
 )
 KEY_COLS_WITH_HASH = KEY_COLS + ", key_hash"
 
@@ -17,8 +17,8 @@ KEY_COLS_WITH_HASH = KEY_COLS + ", key_hash"
 async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
     cur = await conn.execute(
         f"""INSERT INTO api_keys (name, key_type, owner_type, bound_staff_id, key_prefix, key_hash,
-                                  expires_at, rpm_override, tpm_override, remark, allowed_ips, created_by_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                  expires_at, remark, allowed_ips, created_by_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {KEY_COLS}""",
         (
             values["name"],
@@ -28,8 +28,6 @@ async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, 
             values["key_prefix"],
             values["key_hash"],
             values.get("expires_at"),
-            values.get("rpm_override"),
-            values.get("tpm_override"),
             values.get("remark"),
             jsonb(values.get("allowed_ips") or []),
             values.get("created_by_id"),
@@ -95,7 +93,7 @@ async def count_keys(conn: DictConnection, *, keyword: str = "", key_type: str =
 async def update_key(
     conn: DictConnection, key_id: str, version: int, changes: dict[str, Any], operator_id: str
 ) -> dict[str, Any] | None:
-    allowed = {"name", "expires_at", "rpm_override", "tpm_override", "remark", "allowed_ips"}
+    allowed = {"name", "expires_at", "remark", "allowed_ips"}
     sets: list[str] = []
     params: list[Any] = []
     for key, value in changes.items():

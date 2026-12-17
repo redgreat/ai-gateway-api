@@ -17,8 +17,6 @@ class ApiKeyListItem(ApiModel):
     key_prefix: str
     status: str
     expires_at: datetime | None = None
-    rpm_override: int | None = None
-    tpm_override: int | None = None
     allowed_ips: list[str] | None = None
     last_used_at: datetime | None = None
     remark: str | None = None
@@ -39,8 +37,6 @@ class ApiKey(ApiModel):
     key_prefix: str
     status: str
     expires_at: datetime | None = None
-    rpm_override: int | None = None
-    tpm_override: int | None = None
     allowed_ips: list[str] | None = None
     last_used_at: datetime | None = None
     version: int

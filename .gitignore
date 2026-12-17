@@ -227,3 +227,6 @@ gateway.sqlite3*
 
 # Local config with possible secrets
 conf/config.yml
+
+# 本地运行日志与测试输出
+logs/

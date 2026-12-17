@@ -34,11 +34,13 @@ def main() -> None:
     # Windows 开发：uvicorn 的 asyncio loop factory 在 win32 硬编码 ProactorEventLoop，
     # 而 psycopg 异步不支持 Proactor。loop="none" 让 uvicorn 不指定 factory，
     # asyncio.run 回落到上面设置的 WindowsSelectorEventLoopPolicy。Linux 用 auto（uvloop）。
+    # reload=True：改 .py 自动重载（与 workers>1 互斥，开发默认 workers=1）。
     uvicorn.run(
         "app.main:app",
         host=settings.api.host,
         port=settings.api.port,
         workers=settings.api.workers,
+        reload=True,
         factory=False,
         loop="none" if sys.platform == "win32" else "auto",
     )

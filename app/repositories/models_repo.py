@@ -250,3 +250,11 @@ async def list_revisions(conn: DictConnection, alias_id: str) -> list[dict[str, 
         (alias_id,),
     )
     return list(await cur.fetchall())
+
+
+async def list_published_alias_names(conn: DictConnection) -> list[str]:
+    """复制配置用：全部已发布模型别名（按名排序）。"""
+    cur = await conn.execute(
+        "SELECT alias FROM model_aliases WHERE deleted IS FALSE AND status = 'PUBLISHED' ORDER BY alias"
+    )
+    return [row["alias"] for row in await cur.fetchall()]

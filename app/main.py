@@ -47,6 +47,7 @@ class AppState:
         self.pipeline: GatewayPipeline = None  # type: ignore[assignment]
         self.http_client: Any = None
         self.oss_storage: Any = None  # AliyunOssStorage | None（oss.enabled 时装配）
+        self.attachment_uploader: Any = None  # AttachmentUploader（lifespan 装配）
         self.migration_head: str = ""
         self.migrated_revisions: list[str] = []
 
@@ -153,6 +154,16 @@ async def startup_components(app: FastAPI) -> AppState:
             settings.oss.normalized_key_prefix(),
         )
 
+    # 6.5 附件异步上传器：Redis 暂存 → OSS（OSS 未启用不启动，扫描侧降级为只校验透传）
+    from app.gateway.attachments import AttachmentUploader
+
+    state.attachment_uploader = AttachmentUploader(
+        state.redis,
+        state.oss_storage,
+        key_prefix=settings.oss.normalized_key_prefix(),
+    )
+    await state.attachment_uploader.start()
+
     # 7. 就绪探针（lunz.fastapi 探活路由在 /ready 聚合执行）
     async def pg_probe() -> tuple[bool, str]:
         async with state.pool.connection() as conn:
@@ -175,6 +186,8 @@ async def startup_components(app: FastAPI) -> AppState:
 
 async def shutdown_components(state: AppState) -> None:
     clear_probes()
+    if getattr(state, "attachment_uploader", None):
+        await state.attachment_uploader.stop()
     if state.sink:
         await state.sink.stop()
     if state.reloader:
@@ -224,6 +237,7 @@ def create_app() -> FastAPI:
 
     from app.api.routes import (
         admin_auth,
+        alerts,
         auth,
         call_logs,
         channels,
@@ -256,6 +270,7 @@ def create_app() -> FastAPI:
     app.include_router(dicts.router, prefix="/api/v1/admin", tags=["dicts"])
     app.include_router(ucs_proxy.router, prefix="/api/v1/admin", tags=["ucs-proxy"])
     app.include_router(monitor.router, prefix="/api/v1/admin/monitor", tags=["monitor"])
+    app.include_router(alerts.router, prefix="/api/v1/admin", tags=["alerts"])
     app.include_router(invoke.router, prefix="/v1", tags=["invoke"])
 
     app.include_router(build_health_router())

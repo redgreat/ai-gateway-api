@@ -30,6 +30,7 @@ class CallLog(ApiModel):
     system_code: str | None = None
     module: str | None = None
     user_login: str | None = None
+    user_name: str | None = None
     source_missing: list[str] | None = None
     trace_id: str | None = None
     is_retry: bool | None = None

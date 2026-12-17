@@ -16,7 +16,7 @@ _LAYER_KEY_ORDER: dict[str, tuple[str, ...]] = {
     "API": ("key_prefix",),
     "SYSTEM": ("system_code",),
     "MODULE": ("system_code", "module"),
-    "USER": ("system_code", "user"),
+    "USER": ("user",),
     "API_KEY": ("key_prefix",),
 }
 
@@ -45,6 +45,9 @@ def normalize_target_key(layer: str, target: dict[str, Any]) -> str:
     if layer == "GLOBAL_DEFAULT":
         return "GLOBAL_DEFAULT"
     parts = [layer, *(cleaned[key] for key in required)]
+    if layer == "USER":
+        # 登录名大小写不敏感（与提取层同口径）：规则键统一小写，管理员照 UCS 大写工号录入也能命中
+        parts[1] = parts[1].lower()
     return ":".join(parts)
 
 
@@ -66,8 +69,9 @@ def kill_lookup_keys(
         out["SYSTEM"] = f"SYSTEM:{system_code}"
         if module:
             out["MODULE"] = f"MODULE:{system_code}:{module}"
-        if user:
-            out["USER"] = f"USER:{system_code}:{user}"
+    if user:
+        # USER 层全局登录名维度（0016）：个人 Key 与对接系统上报的同一登录名合并命中
+        out["USER"] = f"USER:{user}"
     return out
 
 
@@ -81,8 +85,8 @@ def rate_limit_lookup_keys(
 ) -> list[tuple[str, str]]:
     """限额规则查找键，按优先级从高到低：USER > MODULE > SYSTEM > API > MODEL > GLOBAL_DEFAULT。"""
     out: list[tuple[str, str]] = []
-    if system_code and user:
-        out.append(("USER", f"USER:{system_code}:{user}"))
+    if user:
+        out.append(("USER", f"USER:{user}"))
     if system_code and module:
         out.append(("MODULE", f"MODULE:{system_code}:{module}"))
     if system_code:

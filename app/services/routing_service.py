@@ -204,10 +204,9 @@ def resolve_trial_rules(
                     key_prefix=key_prefix,
                     owner_type=str(row.get("owner_type") or ""),
                     key_type=str(row.get("key_type") or ""),
-                    bound_system_id=row.get("bound_system_id"),
+                    bound_staff_id=row.get("bound_staff_id"),
                     rpm_override=row.get("rpm_override"),
                     tpm_override=row.get("tpm_override"),
-                    system_code=None,
                 )
                 rules = _apply_key_overrides(rules, identity)
                 break

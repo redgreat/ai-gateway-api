@@ -107,13 +107,6 @@ async def delete_system(conn: AsyncConnection, system_id: str, *, operator_id: s
     before = await get_system(conn, system_id)
     if before["status"] != "DISABLED":
         raise Conflict("系统须先停用才可删除")
-    # 有 Key 绑定时不允许删除
-    cur = await conn.execute(
-        "SELECT count(*) AS n FROM api_keys WHERE bound_system_id = %s AND deleted IS FALSE",
-        (system_id,),
-    )
-    if (await cur.fetchone())["n"] > 0:
-        raise Conflict("系统仍有绑定的 API Key，不能删除")
     async with conn.transaction():
         done = await systems_repo.soft_delete_system(conn, system_id, operator_id)
         if not done:
@@ -135,8 +128,5 @@ async def list_modules(conn: AsyncConnection, system_code: str = "") -> list[dic
     return await systems_repo.list_modules(conn, system_code)
 
 
-async def set_module_registered(conn: AsyncConnection, module_id: str, *, registered: bool) -> dict[str, Any]:
-    row = await systems_repo.set_module_registered(conn, module_id, registered)
-    if row is None:
-        raise NotFound(f"模块 {module_id} 不存在")
-    return row
+async def list_users(conn: AsyncConnection, system_code: str = "") -> list[dict[str, Any]]:
+    return await systems_repo.list_users(conn, system_code)

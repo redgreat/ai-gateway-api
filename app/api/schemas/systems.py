@@ -8,10 +8,12 @@ from app.api.schemas.common import ApiModel
 
 
 class RequiredFields(ApiModel):
-    """来源字段必填配置。"""
+    """来源字段必填配置（字典 source_field 多选；system/sdk_version 永远必传不在其列）。"""
 
     module: bool = True
     user: bool = True
+    user_name: bool = False
+    trace_id: bool = False
 
 
 class SystemListItem(ApiModel):
@@ -30,9 +32,7 @@ class SystemListItem(ApiModel):
     updated_at: datetime
     owner_name: str | None = None
     module_count: int
-    registered_module_count: int
-    unregistered_module_count: int
-    key_count: int
+    user_count: int
 
 
 class System(ApiModel):
@@ -62,5 +62,16 @@ class SystemModule(ApiModel):
     module: str
     first_seen_at: datetime
     last_seen_at: datetime
-    is_registered: bool
+    created_at: datetime
+
+
+class SystemUser(ApiModel):
+    """系统使用人（由调用日志自动捕获）。"""
+
+    id: str
+    system_code: str
+    login_name: str
+    user_name: str | None = None
+    first_seen_at: datetime
+    last_seen_at: datetime
     created_at: datetime

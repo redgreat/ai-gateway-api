@@ -22,21 +22,22 @@ class KeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     key_type: KeyType = KeyType.MODEL
     owner_type: OwnerType = OwnerType.SYSTEM
-    bound_system_id: str | None = Field(default=None, min_length=12, max_length=12)
     bound_staff_id: str | None = Field(default=None, min_length=12, max_length=12)
     expires_at: datetime | None = None
     rpm_override: int | None = Field(default=None, ge=1)
     tpm_override: int | None = Field(default=None, ge=1)
+    allowed_ips: list[str] | None = Field(default=None, max_length=50)
     remark: str | None = Field(default=None, max_length=500)
 
 
 class KeyUpdate(BaseModel):
+    # key_type 不在其列：类型签发后不可改（U01 口径）
     version: int
     name: str | None = Field(default=None, max_length=64)
-    bound_system_id: str | None = None
     expires_at: datetime | None = None
     rpm_override: int | None = Field(default=None, ge=1)
     tpm_override: int | None = Field(default=None, ge=1)
+    allowed_ips: list[str] | None = None
     remark: str | None = Field(default=None, max_length=500)
 
 
@@ -50,14 +51,11 @@ async def list_keys(
     size: int = Query(20, ge=1, le=200),
     keyword: str = "",
     key_type: str = "",
-    bound_system_id: str = "",
     status: str = "",
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("apikey:view")),
 ):
-    rows = await keys_service.list_keys(
-        conn, page=page, size=size, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
-    )
+    rows = await keys_service.list_keys(conn, page=page, size=size, keyword=keyword, key_type=key_type, status=status)
     return {"page": page, "size": size, "items": rows}
 
 
@@ -65,16 +63,11 @@ async def list_keys(
 async def count_keys(
     keyword: str = "",
     key_type: str = "",
-    bound_system_id: str = "",
     status: str = "",
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("apikey:view")),
 ):
-    return {
-        "total": await keys_service.count_keys(
-            conn, keyword=keyword, key_type=key_type, bound_system_id=bound_system_id, status=status
-        )
-    }
+    return {"total": await keys_service.count_keys(conn, keyword=keyword, key_type=key_type, status=status)}
 
 
 @router.post("", status_code=201, response_model=ApiKeyCreated)
@@ -95,6 +88,16 @@ async def create_key(
     )
     # plaintext 只在创建响应出现一次
     return result
+
+
+@router.get("/{key_id}/copy-config")
+async def copy_config(
+    key_id: str,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("apikey:view")),
+):
+    """复制配置片段：按 Key 类型/所属渲染 sys_settings 模板，Key 位置为占位符（明文仅签发时刻可见）。"""
+    return await keys_service.render_copy_config(conn, key_id)
 
 
 @router.get("/{key_id}", response_model=ApiKey)

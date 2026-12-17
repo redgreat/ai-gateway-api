@@ -85,7 +85,9 @@ class TestModuleStats:
             modules = await systems_repo.list_modules(conn, "crm")
             names = {m["module"] for m in modules}
             assert {"mod_0", "mod_1"} <= names
-            assert all(m["is_registered"] is False for m in modules)
+            # 使用人捕获（0016）：user_login=u1 应入 system_users
+            users = await systems_repo.list_users(conn, "crm")
+            assert any(u["login_name"] == "u1" for u in users)
         await pool.close()
 
 

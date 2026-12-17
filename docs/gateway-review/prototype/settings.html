@@ -24,10 +24,23 @@
       <tr><td>服务状态页</td><td>https://status.lunz.cn/ai-gateway</td><td>对外公告上游故障与计划维护</td></tr>
     </tbody></table></div></div></div>
 
+    <div class="ry-card"><div class="ry-card__head"><b>接入配置（复制配置片段）</b>
+      <button type="button" class="pcn-tag" data-pcn-tag="integration-snippet">02 占位符渲染</button>
+    </div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
+      <tr><td>内网 OpenAI 兼容端点</td><td>https://ai-gateway.lunz.cn/v1</td><td>integration.base_url.openai；模型类 Key 复制配置片段中的 base_url</td></tr>
+      <tr><td>对外客户端点</td><td>https://ai-gateway-open.lunz.cn/v1</td><td>integration.base_url.customer；客户 Key 片段的 base_url，域名/后缀可与内网不同</td></tr>
+      <tr><td>MCP 端点</td><td>https://ai-gateway.lunz.cn/mcp</td><td>integration.base_url.mcp；内部服务 Key 的 MCP 配置 JSON 使用（二期）</td></tr>
+      <tr><td>模型类片段模板</td><td>integration.snippet.model</td><td>含 base_url、Key、已发布模型清单与使用提示（应用 Key 附来源字段上报说明，个人 Key 不附）；占位符 {base_url} {key} {models}</td></tr>
+      <tr><td>MCP 片段模板</td><td>integration.snippet.mcp</td><td>MCP 配置 JSON + AI 全局提示词（引导 AI 主动使用 MCP 工具）；占位符 {base_url} {key}</td></tr>
+      <tr><td>客户片段模板</td><td>integration.snippet.customer</td><td>对外 base_url + Key + 简版调用说明（不含内部细节）；占位符 {base_url} {key}</td></tr>
+      <tr><td>Key 到期提醒天数</td><td>14 天</td><td>alert.key_expiry_days；有效期落在该天数内的启用中 Key 向预警对象推送提醒，同一 Key 每日去重</td></tr>
+      <tr><td>个人 Key 滥用占比阈值</td><td>30%</td><td>alert.personal_key_abuse_ratio；个人 Key 带系统字段调用占比近 7 天超该值时推送滥用预警</td></tr>
+    </tbody></table></div></div></div>
+
     <div class="ry-card"><div class="ry-card__head"><b>监控与告警</b></div><div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>参数</th><th>值</th><th>说明</th></tr></thead><tbody>
       <tr><td>指标端点</td><td>/metrics（Prometheus 格式）</td><td>供公司监控平台采集请求量、错误率、延迟与健康度</td></tr>
       <tr><td>渠道探测间隔</td><td>60 秒</td><td>健康度按近 60 分钟探测成功率计算，探测间隔见渠道详情</td></tr>
-      <tr><td>告警通知</td><td>企业微信群「AI 网关运维」</td><td>熔断、限额触发、关停、渠道异常等事件推送</td></tr>
+      <tr><td>告警通知</td><td>企业微信群机器人（预警对象维护）</td><td>接收对象在「预警对象」页维护；熔断、限额触发、关停、渠道异常、Key 到期、个人 Key 滥用等事件推送；发送记录见「预警日志」</td></tr>
       <tr><td>额度预警阈值</td><td>80%</td><td>对接系统与模型用量达到上限的该比例时提醒负责人</td></tr>
     </tbody></table></div></div></div>
 
@@ -75,7 +88,7 @@
 <script>
 window.PCN_PAGE = {
   id: 'GW-SETTINGS-02', scope: 'PC', ref: '《运行与部署》',
-  coverage: '平台级配置：对外地址、监控告警、日志保留、镜像与制品、时区与节假日、运行默认值。',
+  coverage: '平台级配置：对外地址、接入配置（复制配置片段的端点与模板、预警阈值）、监控告警、日志保留、镜像与制品、时区与节假日、运行默认值。',
   sections: [
     { title: '页面介绍', body: '本页只放整个网关共用、不属于某个模型、渠道、价格、路由或 Key 的配置。业务参数不在此维护，表中给出了去向。' },
     { title: '【卡片】各分区', body: '位置：每个分区卡片。作用与结果：查看当前值与说明；修改后统一保存。可用条件/权限：仅平台管理员可保存，其他角色只读。' },
@@ -83,6 +96,7 @@ window.PCN_PAGE = {
   ]
 };
 window.PCN_TAGS = {
-  'sys-scope': { title: '只放平台级', body: '凡是只属于某一模型、渠道、价格策略、路由规则或 API Key 的参数，都放在对应页面。系统设置只保留跨模块共用的地址、监控、保留期、制品与时间口径。' }
+  'sys-scope': { title: '只放平台级', body: '凡是只属于某一模型、渠道、价格策略、路由规则或 API Key 的参数，都放在对应页面。系统设置只保留跨模块共用的地址、监控、保留期、制品与时间口径。' },
+  'integration-snippet': { title: '接入配置片段', body: 'Key 列表「复制配置」与签发成功确认框的片段按这里的模板渲染：{base_url} 取对应端点、{key} 为 Key 明文（仅签发时刻）或占位符、{models} 为当前已发布模型别名清单。模板文案、格式、URL 全部可改，不用发版。' }
 };
 </script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/settings.js"></script><script src="../assets/js/page-notes.js"></script></html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预警规则 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　系统管理　/　预警规则</div><h1>预警规则</h1>
+  <p class="lead">定义「什么异常情况、达什么阈值、通知谁」：按指标×维度×窗口扫描调用日志，命中阈值且不在冷却期内时，向规则绑定的预警对象推送企业微信。Key 到期、个人 Key 滥用为系统内置预警，不在本页配置。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>预警规则</span></div>
+        <h1 class="ry-title">预警规则<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="rule-eval">01 评估机制</button>
+          <button type="button" class="pcn-tag" data-pcn-tag="rule-matrix">02 指标×维度兼容矩阵</button>
+          <button type="button" class="pcn-tag" data-pcn-tag="rule-cooldown">03 冷却与风暴抑制</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions">
+        <button type="button" class="ry-btn ry-btn--primary" id="rule-add" data-demo-roles="平台管理员">新增预警规则</button>
+        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
+      </div>
+    </div>
+
+    <div class="ry-card">
+      <div class="ry-card__head"><b>预警规则列表</b><span class="ry-hint">每分钟评估一轮；命中阈值且冷却期外即推送</span></div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>规则名称</th><th>预警指标</th><th>作用对象</th><th>条件</th><th>预警对象</th><th>状态</th><th>操作</th></tr></thead><tbody id="rule-rows"></tbody></table></div></div>
+    </div>
+
+    <dialog id="rule-dlg" aria-label="编辑预警规则" class="dlg--wide">
+      <div class="dlg-head"><div><h3 id="rule-dlg-title">新增预警规则</h3></div><button type="button" class="help" data-help data-help-text="指标决定统计口径与可选维度（兼容矩阵见页面标签 02）；窗口与阈值组成触发条件；率类指标要求窗口内样本量 ≥20 才评估，避免小样本抖动误报；预警对象多选且至少选一个，只有命规则的对象会收到推送。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="rule-form" class="dlg-grid">
+        <label>规则名称<input name="name" required placeholder="如：gpt-4o 上游超时告警"></label>
+        <label>预警指标<select name="metric" id="rule-metric">
+          <option value="LIMIT_HIT">限流命中次数</option>
+          <option value="COST_LIMIT_HIT">费用超限次数</option>
+          <option value="CIRCUIT_HIT">熔断命中次数</option>
+          <option value="UPSTREAM_ERROR_RATE">上游失败率（%）</option>
+          <option value="UPSTREAM_TIMEOUT_RATE">上游超时率（%）</option>
+          <option value="ALERT_RULE_HIT">用量告警触达次数</option>
+        </select></label>
+        <label>作用维度<select name="scope" id="rule-scope">
+          <option value="GLOBAL">全局</option><option value="ALIAS">模型</option><option value="CHANNEL">渠道</option><option value="SYSTEM">系统</option>
+        </select></label>
+        <label id="rule-target-wrap">作用对象<select name="target" id="rule-target"></select></label>
+        <label>统计窗口<select name="window"><option value="5">5 分钟</option><option value="10" selected>10 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select></label>
+        <label>阈值<input name="threshold" id="rule-threshold" required type="number" min="1" value="10"><span class="ry-hint" id="rule-threshold-unit">次</span></label>
+        <label>冷却时间（分钟）<input name="cooldown" type="number" min="5" max="1440" value="30"></label>
+        <label class="full">预警对象（多选，必选至少一个）<select name="senders" id="rule-senders" multiple size="3"></select></label>
+        <label>状态<select name="status"><option value="启用">启用</option><option value="停用">停用</option></select></label>
+        <label>备注<input name="remark" placeholder="可选"></label>
+        <div class="dlg-actions full"><button type="submit">保存</button></div>
+      </form>
+    </dialog>
+  </div></div></div>
+  <h2>规则说明</h2>
+  <div class="scroll"><table><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>评估机制</td><td>后台任务每分钟扫描一轮启用中的规则：按规则的统计窗口聚合调用日志，计算指标值与阈值比较；命中且不在冷却期内时向规则绑定的全部对象推送，并写入预警日志。事件到达预警的最长延迟约 1 分钟 + 日志落库延迟（秒级）。</td></tr>
+    <tr><td>指标口径</td><td>限流命中：流量/并发类限额拒绝（429）；费用超限：费用类限额拒绝；熔断命中：熔断器 open 导致的拒绝（429 MODEL_CIRCUIT_OPEN）；上游失败率：UPSTREAM_ERROR 占窗口内全部终态调用的比例；上游超时率：超时错误占同样的分母；用量告警触达：路由策略中 action=告警 的规则命中次数（此类调用放行不拒绝）。</td></tr>
+    <tr><td>指标×维度兼容</td><td>次数类指标（限流/费用/熔断/用量告警触达）的对象维度没有「渠道」——拒绝发生在选中上游之前，日志没有渠道身份；率类指标四种维度均可——失败与超时发生在具体上游，渠道身份明确。表单按指标联动禁用不兼容维度。</td></tr>
+    <tr><td>率类指标防抖动</td><td>上游失败率/超时率要求窗口内样本量 ≥20 才参与评估：窗口内只有 3 个调用挂了 2 个不算故障。样本不足时本轮跳过，不产生预警。</td></tr>
+    <tr><td>冷却与风暴抑制</td><td>同一规则命中后进入冷却期（默认 30 分钟，5–1440 可配），冷却期内持续命中不重复推送——避免故障期间每分钟一条刷屏。冷却结束仍命中则再发一条，形成「持续故障的心跳」效果。</td></tr>
+    <tr><td>与路由策略告警动作的分工</td><td>路由策略里 action=告警 的规则管「单对象用量触线」的细粒度提醒（计数放行）；本页规则管「面级健康度」的聚合监控（错误率/熔断/命中频次）。告警动作的命中次数可通过「用量告警触达」指标纳入推送。</td></tr>
+    <tr><td>内置预警</td><td>Key 到期提醒（14 天）、个人 Key 滥用占比预警为系统内置任务，面向全部启用对象推送，不在本页配置；阈值仍在系统设置维护。</td></tr>
+  </tbody></table></div>
+  <p><a href="alert-senders.html">预警对象 →</a>　<a href="alert-logs.html">预警日志 →</a>　<a href="settings.html">系统设置 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-ALERT-02', scope: 'PC', ref: '《API 与模型权限分配 · 预警体系》',
+  coverage: '预警规则的维护：指标（限流/费用/熔断/上游失败率/超时率/用量告警触达）、作用维度与对象（全局/模型/渠道/系统联动）、统计窗口与阈值、冷却时间、预警对象多选、启停。',
+  sections: [
+    { title: '页面介绍', body: '预警规则回答「什么情况算异常、异常了通知谁」。规则按分钟轮询评估，命中即向绑定对象推送企业微信。本页只配规则；发给谁的对象配置在「预警对象」页，历史发送在「预警日志」页。' },
+    { title: '字段要求', body: '名称、指标、维度、窗口、阈值、预警对象必填；渠道/系统之外的对象维度按指标联动禁用；率类指标阈值填百分数（如 20 表示 20%），次数类填整数；冷却 5–1440 分钟。' },
+    { title: '角色与权限', body: '平台管理员可新增、编辑、停用规则；其他角色只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不真实评估与推送。' }
+  ]
+};
+window.PCN_TAGS = {
+  'rule-eval': { title: '评估机制', body: '后台任务每分钟评估一轮：窗口聚合调用日志 → 指标值 vs 阈值 → 冷却检查 → 推送绑定对象 → 写预警日志。最长延迟约 1 分钟。无热路径负担（不占用调用链路）。' },
+  'rule-matrix': { title: '指标×维度兼容矩阵', body: '次数类指标（限流/费用/熔断/用量告警触达）：全局/模型/系统（无渠道——拒绝发生在选中上游之前，日志没有渠道身份）；率类指标（上游失败率/超时率）：全局/模型/渠道/系统均可（失败与超时发生在具体上游，渠道身份明确）。' },
+  'rule-cooldown': { title: '冷却与风暴抑制', body: '命中即冷却（默认 30 分钟），冷却期重复命中不重复发。冷却结束仍命中再发一条——故障持续时形成间隔心跳而非刷屏。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/alert-rules.js"></script><script src="../assets/js/page-notes.js"></script></html>

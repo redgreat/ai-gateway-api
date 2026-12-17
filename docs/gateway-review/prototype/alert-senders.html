@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预警对象 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　系统管理　/　预警对象</div><h1>预警对象</h1>
+  <p class="lead">维护网关预警的接收对象：企业微信群机器人。Key 到期提醒、个人 Key 滥用占比预警等事件向全部启用的对象推送；每次发送记录见「监控与审计 · 预警日志」。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>系统管理</span><i>›</i><span>预警对象</span></div>
+        <h1 class="ry-title">预警对象<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="alert-channel">01 预警渠道</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions">
+        <button type="button" class="ry-btn ry-btn--primary" id="sender-add" data-demo-roles="平台管理员">新增预警对象</button>
+        <button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button>
+      </div>
+    </div>
+
+    <div class="ry-card">
+      <div class="ry-card__head"><b>预警对象列表</b></div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称</th><th>渠道类型</th><th>渠道目标</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody id="sender-rows"></tbody></table></div></div>
+    </div>
+
+    <dialog id="sender-dlg" aria-label="编辑预警对象">
+      <div class="dlg-head"><div><h3 id="sender-dlg-title">新增预警对象</h3></div><button type="button" class="help" data-help data-help-text="名称用于识别接收方；渠道类型一期仅企业微信群机器人；群 webhook key 是企业微信群机器人地址 key= 后的串（也可粘贴完整 webhook 地址，保存时自动提取 key）。保存后可点「测试发送」立即验证群是否收到。">操作说明</button><button type="button" class="key-secondary" onclick="this.closest('dialog').close()">关闭</button></div>
+      <form id="sender-form" class="dlg-grid">
+        <label>名称<input name="name" required placeholder="如：网关运维群"></label>
+        <label>渠道类型<select name="channel"><option value="WECOM_GROUP">企业微信群机器人</option></select></label>
+        <label class="full">群 webhook key<input name="target" required placeholder="如：693a91f6-7xxx-4xxx-8xxx-xxxxxxxxxxxx，或完整 webhook 地址"></label>
+        <label>状态<select name="status"><option value="启用">启用</option><option value="停用">停用</option></select></label>
+        <label>备注<input name="remark" placeholder="可选"></label>
+        <div class="dlg-actions full"><button type="submit">保存</button></div>
+      </form>
+    </dialog>
+  </div></div></div>
+  <h2>预警规则</h2>
+  <div class="scroll"><table><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>发送范围</td><td>每类预警事件向全部「启用」状态的对象推送；停用的对象不接收但保留配置。</td></tr>
+    <tr><td>预警事件</td><td>Key 到期提醒（到期前 14 天，天数系统设置可配，同一 Key 每日去重）；个人 Key 滥用占比预警（带系统字段上报的调用占比近 7 天超阈值，阈值系统设置可配）。后续接入熔断、渠道异常等运行事件。</td></tr>
+    <tr><td>发送记录</td><td>每次发送（含失败）都写入「预警日志」，含发送人快照、预警类型、文本、状态与响应，便于排查未收到的原因。</td></tr>
+    <tr><td>测试发送</td><td>每行「测试发送」立即推送一条测试文本到该对象，用于配置后验证，测试记录同样入日志（类型标注「测试」）。</td></tr>
+  </tbody></table></div>
+  <p><a href="alert-logs.html">查看预警日志 →</a>　<a href="settings.html">系统设置 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-ALERT-01', scope: 'PC', ref: '《API 与模型权限分配 · 预警体系》',
+  coverage: '预警接收对象的维护：名称、渠道类型（一期仅企业微信群机器人）、群 webhook key、启用状态、备注；支持测试发送。',
+  sections: [
+    { title: '页面介绍', body: '预警对象回答「预警发给谁」。Key 到期、个人 Key 滥用等事件向全部启用对象推送企业微信文本。发送成败记录进预警日志，本页只看配置，历史在预警日志页。' },
+    { title: '字段要求', body: '名称、渠道类型、群 webhook key 必填。webhook key 可只填 key 串或粘贴完整地址。停用对象不接收推送但保留配置。' },
+    { title: '角色与权限', body: '平台管理员可新增、编辑、停用与测试发送；其他角色只读。' },
+    { title: '原型边界', body: '示例数据；保存只写入当前浏览器会话，不真正推送企业微信。' }
+  ]
+};
+window.PCN_TAGS = {
+  'alert-channel': { title: '预警渠道', body: '一期仅企业微信群机器人：在群里添加机器人后复制 webhook 地址。后续按需扩展钉钉、邮件等渠道，渠道类型字段预留。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/alert-senders.js"></script><script src="../assets/js/page-notes.js"></script></html>

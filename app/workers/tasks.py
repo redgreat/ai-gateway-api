@@ -40,3 +40,31 @@ def register(app: Any) -> None:
 
         result = await run_module_stats()
         logger.info("aggregate_modules 完成：%s", result)
+
+    @app.periodic(cron="23 9 * * *")
+    @app.task(name="scan_key_expiry", queue="default")
+    async def scan_key_expiry(timestamp: int) -> None:
+        """每日上午扫描临期 ACTIVE Key，企业微信群预警（同 Key 每日去重）。"""
+        from app.workers.alerts import run_key_expiry_scan
+
+        result = await run_key_expiry_scan()
+        logger.info("scan_key_expiry 完成：%s", result)
+
+    @app.periodic(cron="* * * * *")
+    @app.task(name="evaluate_alert_rules", queue="default")
+    async def evaluate_alert_rules(timestamp: int) -> None:
+        """每分钟评估预警规则：窗口扫描调用日志，命中且冷却期外推送绑定对象。"""
+        from app.workers.alerts import run_evaluate_rules
+
+        result = await run_evaluate_rules()
+        if result.get("triggered"):
+            logger.info("evaluate_alert_rules 完成：%s", result)
+
+    @app.periodic(cron="41 9 * * *")
+    @app.task(name="scan_personal_key_abuse", queue="default")
+    async def scan_personal_key_abuse(timestamp: int) -> None:
+        """每日统计个人 Key 滥用占比（近 7 天携带系统字段），超阈值预警。"""
+        from app.workers.alerts import run_personal_key_abuse_scan
+
+        result = await run_personal_key_abuse_scan()
+        logger.info("scan_personal_key_abuse 完成：%s", result)

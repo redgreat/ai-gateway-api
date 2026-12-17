@@ -32,6 +32,7 @@ class SnapshotStore:
         self._kills: dict[str, dict[str, Any]] = {}  # target_key -> row
         self._systems: dict[str, dict[str, Any]] = {}  # system_code -> row
         self._keys_by_hash: dict[str, dict[str, Any]] = {}
+        self._staff_by_id: dict[str, dict[str, Any]] = {}
         self._price_policies: dict[str, dict[str, Any]] = {}  # policy_id -> row（仅已发布）
         self._price_versions: dict[str, dict[str, Any]] = {}  # version_id -> row
         self._settings: dict[str, Any] = {}
@@ -68,6 +69,7 @@ class SnapshotStore:
         self._kills = kills
         self._systems = {row["system_code"]: dict(row) for row in rows.get("integrated_systems", [])}
         self._keys_by_hash = {row["key_hash"]: dict(row) for row in rows.get("api_keys", [])}
+        self._staff_by_id = {row["id"]: dict(row) for row in rows.get("staff", [])}
         self._price_policies = {row["id"]: dict(row) for row in rows.get("price_policies", [])}
         self._price_versions = {row["id"]: dict(row) for row in rows.get("price_policy_versions", [])}
         self._settings = {row["setting_key"]: row["setting_value"] for row in rows.get("sys_settings", [])}
@@ -95,6 +97,11 @@ class SnapshotStore:
 
     def system(self, system_code: str) -> dict[str, Any] | None:
         return self._systems.get(system_code)
+
+    def staff(self, staff_id: str | None) -> dict[str, Any] | None:
+        if not staff_id:
+            return None
+        return self._staff_by_id.get(staff_id)
 
     def kill_match(self, lookup: dict[str, str]) -> dict[str, Any] | None:
         """lookup: {layer: target_key}；命中任一生效中（未过期）关停返回该行。"""

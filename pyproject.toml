@@ -90,6 +90,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "app/repositories/**" = ["S608", "E501"]
 "app/services/**" = ["S608"]
 "app/workers/partitions.py" = ["S608", "E501", "UP031"]
+"app/workers/alerts.py" = ["S608"]
 "app/workers/probe.py" = ["E501"]
 "app/gateway/ratelimit.py" = ["S105"]
 

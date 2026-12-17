@@ -1,22 +1,25 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>业务系统调用包 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><header><b>企业 AI 网关</b><span>产品需求与原型</span><a class="back-home" href="../index.html">← 返回评审首页</a><small>V0.9　·　评审稿</small></header><div class="layout"><nav aria-label="页面树"><details open><summary>产品文档</summary><a  href="../index.html">评审首页</a><a  href="../docs/requirements.html">需求条目</a><a  href="../docs/flows.html">业务流程图</a></details><details open><summary>评审依据</summary><a  href="accept.html">权限与验收</a><a  href="req0.html">产品范围</a><a  href="req1.html">模型接入</a><a aria-current="page" href="req2.html">身份与用量</a><a  href="req3.html">定价与成本</a><a  href="req4.html">工具与技能</a><a href="skills-research.html">技能收费调研</a><a  href="req5.html">知识库与智能体</a><a  href="req6.html">运行与部署</a><a  href="req8.html">客户门户与用量统计</a><a  href="req7.html">分期验收</a></details><a href="../docs/design.html">后台 UI 设计规范</a></nav><main>
 <div class="crumb">AI 网关　/　业务系统调用包</div><h1>业务系统调用包与来源字段</h1>
-<p>本页定义业务系统通过 Python 包或 Java jar 调用网关时，必须上传的来源字段、校验规则和日志要求。范围仅限这两类 SDK；HTTP 直连与其他语言不在本规范内，仍按 API Key 计量，不做来源字段校验。</p>
+<p>本页定义调用网关时的来源字段、校验规则和日志要求。校验按 <b>Key 类型</b>分野而非接入路径：应用 Key（模型类、签发给对接系统）无论走 SDK 还是 HTTP 直连都按系统契约强制校验；个人 Key 与外部客户 Key 一律不校验（传了仅留痕不采信）；内部服务 Key 禁止调用模型（仅用于二期 MCP 接入），调用返回 403。Python 包（pip 包名 ai-gateway-sdk）与 Java jar 共用同一套 Header 协议，行为一致。</p>
 <dl>
 <dt>目标</dt>
-<dd>让每次模型调用按上报的「系统 → 模块 → 使用人」归集费用和限额。来源字段由调用方上传，不在 Key 上指定记到谁。上报了已登记系统时，按该系统契约校验。</dd>
+<dd>让每次模型调用按上报的「系统 → 模块 → 使用人」归集费用和限额。来源字段由调用方上传，不在 Key 上指定记到谁。应用 Key 调用时按该系统在「系统对接」登记的契约校验；人员维度限额按登录名全局合并计数（同一登录名在任何系统上报、或持个人 Key 调用，命中同一个计数器）。</dd>
 <dt>范围</dt>
 <dd>Python 包（pip 包名 ai-gateway-sdk）与 Java jar（Maven 坐标 com.lunz:ai-gateway-sdk）。两者共用同一套 Header 协议，行为一致。</dd>
 </dl>
 
 <h2>一、来源字段</h2>
 <div class="scroll"><table><thead><tr><th>字段</th><th>Header</th><th>必填条件</th><th>格式与来源</th><th>说明</th></tr></thead><tbody>
-<tr><td>系统</td><td>X-GW-System</td><td>调用带了系统编码时必填且须已登记</td><td>系统编码，须为「系统对接」中已登记且启用的编码，如 crm</td><td>按这次上报的编码归集，不要求与 Key 预先绑定</td></tr>
-<tr><td>模块</td><td>X-GW-Module</td><td>上报的系统契约勾选「模块」时必填（默认勾选）</td><td>1–64 位，小写字母、数字、下划线、点、连字符；由各系统自行命名</td><td>未登记模块不拒绝，记录并在系统详情中标记「未登记」</td></tr>
-<tr><td>使用人</td><td>X-GW-User</td><td>上报的系统契约勾选「使用人」时必填（默认勾选）</td><td>公司用户中心登录名，1–64 位</td><td>只校验格式，不校验是否存在、是否在职。费用按上报的登录名归集</td></tr>
-<tr><td>调用追踪</td><td>X-GW-Trace-Id</td><td>建议上传</td><td>1–64 位字符串；未上传时 SDK 生成 UUID</td><td>用于关联模型调用日志、审计与重试去重</td></tr>
-<tr><td>附件清单</td><td>X-GW-Attachments</td><td>可选</td><td>JSON 数组，最多 20 项，每项含 name、type、size、ref；整个 Header 不超过 4 KB</td><td>只传元数据，附件内容不经过 Header，也不写入日志</td></tr>
+<tr><td>系统</td><td>X-GW-System</td><td><b>永远必传</b>（应用 Key）</td><td>系统编码，须为「系统对接」中已登记且启用的编码，如 crm</td><td>按这次上报的编码归集，不要求与 Key 预先绑定；不进契约字典，不可取消</td></tr>
+<tr><td>SDK 版本</td><td>X-GW-Sdk-Version</td><td><b>永远必传</b>（应用 Key）</td><td>语义化版本号，SDK 自动携带，如 0.1.0</td><td>不进契约字典。系统声明最低版本且上报低于该版本时返回 426；未上报按缺必传字段 400 拒绝</td></tr>
+<tr><td>模块</td><td>X-GW-Module</td><td>系统契约勾选「模块」时必填（默认勾选）</td><td>1–64 位，字母数字开头，可含 . _ -；由各系统自行命名</td><td>不要求预先登记：首次上报自动捕获进模块表，维护路由策略时可直接下拉选择，首次出现 7 天内标记「新」</td></tr>
+<tr><td>使用人登录账号</td><td>X-GW-User</td><td>系统契约勾选「使用人登录账号」时必填（默认勾选）</td><td>公司用户中心登录名，只验非空与长度（≤100，对齐用户中心 VARCHAR(100)），不验格式</td><td>登录名<b>大小写不敏感</b>，网关统一按小写归一后记录与计数——同一登录名的大小写变体算同一人，不能借此绕过限额。不校验是否存在、是否在职</td></tr>
+<tr><td>使用人姓名</td><td>X-GW-User-Name</td><td>系统契约勾选「使用人姓名」时必填</td><td>中文姓名等含非 ASCII 字符时须百分号编码（HTTP 头仅允许 ASCII，SDK 自动编码，网关解码）；只验非空与长度（≤100）</td><td>展示用，与登录账号配套；同一登录名多次上报不同姓名时取最新值覆盖</td></tr>
+<tr><td>调用追踪</td><td>X-GW-Trace-Id</td><td>系统契约勾选「链路追踪 ID」时必填；否则建议上传</td><td>1–64 位字符串；未上传时 SDK 生成 UUID；格式不符静默丢弃不拒绝调用</td><td>用于关联模型调用日志、审计与重试去重</td></tr>
+<tr><td>附件清单</td><td>X-GW-Attachments</td><td>可选</td><td>JSON 数组，最多 20 项，每项含 name、type、size、ref；整个 Header 不超过 4 KB</td><td>只传元数据，附件内容不经过 Header，也不写入日志正文</td></tr>
 <tr><td>扩展字段</td><td>X-GW-Ext-&lt;名&gt;</td><td>可选</td><td>最多 16 项，名称 1–32 位，值不超过 256 字符</td><td>全量入调用日志，供各系统自行统计</td></tr>
 </tbody></table></div>
+<p>契约字段（模块 / 使用人登录账号 / 使用人姓名 / 链路追踪 ID）在「系统对接」按系统配置，选项来源于字典 <code>source_field</code>，多选维护；系统与 SDK 版本永远必传、不进字典。模块与使用人<b>无需任何人工登记动作</b>：调用日志落库时同事务自动捕获去重（秒级可见），后台周期任务兜底重扫。</p>
 
 <h3>承载方式与 OpenAI 兼容协议适配</h3>
 <p>来源字段统一用 Header 承载。调研结论如下：</p>
@@ -30,38 +33,51 @@
 <tr><td>流式与重试</td><td>流式响应不影响 Header；重试沿用同一 X-GW-Trace-Id，网关按 trace_id 去重。SDK 默认不重试（max_retries=0）：429 限流窗口为分钟/日/月，秒级退避重试不可能成功且每次重试消耗额度；调用方显式开启需谨慎。</td><td>本规范决定</td></tr>
 </tbody></table></div>
 
-<h2>二、按上报字段校验</h2>
-<div class="scroll"><table><thead><tr><th>这次调用</th><th>Key 上要不要填</th><th>来源字段</th><th>校验结果</th></tr></thead><tbody>
-<tr><td>上报了已登记系统</td><td>不用。Key 不填归属</td><td>系统编码必有；模块、使用人按该系统的接入契约决定是否必传（默认都必传）</td><td>缺契约要求的字段：400 SOURCE_FIELD_REQUIRED，不调用上游，不计费。费用按这次上报的字段归集</td></tr>
-<tr><td>没有上报系统编码</td><td>不用</td><td>不强制；上传则记录</td><td>未传字段记为「未传」。费用只按实际上报的字段归集</td></tr>
+<h2>二、按 Key 类型分野校验</h2>
+<div class="scroll"><table><thead><tr><th>Key 类型</th><th>来源字段校验</th><th>归属与限额</th></tr></thead><tbody>
+<tr><td>应用 Key（模型类，签发给对接系统）</td><td><b>强制</b>：系统编码与 SDK 版本永远必传；模块、使用人登录账号、使用人姓名、链路追踪按上报系统的契约多选补验。缺必传字段：400 SOURCE_FIELD_REQUIRED，不调用上游，不计费</td><td>费用与限额按当次上报的系统、模块、使用人归集</td></tr>
+<tr><td>个人 Key（绑定员工）</td><td><b>不校验</b>：即使上报了已登记系统编码也不按契约要求字段；传了的字段仅原样留痕、不采信</td><td>归属一律强制记到绑定员工的登录名（覆盖上报值），与对接系统上报的同一登录名合并计数——人员维度的限额对「这个人和他的个人 Key」统一生效</td></tr>
+<tr><td>内部服务 Key</td><td colspan="2"><b>禁止调用模型</b>：无论携带什么字段都返回 403 KEY_TYPE_FORBIDDEN；仅用于二期 MCP/内部服务接入</td></tr>
+<tr><td>外部客户 Key</td><td>不校验（同个人 Key 口径）</td><td>费用按客户归集，来源字段仅留痕</td></tr>
 </tbody></table></div>
-<p>职责分工：系统的接入契约在「系统对接」登记。Key 在「API Key 管理」签发，不填归属，不写费用记在谁。调用上报了哪个系统、模块、使用人，费用就归到哪里。费用额度在「路由策略」。</p>
+<p>职责分工：系统的接入契约在「系统对接」登记（必传字段按字典多选）。Key 在「API Key 管理」签发，不绑定系统、不写费用记在谁。调用上报了哪个系统、模块、使用人，费用就归到哪里。费用额度在「路由策略」。契约校验只拦「字段缺失/超长」，不拦截未出现过的模块或使用人——新值自动捕获入表，首见 7 天内在系统详情标记「新」供管理员审视。</p>
+<p>长度口径：登录账号与姓名上限 100 字符（对齐用户中心 VARCHAR(100)）；超长拒绝且错误信息写明真实原因（哪个字段、实际长度、上限），不做静默截断。</p>
 
 <h2>三、SDK 行为</h2>
 <div class="scroll"><table><thead><tr><th>事项</th><th>Python 包</th><th>Java jar</th></tr></thead><tbody>
 <tr><td>运行环境</td><td>Python 3.9 及以上</td><td>Java 8 及以上</td></tr>
-<tr><td>初始化</td><td>Client(base_url, api_key, system, module, user)</td><td>GatewayClient.builder().baseUrl().apiKey().system().build()</td></tr>
+<tr><td>初始化</td><td>Client(base_url, api_key, system, module, user, user_name)</td><td>GatewayClient.builder().baseUrl().apiKey().system().userName(..).build()</td></tr>
 <tr><td>按次设置模块与人员</td><td>with client.scope(module=..., user=...): 内的调用生效</td><td>try (Scope s = client.scope().module(..).user(..).open()) 内的调用生效</td></tr>
 <tr><td>异步与线程</td><td>上下文随 contextvars 传递</td><td>上下文随 ThreadLocal 传递；提供包装线程池的工具方法</td></tr>
-<tr><td>本地校验</td><td>仅校验格式，不判断是否绑定；缺字段时本地抛出异常并提示</td><td>同左</td></tr>
+<tr><td>本地校验</td><td>登录账号/姓名只验非空与长度（≤100），不验格式；缺字段时本地抛出异常并提示；姓名等非 ASCII 值自动百分号编码进 Header</td><td>同左</td></tr>
 <tr><td>重试</td><td>同一 trace_id 的重试视为同一次调用，网关去重；SDK 默认 max_retries=0 不自动重试，调用方显式开启</td><td>同左</td></tr>
+<tr><td>版本上报</td><td colspan="2">SDK 每次请求自动携带 X-GW-Sdk-Version（自身版本号），业务无需感知</td></tr>
 <tr><td>错误处理</td><td>抛出 GatewayError，携带 code 与 message</td><td>抛出 GatewayException，携带 code 与 message</td></tr>
 <tr><td>附件</td><td>attachments 参数传元数据列表；内容由业务自行保存</td><td>同左，类型为 Attachment 列表</td></tr>
 </tbody></table></div>
 
 <h2>四、错误码</h2>
 <div class="scroll"><table><thead><tr><th>HTTP</th><th>错误码</th><th>含义与处理</th></tr></thead><tbody>
-<tr><td>400</td><td>SOURCE_FIELD_REQUIRED</td><td>绑定系统的 Key 缺少系统编码，或缺少该系统契约要求的模块、使用人。SDK 应补齐后重试，不应直接重试原请求。</td></tr>
+<tr><td>400</td><td>SOURCE_FIELD_REQUIRED</td><td>应用 Key 缺少必传来源字段：系统编码、SDK 版本，或该系统契约勾选的模块/使用人登录账号/使用人姓名/链路追踪；含字段超长（错误信息写明字段、实际长度与上限）。SDK 应补齐后重试，不应直接重试原请求。</td></tr>
 <tr><td>400</td><td>SOURCE_FORMAT_INVALID</td><td>字段格式不合法，如模块含空格、附件超限。</td></tr>
-<tr><td>403</td><td>SOURCE_SYSTEM_MISMATCH</td><td>上传的系统与 Key 绑定的系统不一致，或系统未登记、已停用。</td></tr>
-<tr><td>426</td><td>SDK_VERSION_TOO_OLD</td><td>SDK 低于系统要求的最低版本，需升级。</td></tr>
+<tr><td>403</td><td>KEY_TYPE_FORBIDDEN</td><td>内部服务 Key 调用模型接口。内部服务 Key 仅用于二期 MCP/内部服务接入，应换用模型类 Key。</td></tr>
+<tr><td>403</td><td>FORBIDDEN</td><td>系统编码未登记或已停用。</td></tr>
+<tr><td>426</td><td>SDK_VERSION_TOO_OLD</td><td>上报的 SDK 版本低于系统声明的最低版本，需升级。（未上报版本号按缺必传字段 400 处理，不走本错误。）</td></tr>
 </tbody></table></div>
+<p>Key 不绑定系统后，不再存在「上报系统与 Key 绑定系统不一致」的错误（原 SOURCE_SYSTEM_MISMATCH 废止）。</p>
 
 <h2>五、日志与隐私</h2>
 <ul>
-<li>每次调用记录系统、模块、使用人、trace_id、附件元数据和扩展字段；这些字段与费用明细、模型调用日志、审计日志一致。</li>
-<li>附件内容、提示词正文、密钥明文不入日志；使用人只记登录名，不记姓名与联系方式。</li>
+<li>每次调用记录系统、模块、使用人（登录账号与姓名）、trace_id、附件元数据和扩展字段；这些字段与费用明细、模型调用日志、审计日志一致。</li>
+<li>附件内容、提示词正文、密钥明文不入日志；使用人姓名仅用于展示，身份归集与限额一律以登录账号为准。</li>
 <li>未传字段记为「未传」，不以空值冒充有效归属。</li>
+</ul>
+<h3>多模态附件链路（data URI 透传 + 异步归档）</h3>
+<ul>
+<li>多模态消息内联的 data URI（图片/音频等）<b>原样透传上游</b>，网关转发前不做任何 OSS 等待——上传不阻断模型调用。</li>
+<li>网关对 data URI 做纯内存处理：计算内容摘要、按摘要确定性生成 OSS 对象键，元数据（对象键、大小、类型、摘要）随调用日志落库；数据库只存对象键，不存签名 URL。</li>
+<li>实际归档由异步上传管道完成：<b>Redis 暂存</b>附件内容 + 后台任务上传 OSS，进程崩溃后重放不丢；同内容重复上传幂等跳过，失败按退避重试并计数告警。</li>
+<li>对象键由内容摘要决定，日志可先落库、上传后完成，引用天然一致；周期任务校验日志引用的对象存在性，缺失标记待核对。</li>
 </ul>
 
 <h2>六、交付与版本</h2>
@@ -73,10 +89,16 @@
 
 <h2>七、验收要点</h2>
 <ul>
-<li>上报系统编码为 crm、且 crm 契约要求模块时，不传模块的调用被拒绝，不产生上游用量与费用。将该系统契约改为不要求使用人后，不传使用人的调用通过并记为「未传」。</li>
+<li>应用 Key 不带 X-GW-Sdk-Version 的调用被 400 拒绝（SDK 版本永远必传）；上报系统编码为 crm、且 crm 契约勾选模块时，不传模块的调用被 400 拒绝，不产生上游用量与费用。将该系统契约取消勾选使用人后，不传使用人的调用通过并记为「未传」。</li>
+<li>契约勾选「使用人姓名」后，缺 X-GW-User-Name 的调用被 400 拒绝；中文姓名经 SDK 百分号编码上报，网关解码后正确入日志与系统详情的使用人列表。</li>
+<li>登录账号超长（&gt;100 字符）被 400 拒绝，错误信息写明字段、实际长度与上限；登录账号不做格式校验（任意非空字符可过）。</li>
+<li>同一登录名的大小写变体（如 ZR00000001 与 zr00000001）在模块/使用人列表与限额计数中算同一人。</li>
 <li>同一把 Key 上报 X-GW-System=crm 与 X-GW-System=workbuddy 都可以调用，费用分别归到当次上报的系统。Key 页没有「归属」和「费用记在」。</li>
-<li>不传任何来源字段时，未传项记为「未传」，不在 Key 上找一个默认归属。</li>
-<li>新模块首次上报时调用成功，模块列表出现「未登记」标记，登记后标记更新。</li>
+<li>新模块、新使用人首次上报即调用成功，<b>秒级</b>出现在系统详情的模块/使用人列表并标记「新」，维护路由策略时可直接下拉选择，无需任何人工登记动作。</li>
+<li>个人 Key 不传任何来源字段可正常调用；即使谎称他人登录名，归属仍记到绑定员工，且谎报的登录名不出现在使用人列表。</li>
+<li>内部服务 Key 调用模型接口返回 403 KEY_TYPE_FORBIDDEN。</li>
+<li>人员维度限额全局合并：给某登录名配置每分钟限额后，该登录名在对接系统被上报的调用与其本人个人 Key 的调用共享同一计数器，合并超限返回 429。</li>
+<li>多模态 data URI 调用的响应耗时不受 OSS 上传影响（透传）；日志中附件元数据的对象键在上传完成后可在 OSS 查到对应内容；网关进程重启后 Redis 暂存的待上传附件不丢。</li>
 <li>同一 trace_id 的两次重试只计费一次；附件内容不出现在日志中。</li>
 <li>Python 与 Java 在相同参数下写入的日志字段一致。</li>
 </ul>

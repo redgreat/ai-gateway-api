@@ -17,10 +17,17 @@ from lunz.core import new_uuid7
 from app.crypto import hash_api_key
 from app.domain.enums import Endpoint
 from app.domain.rules import kill_lookup_keys, rate_limit_lookup_keys
-from app.errors import InvalidApiKey, Killed, ModelNotPublished, NoAvailableUpstream, RateLimitUnavailable
+from app.errors import (
+    InvalidApiKey,
+    KeyTypeForbidden,
+    Killed,
+    ModelNotPublished,
+    NoAvailableUpstream,
+    RateLimitUnavailable,
+)
 from app.gateway import executor
 from app.gateway.breaker import CircuitBreaker
-from app.gateway.key_auth import KeyIdentity, authenticate_key, check_system_binding
+from app.gateway.key_auth import KeyIdentity, authenticate_key
 from app.gateway.ratelimit import RateLimiter
 from app.gateway.selector import compile_candidates, weighted_pick
 from app.gateway.sink import LogSink
@@ -91,6 +98,9 @@ class CallContext:
     final_channel_model_id: str | None = None
     final_upstream_model: str | None = None
     attachments: list[dict[str, Any]] = field(default_factory=list)
+    ext_fields: dict[str, str] | None = None  # X-GW-Ext-* 扩展字段（留痕日志 ext 列）
+    alert_hits: list[dict[str, Any]] = field(default_factory=list)  # ALERT 动作限额命中（放行但落标）
+    reported_system: str | None = None  # 个人 Key 滥用打标用：覆写前上报的原始 system
     # 本次请求命中的限流规则（请求级状态，必须挂 ctx——pipeline 是单例，挂实例会被并发请求互相污染）
     limit_rules: list[dict[str, Any]] = field(default_factory=list)
     is_retry: bool = False
@@ -134,12 +144,17 @@ class GatewayPipeline:
         source: SourceFields,
         alias: str,
         endpoint: Endpoint,
+        client_ip: str | None = None,
     ) -> tuple[KeyIdentity, dict[str, Any]]:
         if not authorization or not authorization.lower().startswith("bearer "):
             raise InvalidApiKey()
         plaintext = authorization[7:].strip()
-        identity = authenticate_key(self.snapshot, plaintext, pepper=self.pepper)
-        check_system_binding(identity, source.system_code)
+        identity = authenticate_key(self.snapshot, plaintext, pepper=self.pepper, client_ip=client_ip)
+        if identity.key_type == "INTERNAL_SERVICE":
+            # 内部服务 Key 为二期 MCP 专用，禁止调用模型
+            raise KeyTypeForbidden("内部服务 Key 不允许调用模型（仅用于内部服务/MCP 接入）")
+        if identity.owner_type == "PERSONAL":
+            self.apply_personal_source(source, identity)
 
         # 系统状态与 SDK 版本契约在路由层已查快照校验；此处查别名
         alias_row = self.snapshot.alias(alias)
@@ -157,6 +172,18 @@ class GatewayPipeline:
         if kill_hit is not None:
             raise Killed(str(kill_hit.get("reason") or ""), layer=str(kill_hit.get("hit_layer") or ""))
         return identity, alias_row
+
+    def apply_personal_source(self, source: SourceFields, identity: KeyIdentity) -> None:
+        """个人 Key：上报来源字段仅留痕不采信，归属一律覆写为绑定员工（req2-U07）。
+
+        user_login 采用员工工号（= UCS 登录名）——与对接系统上报的同一登录名合并计数，
+        实现路由策略 USER 层「人」的全局限额。滥用打标由调用方按 ctx.reported_system 判定。
+        """
+        staff = self.snapshot.staff(identity.bound_staff_id)
+        if staff is not None:
+            # 与提取层同口径：登录名统一小写（工号大写存储，归一后与系统上报同键合并计数）
+            source.user_login = staff["zr_employee_no"].lower()
+            source.user_name = staff["name"]
 
     async def check_limits(self, ctx: CallContext, *, est_tokens: int = 0) -> None:
         """限额判定：快照规则 + Key 级 rpm/tpm_override 覆盖（req6）。
@@ -191,7 +218,7 @@ class GatewayPipeline:
 
         try:
             if alert_rules:
-                await self._check_alert_rules(alert_rules)
+                await self._check_alert_rules(ctx, alert_rules)
             allowed, hit = await self.limiter.check_and_consume(rules)
             if not allowed and hit is not None:
                 _raise(hit)
@@ -209,13 +236,29 @@ class GatewayPipeline:
             raise RateLimitUnavailable() from exc
         ctx.limit_rules = rules
 
-    async def _check_alert_rules(self, rules: list[dict[str, Any]]) -> None:
-        """ALERT 规则：计数照记（用量展示/试算需要），超限只记告警日志不拒绝。"""
+    async def _check_alert_rules(self, ctx: CallContext, rules: list[dict[str, Any]]) -> None:
+        """ALERT 规则：计数照记（用量展示/试算需要），超限只记告警日志不拒绝。
+
+        命中详情记入 ctx.alert_hits → 日志 ext.limit_alert（预警扫描「用量告警触达」指标数据源）。
+        """
         import logging
 
         log = logging.getLogger("aigw.ratelimit.alert")
+
+        def _mark(hit: dict[str, Any]) -> None:
+            ctx.alert_hits.append(
+                {
+                    "layer": hit["layer"],
+                    "target_key": hit["target_key"],
+                    "metric": hit["metric"],
+                    "threshold": hit["threshold"],
+                    "window_unit": hit["window_unit"],
+                }
+            )
+
         allowed, hit = await self.limiter.check_and_consume(rules)
         if not allowed and hit is not None:
+            _mark(hit)
             log.warning(
                 "限流告警规则超限（放行）：%s %s %s>=%s/%s",
                 hit["layer"],
@@ -226,6 +269,7 @@ class GatewayPipeline:
             )
         exceeded, hit = await self.limiter.usage_exceeded(rules, metrics=("TPM", "TOKENS", "COST"), est=0)
         if exceeded and hit is not None:
+            _mark(hit)
             log.warning(
                 "用量告警规则超限（放行）：%s %s %s>=%s/%s",
                 hit["layer"],
@@ -339,6 +383,20 @@ class GatewayPipeline:
 
     # ---- 日志 ----
 
+    @staticmethod
+    def _merged_ext(ctx: CallContext) -> dict[str, Any] | None:
+        """ext 列合并：X-GW-Ext-* 留痕 + 网关打标。
+
+        personal_key_system：个人 Key 携带系统来源字段（滥用信号——个人 Key 本应客户端直调，
+        带 system 说明可能被接进了系统侧链路）。滥用占比 worker 按此键统计。
+        """
+        merged = dict(ctx.ext_fields or {})
+        if ctx.identity.owner_type == "PERSONAL" and ctx.source.system_code:
+            merged["personal_key_system"] = ctx.source.system_code
+        if ctx.alert_hits:
+            merged["limit_alert"] = ctx.alert_hits
+        return merged or None
+
     def emit_log(
         self,
         ctx: CallContext,
@@ -367,11 +425,13 @@ class GatewayPipeline:
                 "upstream_model": ctx.final_upstream_model,
                 "attempts": ctx.attempts or None,
                 "attachments": ctx.attachments or None,
+                "ext": self._merged_ext(ctx),
                 "endpoint": ctx.endpoint.value,
                 "is_stream": ctx.is_stream,
                 "system_code": ctx.source.system_code or None,
                 "module": ctx.source.module,
                 "user_login": ctx.source.user_login,
+                "user_name": ctx.source.user_name,
                 # §5.4：未传字段记 source_missing，不以空串冒充归属
                 "source_missing": [
                     f for f, v in (("module", ctx.source.module), ("user", ctx.source.user_login)) if not v

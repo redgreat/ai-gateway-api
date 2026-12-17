@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预警日志 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><link rel="stylesheet" href="../assets/ui-v2-common.css"><link rel="stylesheet" href="../assets/ui-v2-pc-common.css?v=20260408-nav"><link rel="stylesheet" href="../assets/ui-v2-page-notes.css">
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><small>V0.9　·　评审稿</small></header>
+<main><div class="crumb">AI 网关　/　监控与审计　/　预警日志</div><h1>预警日志</h1>
+  <p class="lead">每次预警推送的发送记录：发送对象快照、预警类型、文本内容、发送状态与渠道响应。排查「为什么没收到预警」从这里看。</p>
+  <div class="workspace"><div class="appbar"><b>网关管理后台</b></div><div class="console">
+    <div class="ry-head" style="padding:0 0 10px">
+      <div class="ry-head__main">
+        <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>预警日志</span></div>
+        <h1 class="ry-title">预警日志<span class="ry-title__note">平台管理员</span>
+          <button type="button" class="pcn-tag" data-pcn-tag="alert-log-what">01 记什么</button>
+        </h1>
+      </div>
+      <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
+    </div>
+
+    <div class="ry-card">
+      <div class="ry-card__head"><b>发送记录</b>
+        <span class="ry-head__filters">
+          <select class="ry-input ry-input--sm" id="f-type"><option value="">全部类型</option><option>Key 到期提醒</option><option>个人 Key 滥用预警</option><option>测试</option></select>
+          <select class="ry-input ry-input--sm" id="f-status"><option value="">全部状态</option><option>成功</option><option>失败</option></select>
+        </span>
+      </div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>发送时间</th><th>预警对象</th><th>渠道</th><th>预警类型</th><th>内容摘要</th><th>状态</th><th>渠道响应</th></tr></thead><tbody id="log-rows"></tbody></table></div></div>
+    </div>
+  </div></div></div>
+  <h2>日志口径</h2>
+  <div class="scroll"><table><thead><tr><th>事项</th><th>处理方式</th></tr></thead><tbody>
+    <tr><td>记录时机</td><td>每次推送（含测试发送）无论成功失败都写日志；写日志与业务发送解耦，推送失败不影响预警任务本身。</td></tr>
+    <tr><td>发送对象快照</td><td>记录发送时的对象名称与渠道目标快照——事后改配置或删除对象，历史日志仍看得出当时发给了谁。</td></tr>
+    <tr><td>失败排查</td><td>渠道响应列展示企业微信返回的错误码与 message；常见失败：webhook key 错误（93000）、群机器人被移除、内容超长。</td></tr>
+    <tr><td>保留期</td><td>与审计日志一致（180 天）。</td></tr>
+  </tbody></table></div>
+  <p><a href="alert-senders.html">维护预警对象 →</a>　<a href="audit-admin.html">后台操作日志 →</a></p>
+<script>
+window.PCN_PAGE = {
+  id: 'GW-ALERT-02', scope: 'PC', ref: '《API 与模型权限分配 · 预警体系》',
+  coverage: '预警推送的发送日志：时间、对象快照、渠道、预警类型、内容摘要、状态与渠道响应。只读，不支持删除。',
+  sections: [
+    { title: '页面介绍', body: '预警链路「预警对象 → 企业微信 → 预警日志」的最后一环。Key 到期提醒、个人 Key 滥用占比预警、测试发送的每次推送都留痕，失败原因看渠道响应列。' },
+    { title: '筛选', body: '支持按预警类型与发送状态筛选；时间倒序排列。' },
+    { title: '原型边界', body: '示例数据；不连接真实发送记录。' }
+  ]
+};
+window.PCN_TAGS = {
+  'alert-log-what': { title: '记什么', body: '记录推送行为本身，不重复记录预警事件详情：事件内容看内容摘要列；谁配的对象、何时改的配置看后台操作日志。' }
+};
+</script></main><script src="../assets/js/ui.js"></script><script src="../assets/js/console.js?v=20260408-nav"></script><script src="../assets/js/alert-logs.js"></script><script src="../assets/js/page-notes.js"></script></html>

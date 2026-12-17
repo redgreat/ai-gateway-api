@@ -53,7 +53,7 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
 
     cur = await conn.execute(
         """SELECT id, key_prefix, key_hash, status, expires_at, rpm_override, tpm_override,
-                  bound_system_id, key_type, owner_type
+                  bound_staff_id, key_type, owner_type, allowed_ips
            FROM api_keys WHERE deleted IS FALSE"""
     )
     out["api_keys"] = list(await cur.fetchall())
@@ -71,6 +71,9 @@ async def load_snapshot_rows(conn: DictConnection) -> dict[str, list[dict[str, A
            WHERE p.deleted IS FALSE AND p.status = 'PUBLISHED'"""
     )
     out["price_policy_versions"] = list(await cur.fetchall())
+
+    cur = await conn.execute("""SELECT id, zr_employee_no, name, status FROM staff WHERE deleted IS FALSE""")
+    out["staff"] = list(await cur.fetchall())
 
     cur = await conn.execute("SELECT setting_key, setting_value FROM sys_settings WHERE deleted IS FALSE")
     out["sys_settings"] = list(await cur.fetchall())

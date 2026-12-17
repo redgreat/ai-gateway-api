@@ -59,14 +59,17 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | | API Key | `/keys` | `fa fa-key` |
 | 监控与审计 | （目录） | — | `fa fa-line-chart` |
 | | 调用日志 | `/logs` | `fa fa-file-text-o` |
+| | 预警日志 | `/alert-logs` | `fa fa-bell-o` |
 | 系统管理 | （目录） | — | `fa fa-cogs` |
 | | 用户管理 | `/staff` | `fa fa-user` |
 | | 角色管理 | `/roles` | `fa fa-id-card` |
 | | 字典管理 | `/dicts` | `fa fa-book` |
 | | 系统设置 | `/settings` | `fa fa-cog` |
 | | 系统监控 | `/monitor` | `fa fa-tachometer` |
+| | 预警对象 | `/alert-senders` | `fa fa-bell` |
+| | 预警规则 | `/alert-rules` | `fa fa-sliders` |
 
-## 5. 控件清单（19 个，目标控件ID 原样录入）
+## 5. 控件清单（24 个，目标控件ID 原样录入）
 
 | 菜单 | 控件名称 | 目标控件ID |
 | --- | --- | --- |
@@ -77,6 +80,9 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | 系统对接 | 查看系统 / 编辑系统 | `system:view` / `system:edit` |
 | API Key | 查看Key / 编辑Key | `apikey:view` / `apikey:edit` |
 | 调用日志 | 查看调用日志 | `log:view` |
+| 预警日志 | 查看预警日志 | `alert-log:view` |
+| 预警对象 | 查看预警对象 / 编辑预警对象 | `alert-sender:view` / `alert-sender:edit` |
+| 预警规则 | 查看预警规则 / 编辑预警规则 | `alert-rule:view` / `alert-rule:edit` |
 | 用户管理 | 查看账号 / 编辑账号 | `staff:view` / `staff:edit` |
 | 角色管理 | （共用账号的） | `staff:view` / `staff:edit` |
 | 字典管理 | 查看设置 / 编辑设置 | `setting:view` / `setting:edit` |
@@ -85,12 +91,13 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 
 语义：`view` 控制菜单可见性与只读接口；`edit` 涵盖新建/修改/删除/停用全部写操作；
 `model:publish` 管发布状态机；`routing:kill` 管一键熔断/关停这类高危操作。
+预警体系三件套：`alert-sender:*` 管接收对象、`alert-rule:*` 管阈值规则、`alert-log:view` 只读发送记录。
 
 ## 6. 角色设计参考
 
 | 角色 | 菜单 + 控件授权 |
 | --- | --- |
-| 网关管理员 | 全部菜单 + 全部 19 控件 |
+| 网关管理员 | 全部菜单 + 全部 24 控件 |
 | 接入运维 | 渠道/模型/价格策略/路由策略全控件 + 调用日志 `log:view` + 概览 |
 | 应用方管理员 | 系统对接/API Key 全控件 + `log:view` + 概览 |
 | 费用审计 | 渠道/模型/价格/路由的 view + `log:view` + 概览（纯只读） |

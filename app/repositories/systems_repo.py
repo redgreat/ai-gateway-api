@@ -11,7 +11,8 @@ SYSTEM_COLS = (
     "id, system_code, name, owner_staff_id, access_mode, min_sdk_version, required_fields, status, "
     "version, remark, created_at, created_by_id, updated_at, updated_by_id"
 )
-MODULE_COLS = "id, system_code, module, first_seen_at, last_seen_at, is_registered, created_at"
+MODULE_COLS = "id, system_code, module, first_seen_at, last_seen_at, created_at"
+USER_COLS = "id, system_code, login_name, user_name, first_seen_at, last_seen_at, created_at"
 
 
 async def insert_system(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
@@ -138,6 +139,19 @@ async def list_modules(conn: DictConnection, system_code: str = "", *, limit: in
     return list(await cur.fetchall())
 
 
+async def list_users(conn: DictConnection, system_code: str = "", *, limit: int = 500) -> list[dict[str, Any]]:
+    if system_code:
+        cur = await conn.execute(
+            f"SELECT {USER_COLS} FROM system_users WHERE system_code = %s ORDER BY login_name LIMIT %s",
+            (system_code, limit),
+        )
+    else:
+        cur = await conn.execute(
+            f"SELECT {USER_COLS} FROM system_users ORDER BY system_code, login_name LIMIT %s", (limit,)
+        )
+    return list(await cur.fetchall())
+
+
 async def upsert_module(conn: DictConnection, system_code: str, module: str) -> None:
     await conn.execute(
         """INSERT INTO system_modules (system_code, module, first_seen_at, last_seen_at)
@@ -147,9 +161,13 @@ async def upsert_module(conn: DictConnection, system_code: str, module: str) -> 
     )
 
 
-async def set_module_registered(conn: DictConnection, module_id: str, registered: bool) -> dict[str, Any] | None:
-    cur = await conn.execute(
-        f"UPDATE system_modules SET is_registered = %s WHERE id = %s RETURNING {MODULE_COLS}",
-        (registered, module_id),
+async def upsert_user(conn: DictConnection, system_code: str, login_name: str, user_name: str | None) -> None:
+    """使用人捕获：user_name 取最新上报值（空值不覆盖已有姓名）。"""
+    await conn.execute(
+        """INSERT INTO system_users (system_code, login_name, user_name, first_seen_at, last_seen_at)
+           VALUES (%s, %s, %s, now(), now())
+           ON CONFLICT (system_code, login_name) DO UPDATE SET
+               last_seen_at = now(),
+               user_name = COALESCE(EXCLUDED.user_name, system_users.user_name)""",
+        (system_code, login_name, user_name),
     )
-    return await cur.fetchone()

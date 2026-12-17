@@ -2,8 +2,11 @@
 // 一把 Key 一个类型：模型，或内部服务。本页只签发，不分配权限。Git / DB / 业务系统 MCP 权限在各自服务页。
 // 最终单价 = 价格（模型取价格策略，对外服务取 API 价目）× 调用倍率；资源的特殊倍率覆盖分组倍率。
 // Key 只签发：类型、有效期、IP、状态。费用按调用上报的系统、模块、使用人归集，不在 Key 上指定归属。
-// 归属在签发时确定且不可改（计费归属、系统绑定、额度所在层都由它决定）；归属为对接系统的 Key 自动绑定该系统（一把 Key 只绑一个系统）。
-// 有效期可为具体日期或「无限期」；无限期 Key 不自动失效，依赖人工停用，列表中标注。
+// Key 不绑定系统：同一把 Key 可被多个系统上报使用，费用按当次上报的系统、模块、使用人归集。类型签发后不可改。
+// 所属三分：应用（对接系统用，按契约校验来源字段）/ 个人（绑员工，免校验、归属强制记本人、停用/离职联动失效、默认更严限流）/ 客户（绑客户）。
+// 内部服务 Key 禁止调用模型（403），仅用于二期 MCP。来源 IP 白名单可空=不限。
+// 列表操作栏「复制配置」按类型与所属生成接入片段；Key 明文只在签发成功确认框出现一次，列表复制为占位符。
+// 有效期可为具体日期或「无限期」；到期提前 14 天经预警渠道提醒；无限期 Key 不自动失效，依赖人工停用，列表中显著标注。
 // 访问分组状态：启用 / 停用。停用前须无 Key 关联；停用后不能被新 Key 选择。
 const keyGroupDefaults = [
   { id: 'g1', name: '标准组', type: '模型', base: 1.0, resources: ['chat-default'], special: [], order: 1, status: '启用' },
@@ -13,8 +16,8 @@ const keyGroupDefaults = [
   { id: 'g5', name: '试用组（已停用）', type: '模型', base: 0.8, resources: ['chat-default'], special: [], order: 3, status: '停用' }
 ];
 const keyDefaults = [
-  { id: 'k1', name: 'CRM 模型 Key', fp: 'gw_••••A12', type: '模型', owner: { kind: '对接系统', name: 'CRM' }, group: '标准组', individual: [], expiry: '2027-06-30', rpm: 600, tpm: 200000, ip: '', status: '启用', used: '¥1,918.20' },
-  { id: 'k2', name: 'CRM 内部服务 Key', fp: 'gw_••••C07', type: '内部服务', owner: { kind: '对接系统', name: 'CRM' }, group: '报表 API 组', individual: [], expiry: '无限期', rpm: '', tpm: '', ip: '10.20.0.0/16', status: '启用', used: '¥0.00' },
+  { id: 'k1', name: 'CRM 模型 Key', fp: 'gw_••••A12', type: '模型', owner: { kind: '应用', name: 'CRM 对接' }, group: '标准组', individual: [], expiry: '2027-06-30', rpm: 600, tpm: 200000, ip: '', status: '启用', used: '¥1,918.20' },
+  { id: 'k2', name: 'CRM 内部服务 Key', fp: 'gw_••••C07', type: '内部服务', owner: { kind: '应用', name: 'CRM 对接' }, group: '报表 API 组', individual: [], expiry: '无限期', rpm: '', tpm: '', ip: '10.20.0.0/16', status: '启用', used: '¥0.00' },
   { id: 'k3', name: '示例科技 模型 Key', fp: 'gw_••••B34', type: '模型', owner: { kind: '外部客户', name: '示例科技' }, group: '高级组', individual: [], expiry: '2027-03-31', rpm: 120, tpm: '', ip: '192.0.2.0/24', status: '启用', used: '¥250.00' },
   { id: 'k4', name: '示例科技内部服务 Key', fp: 'gw_••••E19', type: '内部服务', owner: { kind: '外部客户', name: '示例科技' }, group: '企业数据组', individual: ['库查询 API'], expiry: '2027-03-31', rpm: 60, tpm: '', ip: '', status: '启用', used: '¥120.00' },
   { id: 'k5', name: '张三 个人 Key', fp: 'gw_••••C56', type: '模型', owner: { kind: '个人', name: 'U0009 张三' }, group: '标准组', individual: [], expiry: '2027-06-30', rpm: 10, tpm: '', ip: '', status: '启用', used: '¥6.10' },
@@ -22,10 +25,10 @@ const keyDefaults = [
 ];
 const readKeysStore = (key, fallback) => JSON.parse(sessionStorage.getItem(key) || 'null') || fallback;
 window.KEY_GROUPS = readKeysStore('gw-key-groups-v3', keyGroupDefaults);
-window.API_KEYS = readKeysStore('gw-api-keys-v4', keyDefaults);
+window.API_KEYS = readKeysStore('gw-api-keys-v5', keyDefaults);
 window.saveKeys = () => {
   sessionStorage.setItem('gw-key-groups-v3', JSON.stringify(KEY_GROUPS));
-  sessionStorage.setItem('gw-api-keys-v4', JSON.stringify(API_KEYS));
+  sessionStorage.setItem('gw-api-keys-v5', JSON.stringify(API_KEYS));
 };
 window.keyGroupByName = name => KEY_GROUPS.find(g => g.name === name);
 window.groupsOfType = type => KEY_GROUPS.filter(g => g.type === type);

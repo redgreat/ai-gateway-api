@@ -218,7 +218,6 @@ class TestSystemsAndKeys:
                 "name": "crm-prod",
                 "key_type": "MODEL",
                 "owner_type": "SYSTEM",
-                "bound_system_id": system["id"],
             },
             pepper="pepper",
             key_prefix="sk-gw",
@@ -235,13 +234,14 @@ class TestSystemsAndKeys:
         found = await keys_repo.find_key_by_hash(conn, hash_api_key(key["plaintext"], "pepper"))
         assert found is not None and found["id"] == key["id"]
 
-    async def test_delete_system_with_keys_rejected(self, conn, operator_id) -> None:
+    async def test_delete_system_with_keys_allowed(self, conn, operator_id) -> None:
+        """Key 不再绑定系统（0017）：系统删除不受 Key 存在约束。"""
         system = await systems_service.create_system(
             conn, values={"system_code": "erp", "name": "ERP", "access_mode": "HTTP"}, operator_id=operator_id
         )
         await keys_service.create_key(
             conn,
-            values={"name": "erp-key", "key_type": "MODEL", "owner_type": "SYSTEM", "bound_system_id": system["id"]},
+            values={"name": "erp-key", "key_type": "MODEL", "owner_type": "SYSTEM"},
             pepper="pepper",
             key_prefix="sk-gw",
             operator_id=operator_id,
@@ -249,8 +249,7 @@ class TestSystemsAndKeys:
         await systems_service.set_status(
             conn, str(system["id"]), status="DISABLED", version=int(system["version"]), operator_id=operator_id
         )
-        with pytest.raises(Conflict):
-            await systems_service.delete_system(conn, str(system["id"]), operator_id=operator_id)
+        await systems_service.delete_system(conn, str(system["id"]), operator_id=operator_id)
 
     async def test_duplicate_system_code_rejected(self, conn, operator_id) -> None:
         await systems_service.create_system(

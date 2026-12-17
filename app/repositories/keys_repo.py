@@ -4,27 +4,26 @@ from __future__ import annotations
 
 from typing import Any
 
-from lunz.db import offset_limit, update_with_version
+from lunz.db import jsonb, offset_limit, update_with_version
 from lunz.db.pool import DictConnection
 
 KEY_COLS = (
-    "id, name, key_type, owner_type, bound_system_id, bound_staff_id, key_prefix, status, "
-    "expires_at, rpm_override, tpm_override, last_used_at, version, remark, created_at, created_by_id, updated_at, updated_by_id"
+    "id, name, key_type, owner_type, bound_staff_id, key_prefix, status, "
+    "expires_at, rpm_override, tpm_override, last_used_at, version, remark, allowed_ips, created_at, created_by_id, updated_at, updated_by_id"
 )
 KEY_COLS_WITH_HASH = KEY_COLS + ", key_hash"
 
 
 async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
     cur = await conn.execute(
-        f"""INSERT INTO api_keys (name, key_type, owner_type, bound_system_id, bound_staff_id, key_prefix, key_hash,
-                                  expires_at, rpm_override, tpm_override, remark, created_by_id)
+        f"""INSERT INTO api_keys (name, key_type, owner_type, bound_staff_id, key_prefix, key_hash,
+                                  expires_at, rpm_override, tpm_override, remark, allowed_ips, created_by_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {KEY_COLS}""",
         (
             values["name"],
             values["key_type"],
             values.get("owner_type", "SYSTEM"),
-            values.get("bound_system_id"),
             values.get("bound_staff_id"),
             values["key_prefix"],
             values["key_hash"],
@@ -32,6 +31,7 @@ async def insert_key(conn: DictConnection, values: dict[str, Any]) -> dict[str, 
             values.get("rpm_override"),
             values.get("tpm_override"),
             values.get("remark"),
+            jsonb(values.get("allowed_ips")),
             values.get("created_by_id"),
         ),
     )
@@ -51,9 +51,7 @@ async def find_key_by_hash(conn: DictConnection, key_hash: str) -> dict[str, Any
     return await cur.fetchone()
 
 
-def _list_where(
-    keyword: str = "", key_type: str = "", bound_system_id: str = "", status: str = ""
-) -> tuple[str, list[Any]]:
+def _list_where(keyword: str = "", key_type: str = "", status: str = "") -> tuple[str, list[Any]]:
     where = "WHERE TRUE"
     params: list[Any] = []
     if keyword:
@@ -63,9 +61,6 @@ def _list_where(
     if key_type:
         where += " AND key_type = %s"
         params.append(key_type)
-    if bound_system_id:
-        where += " AND bound_system_id = %s"
-        params.append(bound_system_id)
     if status:
         where += " AND status = %s"
         params.append(status)
@@ -79,11 +74,10 @@ async def list_keys(
     limit: int,
     keyword: str = "",
     key_type: str = "",
-    bound_system_id: str = "",
     status: str = "",
 ) -> list[dict[str, Any]]:
-    # DBFirst：列表走 v_api_key_list 视图（关联系统/人员名，绝不含 key_hash）。不带 count——总数走 count_keys 懒查
-    where, params = _list_where(keyword, key_type, bound_system_id, status)
+    # DBFirst：列表走 v_api_key_list 视图（关联人员名，绝不含 key_hash）。不带 count——总数走 count_keys 懒查
+    where, params = _list_where(keyword, key_type, status)
     page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
         f"SELECT * FROM v_api_key_list {where} ORDER BY created_at DESC, id {page_sql}",
@@ -92,10 +86,8 @@ async def list_keys(
     return list(await cur.fetchall())
 
 
-async def count_keys(
-    conn: DictConnection, *, keyword: str = "", key_type: str = "", bound_system_id: str = "", status: str = ""
-) -> int:
-    where, params = _list_where(keyword, key_type, bound_system_id, status)
+async def count_keys(conn: DictConnection, *, keyword: str = "", key_type: str = "", status: str = "") -> int:
+    where, params = _list_where(keyword, key_type, status)
     cur = await conn.execute(f"SELECT count(*) AS total FROM v_api_key_list {where}", params)
     return int((await cur.fetchone())["total"])
 
@@ -103,13 +95,13 @@ async def count_keys(
 async def update_key(
     conn: DictConnection, key_id: str, version: int, changes: dict[str, Any], operator_id: str
 ) -> dict[str, Any] | None:
-    allowed = {"name", "expires_at", "rpm_override", "tpm_override", "remark", "bound_system_id"}
+    allowed = {"name", "expires_at", "rpm_override", "tpm_override", "remark", "allowed_ips"}
     sets: list[str] = []
     params: list[Any] = []
     for key, value in changes.items():
         if key in allowed:
             sets.append(f"{key} = %s")
-            params.append(value)
+            params.append(jsonb(value) if key == "allowed_ips" else value)
     if not sets:
         return await find_key(conn, key_id)
     sets.append("version = version + 1")
@@ -154,3 +146,13 @@ async def touch_last_used(conn: DictConnection, key_ids: list[str]) -> None:
         "UPDATE api_keys SET last_used_at = now() WHERE id = ANY(%s)",
         (key_ids,),
     )
+
+
+async def disable_personal_keys_of_staff(conn: DictConnection, staff_id: str, operator_id: str) -> int:
+    """员工停用联动：禁用其名下全部 ACTIVE 个人 Key（U07 口径）。返回禁用数量。"""
+    cur = await conn.execute(
+        """UPDATE api_keys SET status = 'DISABLED', version = version + 1, updated_by_id = %s
+           WHERE bound_staff_id = %s AND owner_type = 'PERSONAL' AND status = 'ACTIVE' AND deleted IS FALSE""",
+        (operator_id, staff_id),
+    )
+    return cur.rowcount

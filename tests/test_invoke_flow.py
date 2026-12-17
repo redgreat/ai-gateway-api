@@ -287,7 +287,15 @@ class TestGatewayContractFixes:
         headers = invoke_headers(gateway_env["key"]["plaintext"])
         del headers["X-GW-Sdk-Version"]
         resp = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=headers)
-        assert resp.status_code == 426
+        # 0016：sdk_version 永远必传——未上报为 400 SOURCE_FIELD_REQUIRED（426 留给版本低于最低要求）
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "SOURCE_FIELD_REQUIRED"
+
+        # 上报低于最低版本则 426
+        low_headers = invoke_headers(gateway_env["key"]["plaintext"])
+        low_headers["X-GW-Sdk-Version"] = "0.0.1"
+        resp_low = client.post("/v1/chat/completions", json=CHAT_PAYLOAD, headers=low_headers)
+        assert resp_low.status_code == 426
 
         # 上报达标版本则放行
         with respx.mock:

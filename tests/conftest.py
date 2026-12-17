@@ -147,6 +147,11 @@ ALL_WIDGETS = [
     "price:edit",
     "setting:view",
     "setting:edit",
+    "alert-sender:view",
+    "alert-sender:edit",
+    "alert-log:view",
+    "alert-rule:view",
+    "alert-rule:edit",
 ]
 
 
@@ -309,7 +314,7 @@ async def gateway_env(app_client, pg_dsn):
         )
         key = await keys_service.create_key(
             conn,
-            values={"name": "crm-key", "key_type": "MODEL", "owner_type": "SYSTEM", "bound_system_id": system["id"]},
+            values={"name": "crm-key", "key_type": "MODEL", "owner_type": "SYSTEM"},
             pepper="test-pepper-0123456789",
             key_prefix="sk-gw",
             operator_id=operator,

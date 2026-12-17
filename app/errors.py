@@ -30,9 +30,9 @@ __all__ = [
     "NoAvailableUpstream",
     "RateLimitUnavailable",
     "NotFound",
+    "KeyIpForbidden",
     "SdkVersionTooOld",
     "SourceFieldRequired",
-    "SystemMismatch",
     "Unauthenticated",
     "ValidationFailed",
 ]
@@ -52,9 +52,14 @@ class SourceFieldRequired(BadRequest):
         self.missing = missing
 
 
-class SystemMismatch(Forbidden):
-    code = "SYSTEM_MISMATCH"
-    default_message = "Key 与上报系统不一致"
+class KeyTypeForbidden(Forbidden):
+    code = "KEY_TYPE_FORBIDDEN"
+    default_message = "该类型 Key 不允许此调用"
+
+
+class KeyIpForbidden(Forbidden):
+    code = "KEY_IP_FORBIDDEN"
+    default_message = "来源 IP 不在该 Key 的白名单内"
 
 
 class SdkVersionTooOld(ApiError):

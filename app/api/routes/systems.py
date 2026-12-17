@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
 from app.api.schemas.common import Count, Items, Page
-from app.api.schemas.systems import RequiredFields, System, SystemListItem, SystemModule
+from app.api.schemas.systems import RequiredFields, System, SystemListItem, SystemModule, SystemUser
 from app.domain.enums import AccessMode
 from app.services import systems_service
 
@@ -38,10 +38,6 @@ class SystemUpdate(BaseModel):
 
 class StatusBody(BaseModel):
     version: int
-
-
-class ModuleRegisterBody(BaseModel):
-    registered: bool = True
 
 
 @router.get("", response_model=Page[SystemListItem])
@@ -89,14 +85,13 @@ async def list_modules(
     return {"items": await systems_service.list_modules(conn, system_code)}
 
 
-@router.post("/modules/{module_id}/register", response_model=SystemModule)
-async def register_module(
-    module_id: str,
-    body: ModuleRegisterBody,
+@router.get("/users", response_model=Items[SystemUser])
+async def list_users(
+    system_code: str = "",
     conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(require_widget("system:edit")),
+    user: CurrentUser = Depends(require_widget("system:view")),
 ):
-    return await systems_service.set_module_registered(conn, module_id, registered=body.registered)
+    return {"items": await systems_service.list_users(conn, system_code)}
 
 
 @router.get("/{system_id}", response_model=System)

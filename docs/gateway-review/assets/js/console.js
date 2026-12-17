@@ -36,10 +36,10 @@
   }
 
   const roles = {
-    '平台管理员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'biz-mcp.html', 'biz-mcp-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html'],
+    '平台管理员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'biz-mcp.html', 'biz-mcp-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'alert-senders.html', 'alert-rules.html', 'alert-logs.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html'],
     '应用负责人': ['dashboard.html', 'keys.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'audit.html', 'accounts.html'],
     '财务': ['dashboard.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'cost.html', 'billing.html', 'accounts.html'],
-    '审计员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'biz-mcp.html', 'biz-mcp-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html']
+    '审计员': ['dashboard.html', 'routes.html', 'routing.html', 'routing-kill.html', 'routing-rule.html', 'model-detail.html', 'vendors.html', 'vendor-detail.html', 'vendor-new.html', 'git-repos.html', 'git-permissions.html', 'db-connections.html', 'db-permissions.html', 'biz-mcp.html', 'biz-mcp-permissions.html', 'systems.html', 'system-detail.html', 'keys.html', 'api-key-groups.html', 'api-key-group-detail.html', 'api-key-detail.html', 'usage.html', 'cost.html', 'customers.html', 'wallet.html', 'prices.html', 'price-policy.html', 'service-prices.html', 'billing.html', 'alert-senders.html', 'alert-rules.html', 'alert-logs.html', 'settings.html', 'audit.html', 'audit-admin.html', 'accounts.html', 'roles.html']
   };
   const groupsOrder = ['总览', '接入管理', '对外服务', '应用与权限', '费用', '监控与审计', '系统管理'];
   const entries = [
@@ -64,8 +64,11 @@
     ['usage.html', '模型调用日志', '监控与审计'],
     ['audit.html', '应用调用日志', '监控与审计'],
     ['audit-admin.html', '后台操作日志', '监控与审计'],
+    ['alert-logs.html', '预警日志', '监控与审计'],
     ['accounts.html', '账号', '系统管理'],
     ['roles.html', '角色与菜单', '系统管理'],
+    ['alert-senders.html', '预警对象', '系统管理'],
+    ['alert-rules.html', '预警规则', '系统管理'],
     ['settings.html', '系统设置', '系统管理']
   ];
   const pageToSpec = {
@@ -103,7 +106,10 @@
     'audit-admin.html': ['../spec/accept.html', '权限与验收'],
     'accounts.html': ['../spec/req2.html', '身份与用量'],
     'roles.html': ['../spec/req2.html', '身份与用量'],
-    'settings.html': ['../spec/req6.html', '运行与部署']
+    'settings.html': ['../spec/req6.html', '运行与部署'],
+    'alert-senders.html': ['../spec/req10.html', 'API 与模型权限'],
+    'alert-rules.html': ['../spec/req10.html', 'API 与模型权限'],
+    'alert-logs.html': ['../spec/req10.html', 'API 与模型权限']
   };
   const page = location.pathname.split('/').pop() || 'index.html';
   let role = '平台管理员';

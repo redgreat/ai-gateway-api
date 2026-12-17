@@ -20,7 +20,7 @@ from app.domain.rules import kill_lookup_keys, normalize_target_key, rate_limit_
 from app.domain.statemachines import channel_deletable, check_alias_transition, check_channel_transition
 from app.errors import SourceFieldRequired
 from app.gateway.selector import compile_candidates, weighted_pick
-from app.gateway.source_fields import extract_source_fields
+from app.gateway.source_fields import enforce_application_contract, extract_source_fields
 
 MASTER_KEY = base64.b64encode(b"k" * 32).decode()
 
@@ -69,7 +69,11 @@ class TestTargetKey:
             normalize_target_key("SYSTEM", {"system_code": "crm", "module": "x"})
 
     def test_user_key(self) -> None:
-        assert normalize_target_key("USER", {"system_code": "crm", "user": "zr00000001"}) == "USER:crm:zr00000001"
+        assert normalize_target_key("USER", {"user": "zr00000001"}) == "USER:zr00000001"
+
+    def test_user_target_key_case_normalized(self) -> None:
+        # 管理员照 UCS 大写工号录入也能命中（调用侧登录名已归一小写）
+        assert normalize_target_key("USER", {"user": "ZR00000001"}) == "USER:zr00000001"
 
 
 class TestLookupKeys:
@@ -77,7 +81,7 @@ class TestLookupKeys:
         keys = kill_lookup_keys(alias="gpt", system_code="crm", module="m1", user="u1", key_prefix="sk-gw-abcde")
         assert keys["MODEL"] == "MODEL:gpt"
         assert keys["MODULE"] == "MODULE:crm:m1"
-        assert keys["USER"] == "USER:crm:u1"
+        assert keys["USER"] == "USER:u1"
         assert keys["API_KEY"] == "API_KEY:sk-gw-abcde"
 
     def test_rate_limit_priority_order(self) -> None:
@@ -113,6 +117,7 @@ class TestSourceFields:
                 "x-gw-system": "crm",
                 "x-gw-module": "visit",
                 "x-gw-user": "zr00000001",
+                "x-gw-user-name": "张三",
                 "x-gw-trace-id": "t-1",
                 "x-gw-sdk-version": "0.1.0",
             }
@@ -120,24 +125,46 @@ class TestSourceFields:
         assert source.system_code == "crm"
         assert source.module == "visit"
         assert source.user_login == "zr00000001"
+        assert source.user_name == "张三"
 
-    def test_missing_required(self) -> None:
-        with pytest.raises(SourceFieldRequired) as exc_info:
-            extract_source_fields({"x-gw-system": "crm"})
-        assert "module" in exc_info.value.missing
-        assert "user" in exc_info.value.missing
-
-    def test_relaxed_contract(self) -> None:
-        source = extract_source_fields({"x-gw-system": "crm"}, required_fields={"module": False, "user": False})
+    def test_missing_never_rejected_at_extract(self) -> None:
+        # extract 只做格式/长度校验；必填校验在 enforce_application_contract（契约明确后）
+        source = extract_source_fields({"x-gw-system": "crm"})
         assert source.system_code == "crm"
+        assert source.module is None
 
-    def test_missing_system_always_required(self) -> None:
-        with pytest.raises(SourceFieldRequired):
-            extract_source_fields({}, required_fields={"module": False, "user": False})
+    def test_user_over_length_rejected_with_reason(self) -> None:
+        with pytest.raises(SourceFieldRequired) as exc_info:
+            extract_source_fields({"x-gw-system": "crm", "x-gw-user": "a" * 101})
+        # 错误必须写明真实原因：字段、实际长度、上限
+        assert "101" in str(exc_info.value.missing) or "101" in str(exc_info.value)
 
-    def test_invalid_format_rejected(self) -> None:
+    def test_user_login_case_normalized(self) -> None:
+        # 登录名大小写不敏感：统一小写，防裂变多人/绕过 USER 层限额
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-user": "ZR00000001"})
+        assert source.user_login == "zr00000001"
+
+    def test_user_format_not_validated(self) -> None:
+        # user/user_name 只验空与长度，不验格式（0016 改版）
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-user": "任意格式@张三#"})
+        assert source.user_login == "任意格式@张三#"
+
+    def test_invalid_system_format_rejected(self) -> None:
         with pytest.raises(SourceFieldRequired):
-            extract_source_fields({"x-gw-system": "CRM_UPPER"}, required_fields={"module": False, "user": False})
+            extract_source_fields({"x-gw-system": "CRM_UPPER"})
+
+    def test_contract_enforcement_defaults(self) -> None:
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-sdk-version": "0.1.0"})
+        with pytest.raises(SourceFieldRequired):
+            enforce_application_contract(source, None)  # 缺省 module/user 必填
+
+    def test_contract_enforcement_multiselect(self) -> None:
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-sdk-version": "0.1.0", "x-gw-module": "m1"})
+        # 契约只勾 module：通过
+        enforce_application_contract(source, {"module": True, "user": False, "user_name": False, "trace_id": False})
+        # 契约勾 user_name：缺失拒绝
+        with pytest.raises(SourceFieldRequired):
+            enforce_application_contract(source, {"module": True, "user": False, "user_name": True})
 
 
 class TestSelector:

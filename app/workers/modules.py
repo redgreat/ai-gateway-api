@@ -1,4 +1,7 @@
-"""模块统计：从调用日志聚合 (system_code, module) upsert system_modules。"""
+"""维度兜底重扫：从调用日志聚合 (system, module) / (system, user) upsert 维表。
+
+主捕获在 LogSink 写日志同事务完成（秒级）；本 worker 每 10 分钟兜底，防 sink 事务失败漏捕。
+"""
 
 from __future__ import annotations
 
@@ -18,6 +21,12 @@ async def run_module_stats() -> dict[str, int]:
             rows = await call_logs_repo.aggregate_module_stats(conn, since_minutes=window)
             for row in rows:
                 await systems_repo.upsert_module(conn, str(row["system_code"]), str(row["module"]))
+                upserted += 1
+            user_rows = await call_logs_repo.aggregate_user_stats(conn, since_minutes=window)
+            for row in user_rows:
+                await systems_repo.upsert_user(
+                    conn, str(row["system_code"]), str(row["user_login"]), row.get("user_name")
+                )
                 upserted += 1
     finally:
         await pool.close()

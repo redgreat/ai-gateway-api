@@ -17,7 +17,7 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from app.repositories import call_logs_repo, keys_repo
+from app.repositories import call_logs_repo, keys_repo, systems_repo
 
 logger = logging.getLogger("aigw.sink")
 
@@ -60,6 +60,10 @@ class LogSink:
                 key_ids = sorted({row["api_key_id"] for row in batch if row.get("api_key_id")})
                 if key_ids:
                     await keys_repo.touch_last_used(conn, key_ids)
+                # 模块/使用人捕获：同事务 upsert 去重维表（秒级可见，供路由策略下拉）
+                pairs = await capture_dimension_rows(conn, batch)
+                if pairs:
+                    logger.debug("维度捕获：模块/使用人 upsert %d 对", pairs)
             self.written += written
             return written
         except Exception as exc:  # noqa: BLE001 - 日志写入失败不能影响调用面；计数告警
@@ -93,3 +97,33 @@ class LogSink:
     @property
     def pending(self) -> int:
         return len(self._queue)
+
+
+async def capture_dimension_rows(conn, batch: list[dict[str, Any]]) -> int:
+    """从当批日志提取 distinct (system, module) / (system, user) upsert 维表。
+
+    热路径零成本（随日志事务顺带）；10 分钟 worker 为兜底重扫。
+    """
+    modules: set[tuple[str, str]] = set()
+    users: dict[tuple[str, str], str | None] = {}
+    for row in batch:
+        system_code = row.get("system_code")
+        if not system_code:
+            continue
+        module = row.get("module")
+        if module:
+            modules.add((system_code, module))
+        login = row.get("user_login")
+        if login:
+            key = (system_code, login)
+            # 同批同人多次出现：user_name 取非空的那个
+            if key not in users or (not users[key] and row.get("user_name")):
+                users[key] = row.get("user_name")
+    count = 0
+    for system_code, module in modules:
+        await systems_repo.upsert_module(conn, system_code, module)
+        count += 1
+    for (system_code, login), user_name in users.items():
+        await systems_repo.upsert_user(conn, system_code, login, user_name)
+        count += 1
+    return count

@@ -36,6 +36,15 @@ async def set_status(
         row = await staff_repo.set_staff_status(conn, staff_id, status, version, operator_id)
         if row is None:
             raise Conflict("版本冲突，请刷新后重试")
+        if status == "DISABLED":
+            # U07：员工停用/离职 → 其个人 Key 自动失效（快照侧另有状态兜底校验）
+            from app.repositories import keys_repo
+
+            disabled = await keys_repo.disable_personal_keys_of_staff(conn, staff_id, operator_id)
+            if disabled:
+                import logging
+
+                logging.getLogger("aigw.staff").info("员工 %s 停用，联动禁用个人 Key %d 把", staff_id, disabled)
         await admin_logs_repo.insert_operation_log(
             conn,
             {

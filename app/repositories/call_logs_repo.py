@@ -10,7 +10,7 @@ from lunz.db.pool import DictConnection
 LOG_COLS = (
     "id, created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no, "
     "channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module, "
-    "user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status, "
+    "user_login, user_name, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status, "
     "http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens, "
     "total_tokens, usage_source, latency_ms, ttft_ms, price_version_id, input_cost, output_cost, total_cost, cost_status"
 )
@@ -19,10 +19,10 @@ INSERT_SQL = """
 INSERT INTO model_call_logs (
     created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no,
     channel_id, channel_model_id, upstream_model, attempts, endpoint, is_stream, system_code, module,
-    user_login, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status,
+    user_login, user_name, source_missing, trace_id, is_retry, sdk_version, client_ip, attachments, ext, status,
     http_status, error_code, error_message, reject_layer, prompt_tokens, completion_tokens, cached_tokens,
     total_tokens, usage_source, latency_ms, ttft_ms, price_version_id, input_cost, output_cost, total_cost, cost_status
-) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -44,6 +44,7 @@ def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("system_code"),
         row.get("module"),
         row.get("user_login"),
+        row.get("user_name"),
         row.get("source_missing"),
         row.get("trace_id"),
         row.get("is_retry"),
@@ -157,6 +158,22 @@ async def aggregate_module_stats(conn: DictConnection, since_minutes: int = 15) 
         """SELECT DISTINCT system_code, module FROM model_call_logs
            WHERE created_at >= now() - make_interval(mins => %s)
              AND system_code IS NOT NULL AND module IS NOT NULL""",
+        (since_minutes,),
+    )
+    return list(await cur.fetchall())
+
+
+async def aggregate_user_stats(conn: DictConnection, since_minutes: int = 15) -> list[dict[str, Any]]:
+    """worker 用：最近窗口内 (system_code, user_login, user_name) 去重，供 system_users upsert。
+
+    user_name 取窗口内最新非空值（同一登录名可能多次上报）。
+    """
+    cur = await conn.execute(
+        """SELECT DISTINCT ON (system_code, user_login) system_code, user_login, user_name
+           FROM model_call_logs
+           WHERE created_at >= now() - make_interval(mins => %s)
+             AND system_code IS NOT NULL AND user_login IS NOT NULL
+           ORDER BY system_code, user_login, created_at DESC""",
         (since_minutes,),
     )
     return list(await cur.fetchall())

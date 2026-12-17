@@ -108,10 +108,10 @@ class TestAdminApiContract:
     async def test_systems_and_keys(self, api, gateway_env) -> None:
         system_id = gateway_env["system"]["id"]
         rows = assert_page(api("GET", "/systems"))
-        assert rows and "key_count" in rows[0]
+        assert rows and "user_count" in rows[0]
         assert api("GET", "/systems/count")["total"] >= 1
         system = api("GET", f"/systems/{system_id}")
-        assert system["required_fields"] == {"module": True, "user": True}
+        assert system["required_fields"] == {"module": True, "user": True, "user_name": False, "trace_id": False}
         system = api("PUT", f"/systems/{system_id}", json={"version": system["version"], "remark": "契约"})
         system = api("POST", f"/systems/{system_id}/disable", json={"version": system["version"]})
         api("POST", f"/systems/{system_id}/enable", json={"version": system["version"]})
@@ -119,12 +119,17 @@ class TestAdminApiContract:
         api("POST", "/systems", 201, json={"system_code": "erp", "name": "ERP"})
 
         keys = assert_page(api("GET", "/api-keys"))
-        assert keys and keys[0]["bound_system_code"] == "crm"
         assert_no_secret(keys)
         assert api("GET", "/api-keys/count")["total"] >= 1
-        created = api("POST", "/api-keys", 201, json={"name": "k2", "bound_system_id": system_id})
+        created = api("POST", "/api-keys", 201, json={"name": "k2"})
         assert created["plaintext"].startswith(created["key_prefix"])
+        # 签发响应内嵌复制配置片段（真实 Key 仅此一次）
+        assert created["copy_config"]["has_real_key"] is True
+        assert created["plaintext"] in created["copy_config"]["content"]
         assert_no_secret(created, allow=frozenset({"plaintext"}))
+        snippet = api("GET", f"/api-keys/{created['id']}/copy-config")
+        assert set(snippet) == {"content", "hint", "has_real_key"}
+        assert snippet["has_real_key"] is False and created["plaintext"] not in snippet["content"]
         key = api("GET", f"/api-keys/{created['id']}")
         assert_no_secret(key)
         key = api("PUT", f"/api-keys/{key['id']}", json={"version": key["version"], "rpm_override": 10})
@@ -228,6 +233,82 @@ class TestAdminApiContract:
         listing = api("GET", "/settings")
         assert listing["total"] == len(listing["items"])
         assert api("PUT", "/settings/contract.token", json={"value": "n3w"})["configured"] is True
+
+    async def test_alerts(self, api) -> None:
+        sender = api(
+            "POST",
+            "/alert-senders",
+            201,
+            json={
+                "name": "契约群",
+                "target": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693f1e2a-abcd-ef01-23456789abcd",
+            },
+        )
+        # 完整 webhook 地址自动提取 key 落库
+        assert sender["target"] == "693f1e2a-abcd-ef01-23456789abcd"
+        assert_no_secret(sender)
+        rows = assert_page(api("GET", "/alert-senders"))
+        assert rows and rows[0]["channel_type"] == "WECOM_GROUP"
+        assert api("GET", "/alert-senders/count")["total"] >= 1
+        updated = api(
+            "PUT",
+            f"/alert-senders/{sender['id']}",
+            json={"version": sender["version"], "name": "契约群2", "is_enabled": True},
+        )
+        assert updated["name"] == "契约群2"
+        # 测试发送：响应形态固定 {ok, response}（出站真伪由服务层测试覆盖）
+        result = api("POST", f"/alert-senders/{sender['id']}/test")
+        assert set(result) == {"ok", "response"}
+        logs = assert_page(api("GET", "/alert-logs", params={"alert_type": "TEST_SEND"}))
+        assert logs and logs[0]["sender_name"] == "契约群2"
+        assert api("GET", "/alert-logs/count", params={"alert_type": "TEST_SEND"})["total"] >= 1
+        api("DELETE", f"/alert-senders/{sender['id']}", 204)
+
+    async def test_alert_rules(self, api) -> None:
+        sender = api(
+            "POST", "/alert-senders", 201, json={"name": "规则契约群", "target": "693f1e2a-abcd-ef01-23456789abcd"}
+        )
+        rule = api(
+            "POST",
+            "/alert-rules",
+            201,
+            json={
+                "name": "契约限流告警",
+                "metric": "LIMIT_HIT",
+                "scope": "GLOBAL",
+                "threshold": 20,
+                "sender_ids": [sender["id"]],
+            },
+        )
+        assert rule["metric"] == "LIMIT_HIT" and rule["sender_ids"] == [sender["id"]]
+        # 兼容矩阵：次数类指标不允许渠道维度
+        bad = api(
+            "POST",
+            "/alert-rules",
+            422,
+            json={
+                "name": "错维度",
+                "metric": "COST_LIMIT_HIT",
+                "scope": "CHANNEL",
+                "target": "ch-x",
+                "threshold": 5,
+                "sender_ids": [sender["id"]],
+            },
+        )
+        assert bad["error"]["code"] == "VALIDATION_FAILED"
+        rows = assert_page(api("GET", "/alert-rules"))
+        assert rows and rows[0]["name"] == "契约限流告警"
+        assert api("GET", "/alert-rules/count")["total"] >= 1
+        detail = api("GET", f"/alert-rules/{rule['id']}")
+        assert detail["cooldown_minutes"] == 30
+        updated = api(
+            "PUT",
+            f"/alert-rules/{rule['id']}",
+            json={"version": rule["version"], "threshold": 50, "is_enabled": False},
+        )
+        assert float(updated["threshold"]) == 50 and updated["is_enabled"] is False
+        api("DELETE", f"/alert-rules/{rule['id']}", 204)
+        api("DELETE", f"/alert-senders/{sender['id']}", 204)
 
     async def test_monitor_and_ucs_meta(self, api) -> None:
         snap = api("GET", "/monitor/system")

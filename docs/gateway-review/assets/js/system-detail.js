@@ -6,7 +6,12 @@
   const mode = isNew ? 'edit' : (q.get('mode') || 'view');
   const $ = x => document.getElementById(x);
   const canEdit = (by('ry-demo-role') || {}).value === '平台管理员' && mode === 'edit';
-  const accessMap = { 'Python SDK': 'Python SDK', 'Java SDK': 'Java SDK', 'Python SDK / Java SDK': 'Python SDK / Java SDK', 'HTTP 直连（不做来源校验）': 'HTTP 直连' };
+  const REQ_FIELDS = [
+    ['s-req-module', '模块'],
+    ['s-req-user', '使用人登录账号'],
+    ['s-req-username', '使用人姓名'],
+    ['s-req-trace', '链路追踪 ID']
+  ];
 
   $('sd-h1').textContent = isNew ? '新增系统' : '系统详情';
   $('sd-title').textContent = isNew ? '新增系统' : sys.name;
@@ -18,39 +23,31 @@
     $('s-code').value = sys.code;
     $('s-name').value = sys.name;
     $('s-owner').value = sys.owner;
-    $('s-access').value = accessMap[sys.access] || 'HTTP 直连';
+    $('s-access').value = sys.access;
     $('s-min').value = sys.minSdk === '—' ? '' : sys.minSdk;
     $('s-status').value = sys.status;
     const req = sys.requiredFields || [];
-    $('s-req-module').checked = req.includes('模块');
-    $('s-req-user').checked = req.includes('使用人');
+    REQ_FIELDS.forEach(([id, label]) => { $(id).checked = req.includes(label); });
   }
-  // 必传来源字段：HTTP 直连不做来源校验，契约勾选无效
-  function refreshContract() {
-    const http = $('s-access').value === 'HTTP 直连';
-    ['s-req-module', 's-req-user'].forEach(x => { $(x).disabled = http || !canEdit; });
-  }
-  $('s-access').addEventListener('change', refreshContract);
+  // 契约勾选对接入方式无差别生效：校验按 Key 类型分野（应用 Key 强制、个人/客户 Key 免），与 HTTP/SDK 接入无关
+  REQ_FIELDS.forEach(([id]) => { $(id).disabled = !canEdit; });
   ['s-code', 's-name', 's-owner', 's-access', 's-min', 's-status'].forEach(x => { $(x).disabled = !canEdit || (x === 's-code' && !isNew); });
-  refreshContract();
   $('s-save').hidden = !canEdit;
 
-  // 模块：来自日志，可补充登记名称与负责人
+  // 模块：调用上报自动捕获，无需登记；首见 7 天内标「新」
   const modBody = $('s-modules');
-  (sys ? SYSTEM_MODULES[sys.code] || [] : []).forEach((m, i) => {
+  (sys ? SYSTEM_MODULES[sys.code] || [] : []).forEach(m => {
     const tr = modBody.insertRow();
-    tr.dataset.index = i;
-    tr.innerHTML = `<td class="ry-cellname">${m.module}</td>` +
-      `<td><input class="ry-input" data-k="label" value="${m.label || ''}" placeholder="未登记"></td>` +
-      `<td><input class="ry-input" data-k="owner" value="${m.owner || ''}" placeholder="负责人"></td>` +
-      `<td>${m.first} / ${m.last}</td><td>${m.calls.toLocaleString('en-US')}</td><td>${m.users.join('、')}</td>` +
-      `<td><label class="ry-switch-field"><input type="checkbox" data-k="registered"${m.registered ? ' checked' : ''}${canEdit ? '' : ' disabled'}><span>${m.registered ? '已登记' : '未登记'}</span></label></td>`;
-    tr.querySelectorAll('input[data-k]').forEach(el => { el.disabled = !canEdit; });
+    tr.innerHTML = `<td class="ry-cellname">${m.module}${m.fresh ? ' <span class="ry-tag ry-tag--warn">新</span>' : ''}</td>` +
+      `<td>${m.first} / ${m.last}</td><td>${m.calls.toLocaleString('en-US')}</td>` +
+      `<td>${m.users.map(u => `${u.login}（${u.name}）`).join('、')}</td>`;
   });
+  // 使用人：登录名 + 姓名，按登录名去重
   const userBody = $('s-users');
   (sys ? systemUsers(sys.code) : []).forEach(u => {
     const tr = userBody.insertRow();
-    tr.innerHTML = `<td class="ry-cellname">${u.user}</td><td>${[...new Set(u.modules)].join('、')}</td><td>${u.calls.toLocaleString('en-US')}</td>`;
+    tr.innerHTML = `<td class="ry-cellname">${u.login}${u.fresh ? ' <span class="ry-tag ry-tag--warn">新</span>' : ''}</td>` +
+      `<td>${u.name || '—'}</td><td>${[...new Set(u.modules)].join('、')}</td><td>${u.calls.toLocaleString('en-US')}</td>`;
   });
 
   $('s-save').addEventListener('click', () => {
@@ -59,10 +56,10 @@
       code: $('s-code').value.trim(),
       name: $('s-name').value.trim(),
       owner: $('s-owner').value.trim(),
-      access: $('s-access').value === 'HTTP 直连' ? 'HTTP 直连（不做来源校验）' : $('s-access').value,
+      access: $('s-access').value,
       minSdk: $('s-min').value.trim() || '—',
       status: $('s-status').value,
-      requiredFields: $('s-access').value === 'HTTP 直连' ? [] : [$('s-req-module').checked && '模块', $('s-req-user').checked && '使用人'].filter(Boolean)
+      requiredFields: REQ_FIELDS.filter(([id]) => $(id).checked).map(([, label]) => label)
     };
     if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(data.code)) { out.textContent = '保存被拒绝：系统编码须为 2–32 位小写字母、数字或连字符。'; return; }
     if (!data.name || !data.owner) { out.textContent = '保存被拒绝：系统名称与负责人必填。'; return; }
@@ -73,14 +70,6 @@
       SYSTEM_MODULES[data.code] = [];
     } else {
       Object.assign(sys, data);
-      const mods = SYSTEM_MODULES[sys.code] || [];
-      [...modBody.rows].forEach(tr => {
-        const m = mods[Number(tr.dataset.index)];
-        if (!m) return;
-        m.label = tr.querySelector('[data-k=label]').value.trim();
-        m.owner = tr.querySelector('[data-k=owner]').value.trim();
-        m.registered = tr.querySelector('[data-k=registered]').checked;
-      });
     }
     saveSystems();
     location.href = 'systems.html';

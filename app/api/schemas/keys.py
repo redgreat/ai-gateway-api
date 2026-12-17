@@ -23,11 +23,9 @@ class ApiKeyListItem(ApiModel):
     remark: str | None = None
     version: int
     created_at: datetime
-    bound_system_id: str | None = None
     bound_staff_id: str | None = None
-    bound_system_code: str | None = None
-    bound_system_name: str | None = None
     bound_staff_name: str | None = None
+    allowed_ips: list[str] | None = None
 
 
 class ApiKey(ApiModel):
@@ -37,7 +35,6 @@ class ApiKey(ApiModel):
     name: str
     key_type: str
     owner_type: str
-    bound_system_id: str | None = None
     bound_staff_id: str | None = None
     key_prefix: str
     status: str
@@ -47,13 +44,23 @@ class ApiKey(ApiModel):
     last_used_at: datetime | None = None
     version: int
     remark: str | None = None
+    allowed_ips: list[str] | None = None
     created_at: datetime
     created_by_id: str | None = None
     updated_at: datetime
     updated_by_id: str | None = None
 
 
+class CopyConfigSnippet(ApiModel):
+    """接入配置片段：content 为渲染后的可复制文本，has_real_key 标记是否嵌入真实明文。"""
+
+    content: str
+    hint: str
+    has_real_key: bool
+
+
 class ApiKeyCreated(ApiKey):
     """创建结果：明文只在此响应出现一次。"""
 
     plaintext: str
+    copy_config: CopyConfigSnippet | None = None

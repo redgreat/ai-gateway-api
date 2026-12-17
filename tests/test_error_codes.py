@@ -50,7 +50,8 @@ class TestSdkContractSync:
     INVOKE_FACE_CODES = {
         "INVALID_API_KEY",
         "SOURCE_FIELD_REQUIRED",
-        "SYSTEM_MISMATCH",
+        "KEY_TYPE_FORBIDDEN",
+        "KEY_IP_FORBIDDEN",
         "SDK_VERSION_TOO_OLD",
         "MODEL_NOT_PUBLISHED",
         "NO_AVAILABLE_UPSTREAM",

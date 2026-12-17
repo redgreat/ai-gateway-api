@@ -16,9 +16,15 @@ from lunz.core import context
 from lunz.core.errors import ApiError, Forbidden
 
 from app.domain.enums import Endpoint
-from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld
+from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld, SourceFieldRequired
 from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, estimate_request_tokens, new_request_id
-from app.gateway.source_fields import enforce_required_fields, extract_source_fields, sdk_version_below
+from app.gateway.source_fields import (
+    enforce_application_contract,
+    extract_ext_fields,
+    extract_header_attachments,
+    extract_source_fields,
+    sdk_version_below,
+)
 
 router = APIRouter()
 
@@ -86,11 +92,13 @@ def _check_system_contract(pipeline: GatewayPipeline, source) -> dict[str, Any]:
     return system
 
 
-async def _rewrite_attachments(request: Request, pipeline: GatewayPipeline, payload: dict[str, Any]) -> None:
-    """OSS 启用且消息内含 data URI 时：上传 + 改写 + 记录元数据（暂存 payload 供 ctx 拾取）。"""
+async def _stage_attachments(request: Request, pipeline: GatewayPipeline, payload: dict[str, Any]) -> None:
+    """多模态附件：校验 + 摘要键 + Redis 暂存（异步归档 OSS）。
+
+    data URI **原样透传**上游（不等 IO）；OSS 未启用时只做校验与元数据（联调环境归档降级）。
+    元数据暂存 payload 供 ctx 拾取入日志。
+    """
     state = request.app.state.aigw
-    if state.oss_storage is None:
-        return
     messages = payload.get("messages")
     if not isinstance(messages, list):
         return
@@ -99,18 +107,25 @@ async def _rewrite_attachments(request: Request, pipeline: GatewayPipeline, payl
     allowed = pipeline.snapshot.setting("invoke.attachment_allowed_prefixes", ["image/", "audio/"])
     if not isinstance(allowed, list):
         allowed = ["image/", "audio/"]
-    from app.gateway.attachments import rewrite_attachments
+    from app.gateway.attachments import scan_attachments, stage_attachments
 
-    _, metas = await rewrite_attachments(
+    metas = scan_attachments(
         messages,
-        storage=state.oss_storage,
-        key_prefix=settings.oss.normalized_key_prefix(),
-        signed_url_ttl=settings.oss.signed_url_ttl,
         max_bytes=int(max_mb) * 1024 * 1024,
         allowed_prefixes=[str(p) for p in allowed],
     )
-    if metas:
-        payload["_gw_attachments"] = metas
+    if not metas:
+        return
+    if state.oss_storage is not None:
+        rows = await stage_attachments(
+            pipeline.limiter.redis,
+            metas,
+            key_prefix=settings.oss.normalized_key_prefix(),
+        )
+    else:
+        # OSS 未启用：只校验与留痕（不含 oss_key——对象不会上传，避免悬空引用误导）
+        rows = [{k: v for k, v in meta.items() if not k.startswith("_")} for meta in metas]
+    payload["_gw_attachments"] = rows
 
 
 def _extract_alias(payload: dict[str, Any]) -> str:
@@ -136,24 +151,35 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     headers = {k.lower(): v for k, v in request.headers.items()}
 
     try:
-        # 1. 来源字段提取第一阶段：系统未知，只强制 system 本身与格式（module/user 待契约细化）
-        source = extract_source_fields(headers, required_fields={"module": False, "user": False})
+        # 1. 来源字段提取：格式/长度校验（必填校验待 Key 类型与系统契约明确后分支进行）
+        source = extract_source_fields(headers)
+        # X-GW-Ext-* 扩展字段与 X-GW-Attachments 附件元数据头（留痕性质，超限静默丢弃）
+        ext_fields = extract_ext_fields(headers)
+        header_attachments = extract_header_attachments(headers)
         # 2. Key 鉴权 + 系统绑定 + 关停 + 别名解析（同步快照）
         alias = _extract_alias(payload)
         if not alias:
             from lunz.core.errors import BadRequest
 
             raise BadRequest("model 不能为空")
+        client_ip = _valid_ip(request.client.host if request.client else None)
         identity, alias_row = pipeline.precheck(
             authorization=headers.get("authorization"),
             source=source,
             alias=alias,
             endpoint=endpoint,
+            client_ip=client_ip,
         )
-        # 3. 系统契约：登记/启用/SDK 最低版本
-        system = _check_system_contract(pipeline, source)
-        # 4. 来源字段第二阶段：按该系统契约补验 module/user 必填
-        enforce_required_fields(source, system.get("required_fields"))
+        # 3. 契约校验分野（0016）：个人 Key 全免（归属已覆写绑定员工）；应用 Key 走系统契约
+        if identity.owner_type != "PERSONAL":
+            if not source.system_code:
+                raise SourceFieldRequired(["system（系统编码）"])
+            if not source.sdk_version:
+                raise SourceFieldRequired(["sdk_version（SDK 版本）"])
+            # 系统契约：登记/启用/SDK 最低版本
+            system = _check_system_contract(pipeline, source)
+            # 必传字段：按该系统契约字典多选补验 module/user/user_name/trace_id
+            enforce_application_contract(source, system.get("required_fields"))
 
         ctx = CallContext(
             request_id=request_id,
@@ -162,7 +188,7 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             endpoint=endpoint,
             alias=alias,
             is_stream=bool(payload.get("stream")),
-            client_ip=_valid_ip(request.client.host if request.client else None),
+            client_ip=client_ip,
             started=started,
             alias_revision_no=int(alias_row["revision"]["revision_no"]),
         )
@@ -172,9 +198,9 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         # 5. 限额（规则挂 ctx，供响应后 token 补记；token 类准入按估算预检）+ trace 重试标记
         await pipeline.check_limits(ctx, est_tokens=estimate_request_tokens(payload))
         await pipeline.mark_trace_retry(ctx)
-        # 6. 多模态附件：data URI 上传 OSS 并改写为签名 URL（未启用 OSS 则透传）
+        # 6. 多模态附件：校验 + 暂存（异步归档 OSS），data URI 原样透传上游
         if endpoint == Endpoint.CHAT_COMPLETIONS:
-            await _rewrite_attachments(request, pipeline, payload)
+            await _stage_attachments(request, pipeline, payload)
     except ApiError as exc:
         # 拒绝也写日志（异步 sink）
         _emit_reject_log(request, request_id, endpoint, started, exc, payload, headers)
@@ -197,7 +223,9 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             headers={"X-Request-Id": request_id, "Retry-After": str(retry_after)},
         )
 
-    ctx.attachments = payload.pop("_gw_attachments", [])
+    data_uri_metas = payload.pop("_gw_attachments", [])
+    ctx.attachments = [*data_uri_metas, *(header_attachments or [])] or []
+    ctx.ext_fields = ext_fields
 
     targets = await pipeline.build_targets(alias_row)
     if not targets:
@@ -288,6 +316,16 @@ def _emit_reject_log(
         identity = getattr(request.state, "gw_identity", None)
         from lunz.core.timeutil import utcnow
 
+        # 限流类拒绝在 ext 落指标明细（费用/流量可区分，预警扫描数据源）
+        ext = None
+        metric = getattr(exc, "metric", "")
+        if metric:
+            ext = {
+                "limit_metric": metric,
+                "limit_action": getattr(exc, "action", ""),
+                "limit_window": getattr(exc, "window_unit", ""),
+            }
+
         state.sink.enqueue(
             {
                 "created_at": utcnow(),
@@ -312,6 +350,7 @@ def _emit_reject_log(
                 "error_code": error_code,
                 "error_message": str(exc)[:500],
                 "reject_layer": layer or None,
+                "ext": ext,
                 "latency_ms": int((time.perf_counter() - started) * 1000),
             }
         )

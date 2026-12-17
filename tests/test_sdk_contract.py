@@ -142,7 +142,7 @@ async def contract_env(pg_dsn, fake_redis, monkeypatch) -> AsyncIterator[dict]:
                 conn, str(alias["id"]), values={"channel_model_id": model["id"]}, operator_id=operator
             )
             await models_service.publish_alias(conn, str(alias["id"]), operator_id=operator)
-            system = await systems_service.create_system(
+            await systems_service.create_system(
                 conn, values={"system_code": "crm", "name": "CRM", "access_mode": "SDK_PYTHON"}, operator_id=operator
             )
             key = await keys_service.create_key(
@@ -151,7 +151,6 @@ async def contract_env(pg_dsn, fake_redis, monkeypatch) -> AsyncIterator[dict]:
                     "name": "crm-key",
                     "key_type": "MODEL",
                     "owner_type": "SYSTEM",
-                    "bound_system_id": system["id"],
                 },
                 pepper="test-pepper-0123456789",
                 key_prefix="sk-gw",

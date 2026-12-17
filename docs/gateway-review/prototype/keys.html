@@ -21,23 +21,35 @@
 
     <div class="ry-card">
       <div class="ry-card__head"><b>Key 列表</b></div>
-      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>类型</th><th>绑定客户</th><th>本月费用</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="key-rows"></tbody></table></div></div>
+      <div class="ry-card__body ry-card__body--flush"><div class="ry-table__wrap"><table class="ry-table"><thead><tr><th>名称 / 指纹</th><th>类型</th><th>所属</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="key-rows"></tbody></table></div></div>
     </div>
+
+    <dialog id="copy-dlg" aria-label="复制接入配置" style="max-width:660px">
+      <div class="dlg-head"><div><h3>复制接入配置</h3></div><button type="button" class="help" data-help data-help-text="片段按 Key 类型与所属生成：模型类含 base_url、Key 与已发布模型清单；内部服务含 MCP 配置 JSON 与 AI 全局提示词；客户 Key 为对外 base_url 与简版说明。模板与 base_url 在系统设置维护。Key 明文只在签发成功确认框嵌入真实值；此处为占位符，复制后请替换为你签发时保存的 Key。">操作说明</button><button type="button" class="key-secondary" id="copy-close">关闭</button></div>
+      <div class="dlg-grid">
+        <p class="ry-hint full" id="copy-hint" style="margin:0"></p>
+        <pre id="copy-content" class="full" style="background:#f5f6fa;padding:12px;border-radius:6px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0;max-height:320px;overflow:auto"></pre>
+        <div class="dlg-actions full"><button type="button" class="ry-btn ry-btn--primary" id="copy-do">一键复制</button></div>
+      </div>
+    </dialog>
   </div></div></div>
   <h2>Key 怎么发</h2>
   <div class="scroll"><table><thead><tr><th>问题</th><th>处理方式</th></tr></thead><tbody>
-    <tr><td>类型</td><td>模型或内部服务，签发时选定，列表里直接显示。本页不分配仓库或数据库权限。Git 仓库到 GitMCP 权限分配，数据库连接到 DBMCP 权限分配，两边都从本页的 Key 列表取数。</td></tr>
-    <tr><td>本页做什么</td><td>只签发 Key：名称、类型、有效期、状态。不管权限，也不填归属。</td></tr>
+    <tr><td>类型</td><td>模型或内部服务，签发时选定，<b>签发后不可改</b>，列表里直接显示。<b>内部服务 Key 禁止调用模型</b>（403），仅用于二期 MCP/内部服务接入。本页不分配仓库或数据库权限。Git 仓库到 GitMCP 权限分配，数据库连接到 DBMCP 权限分配，两边都从本页的 Key 列表取数。</td></tr>
+    <tr><td>本页做什么</td><td>只签发 Key：名称、类型、所属（应用 / 个人 / 客户）、有效期、来源 IP、状态。不管权限；<b>不绑定系统</b>，费用按调用上报字段归集。</td></tr>
+    <tr><td>所属</td><td>应用 Key：给对接系统用，调用按系统契约校验来源字段。个人 Key：绑定公司用户中心员工，不校验来源字段、归属强制记该员工，账号停用/离职自动失效，默认更严限流；被配到业务系统使用时打标「个人 Key 上报系统字段」，近 7 天占比超阈值预警。客户 Key：绑定已纳入客户，不校验来源字段。</td></tr>
+    <tr><td>复制接入配置</td><td>操作栏「复制配置」弹窗按类型与所属生成接入片段：模型类＝base_url + Key + 已发布模型清单 + 使用提示；内部服务＝MCP 配置 JSON + AI 全局提示词；客户 Key＝对外 base_url + 简版说明。Key 明文只在<b>签发成功确认框</b>嵌入真实值（唯一明文时刻，复制即用）；列表复制的同位置为占位符，须手工替换。片段模板与各类 base_url 在「系统设置」维护。</td></tr>
+    <tr><td>来源 IP 白名单</td><td>签发时可填（可留空＝不限制），支持 CIDR 网段。鉴权第一道校验：来源 IP 不在白名单内直接拒绝。</td></tr>
     <tr><td>费用怎么归</td><td>按调用上报的系统、模块、使用人归集。不在 Key 上选归属，也不写费用记在谁。哪把 Key 被哪个系统调用，在调用日志里看。</td></tr>
     <tr><td>限额在哪里设</td><td>不在 Key 上。请求频率、Token 量、费用额度都在「路由策略」。</td></tr>
-    <tr><td>系统字段</td><td>调用上报了某个系统编码时，按「系统对接」里该系统的契约校验必传字段。不在 Key 上配置，也不在系统页把 Key 绑上去。</td></tr>
-    <tr><td>有效期</td><td>到期日或无限期。无限期 Key 不自动失效，列表以标签标注，依赖人工停用。</td></tr>
+    <tr><td>系统字段</td><td>应用 Key 调用上报了某个系统编码时，按「系统对接」里该系统的契约校验必传字段；个人 Key 与客户 Key 不校验。Key 不绑定系统，同一把 Key 可被多个系统上报使用。</td></tr>
+    <tr><td>有效期</td><td>到期日或无限期。到期自动失效，<b>提前 14 天经预警渠道提醒</b>（预警对象在系统设置维护）。无限期 Key 不自动失效，列表以标签显著标注，依赖人工停用，建议只用于服务身份。</td></tr>
   </tbody></table></div>
   <p><a href="routing.html">路由策略 →</a>　<a href="systems.html">系统对接 →</a>　<a href="../spec/req10.html">API 与模型权限分配 →</a></p>
 <script>
 window.PCN_PAGE = {
   id: 'GW-KEY-01', scope: 'PC', ref: '《身份与用量》《定价与成本》',
-  coverage: 'API Key 一张列表：名称、类型（模型 / 内部服务）、费用、有效期、状态。本页只签发 Key，不填归属，不分配权限。',
+  coverage: 'API Key 一张列表：名称、类型（模型 / 内部服务）、所属、有效期、状态。本页只签发 Key，不绑定系统，不分配权限；列表无费用列，按 Key/人/系统/模块多维的费用明细后续设独立查询模块。',
   sections: [
     { title: '页面介绍', body: '一张列表看全部 Key。类型只有两种：给模型用，或给内部服务用。新增和编辑在独立页面。不在本页勾选模型、接口或 MCP。' },
     { title: '【列】类型', body: '位置：列表第二列。模型：给模型调用用。内部服务：给内部服务用。MCP 的认证和权限不在本页，以后到 MCP 服务里再定。' },

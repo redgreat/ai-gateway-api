@@ -69,11 +69,10 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 | | 预警对象 | `/alert-senders` | `fa fa-bell` |
 | | 预警规则 | `/alert-rules` | `fa fa-sliders` |
 
-## 5. 控件清单（25 个，目标控件ID 原样录入）
+## 5. 控件清单（24 个，目标控件ID 原样录入）
 
 | 菜单 | 控件名称 | 目标控件ID |
 | --- | --- | --- |
-| 概览 | 查看概览 | `dashboard:view` |
 | 渠道 | 查看渠道 / 编辑渠道 | `channel:view` / `channel:edit` |
 | 模型 | 查看模型 / 编辑模型 / 发布模型 | `model:view` / `model:edit` / `model:publish` |
 | 价格策略 | 查看价格策略 / 编辑价格策略 | `price:view` / `price:edit` |
@@ -98,11 +97,11 @@ CRM 的 scopes 含 `app-4754bb86-...`（其应用 UUID），曾经以为菜单�
 
 | 角色 | 菜单 + 控件授权 |
 | --- | --- |
-| 网关管理员 | 全部菜单 + 全部 25 控件 |
-| 接入运维 | 渠道/模型/价格策略/路由策略全控件 + 调用日志 `log:view` + `dashboard:view` |
-| 应用方管理员 | 系统对接/API Key 全控件 + `log:view` + `dashboard:view` |
-| 费用审计 | 渠道/模型/价格/路由的 view + `log:view` + `dashboard:view`（纯只读） |
-| 系统管理员 | 用户管理/角色管理/字典/系统设置全控件 + `dashboard:view` |
+| 网关管理员 | 全部菜单 + 全部 24 控件 |
+| 接入运维 | 渠道/模型/价格策略/路由策略全控件 + 调用日志 `log:view` + 概览 |
+| 应用方管理员 | 系统对接/API Key 全控件 + `log:view` + 概览 |
+| 费用审计 | 渠道/模型/价格/路由的 view + `log:view` + 概览（纯只读） |
+| 系统管理员 | 用户管理/角色管理/字典/系统设置全控件 + 概览 |
 
 ## 7. 网关侧接线（conf/config.yml）
 

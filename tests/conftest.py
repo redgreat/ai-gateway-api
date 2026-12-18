@@ -128,7 +128,6 @@ def mint_jwt(
 
 
 ALL_WIDGETS = [
-    "dashboard:view",
     "channel:view",
     "channel:edit",
     "model:view",

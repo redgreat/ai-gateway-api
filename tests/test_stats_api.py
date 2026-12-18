@@ -29,12 +29,14 @@ class TestStatsApi:
         resp = gateway_env["client"].get("/api/v1/admin/stats/overview")
         assert resp.status_code == 401
 
-    async def test_requires_dashboard_view(self, gateway_env, rsa_keys) -> None:
-        resp = gateway_env["client"].get(
-            "/api/v1/admin/stats/overview?hours=1",
-            headers=auth_headers(rsa_keys, widgets=["system:view"]),
-        )
-        assert resp.status_code == 403
+    async def test_overview_requires_only_login(self, gateway_env, rsa_keys) -> None:
+        """概览是登录落地页：无 dashboard:view 控件也应可读取（合并 3bfba54 回归）。"""
+        for path in ("overview", "trend", "cost"):
+            resp = gateway_env["client"].get(
+                f"/api/v1/admin/stats/{path}?hours=1",
+                headers=auth_headers(rsa_keys, widgets=[]),
+            )
+            assert resp.status_code == 200, f"{path}: {resp.text}"
 
     async def test_overview_counts_by_status(self, gateway_env, rsa_keys) -> None:
         async with gateway_env["pool"].connection() as conn:

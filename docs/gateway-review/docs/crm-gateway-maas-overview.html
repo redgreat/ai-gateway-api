@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>概览 · 企业 AI 网关</title><link rel="stylesheet" href="../assets/ui.css"><link rel="icon" href="../assets/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png"><link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png"><style>
+  .overview-figure { margin: 1.5rem 0; }
+  .overview-figure img { display: block; width: 100%; height: auto; border-radius: .75rem; }
+  .overview-figure figcaption { margin-top: .5rem; }
+  .overview-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+  .overview-stage .col { padding: 1rem; border: 1px solid #cfe6f6; border-radius: .75rem; background: white; }
+  .overview-stage h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+  .overview-stage .card, .overview-stage .mini div { padding: .65rem 0; border-top: 1px solid #e1eaf0; }
+  .overview-stage .card b { display: block; }
+</style>
+<body>
+<header><b>企业 AI 网关</b><span>产品需求与原型</span><a class="back-home" href="../index.html">← 返回评审首页</a><small>V0.9　·　评审稿</small></header><div class="layout"><nav aria-label="页面树"><details open><summary>产品文档</summary><a  href="../index.html">评审首页</a><a aria-current="page" href="./crm-gateway-maas-overview.html">概览</a><a  href="requirements.html">需求条目</a><a href="flows.html">业务流程图</a></details><details open><summary>评审依据</summary><a  href="../spec/accept.html">权限与验收</a><a  href="../spec/req0.html">产品范围</a><a  href="../spec/req1.html">模型接入</a><a  href="../spec/req2.html">身份与用量</a><a  href="../spec/req3.html">定价与成本</a><a  href="../spec/req4.html">工具与技能</a><a href="../spec/skills-research.html">技能收费调研</a><a  href="../spec/req5.html">知识库与智能体</a><a  href="../spec/req6.html">运行与部署</a><a  href="../spec/req8.html">客户门户与用量统计</a><a  href="../spec/req7.html">分期验收</a></details><a href="design.html">后台 UI 设计规范</a></nav>
+<main>
+  <div class="crumb">AI 网关　/　概览</div>
+  <h1>企业 AI 调用总览</h1>
+  <p>瑞赢 CRM-AI → AI 网关 → 阿里云 MaaS</p>
+  <figure class="overview-figure">
+    <a href="../assets/img/crm-gateway-maas-flow.png">
+      <img src="../assets/img/crm-gateway-maas-flow.png" width="1672" height="941"
+           alt="CRM-AI 向 AI 网关发起业务请求，网关调用 MaaS 获取推理结果，再回传给 CRM-AI">
+    </a>
+    <figcaption>蓝色箭头表示请求，绿色箭头表示结果回传。配图中的 MASS 对应阿里云 MaaS。</figcaption>
+  </figure>
+  <div class="overview-stage">
+    <section class="col">
+        <h2>瑞赢 CRM-AI</h2>
+        <div class="card"><b>1. 业务入口</b><span>瑞赢 H5 / CRM 发起闲聊、沟通提炼等智能任务</span></div>
+        <div class="card"><b>2. CRM-AI 编排</b><span>按 Run 执行能力，读取当前操作人，不直连模型供应商</span></div>
+        <div class="card"><b>3. 调用网关</b><span>使用应用 Key，走 OpenAI 兼容入口 /v1/chat/completions</span></div>
+        <div class="card"><b>4. 来源字段</b><span>X-GW-System=crm，并带 SDK 版本、模块、使用人、链路 ID</span></div>
+      </section>
+    <section class="col center">
+        <h2>AI 网关</h2>
+        <div class="mini">
+          <div><b>API Key 鉴权</b><br>哈希比对内存快照</div>
+          <div><b>系统契约校验</b><br>系统编码 / SDK 版本</div>
+          <div><b>路由与限额</b><br>别名、渠道、熔断关停</div>
+          <div><b>日志与计价</b><br>按系统 / 模块 / 使用人记账</div>
+        </div>
+      </section>
+    <section class="col">
+        <h2>阿里云 MaaS</h2>
+        <div class="card"><b>1. 渠道转发</b><span>网关用自己保存的上游凭据，转发到 OpenAI 兼容地址</span></div>
+        <div class="card"><b>2. 模型推理</b><span>按别名映射到上游真实模型，支持流式与非流式</span></div>
+        <div class="card"><b>3. 结果回传</b><span>MaaS 通过 AI 网关向 CRM-AI 回传结果，网关记录用量</span></div>
+        <div class="card"><b>4. 业务落地</b><span>CRM-AI 把结果写回会话、提炼结果或任务候选</span></div>
+      </section>
+  </div>
+  <p>CRM-AI 使用网关应用 Key，阿里云 MaaS 的上游凭据由 AI 网关管理。</p>
+</main>
+</div>
+</body>
+</html>

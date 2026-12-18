@@ -50,6 +50,14 @@ def endpoint_path(endpoint: str) -> str:
     return CHAT_PATH if endpoint == "chat.completions" else EMBEDDINGS_PATH
 
 
+def upstream_url(base_url: str, path: str) -> str:
+    """Join a versioned OpenAI path to a root URL or an already versioned base."""
+    base_url = base_url.rstrip("/")
+    if base_url.endswith("/v1"):
+        path = path.removeprefix("/v1")
+    return base_url + path
+
+
 def build_headers(target: UpstreamTarget) -> dict[str, str]:
     headers = {
         "Authorization": f"Bearer {target.secret}",
@@ -87,7 +95,7 @@ async def call_non_stream(
     payload: dict[str, Any],
 ) -> CallResult:
     """非流式调用。client 由调用方管理（长生命周期）。"""
-    url = target.base_url.rstrip("/") + endpoint_path(endpoint)
+    url = upstream_url(target.base_url, endpoint_path(endpoint))
     started = time.perf_counter()
     try:
         response = await client.post(
@@ -166,7 +174,7 @@ async def call_stream(
     初始结果包含连接与首响应状态；若上游非 2xx，迭代器为 None，body 已读。
     迭代中产出 SSE 原始帧；usage 在结束时汇总进 result.usage。
     """
-    url = target.base_url.rstrip("/") + endpoint_path(endpoint)
+    url = upstream_url(target.base_url, endpoint_path(endpoint))
     started = time.perf_counter()
     request_payload = rewrite_model(payload, target.upstream_model)
     # 要求上游在流末尾返回 usage（OpenAI 规范）

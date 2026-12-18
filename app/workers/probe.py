@@ -6,6 +6,7 @@ from lunz.http import create_client
 
 from app.config import get_settings
 from app.crypto import decode_master_key, decrypt_secret
+from app.gateway.executor import upstream_url
 from app.repositories import channels_repo
 
 
@@ -32,7 +33,7 @@ async def run_probe() -> dict[str, int]:
                         bytes(row["secret_ciphertext"]), master_key, key_version=int(row["secret_key_version"])
                     )
                     response = await client.get(
-                        str(row["base_url"]).rstrip("/") + "/v1/models",
+                        upstream_url(str(row["base_url"]), "/v1/models"),
                         headers={"Authorization": f"Bearer {plaintext}"},
                     )
                     ok = response.status_code == 200

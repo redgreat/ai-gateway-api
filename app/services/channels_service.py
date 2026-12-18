@@ -15,6 +15,7 @@ from app.domain.enums import ChannelAdminStatus
 from app.domain.statemachines import channel_deletable, check_channel_transition
 from app.domain.text import join_names
 from app.errors import ChannelNotVerified
+from app.gateway.executor import upstream_url
 from app.repositories import admin_logs_repo, channels_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -146,7 +147,7 @@ async def test_channel(
         await channels_repo.record_test_result(conn, channel_id, ok=False, error="密钥解密失败（主密钥不符）")
         raise BadRequest("渠道密钥解密失败，请重新录入密钥") from exc
 
-    url = str(row["base_url"]).rstrip("/") + "/v1/models"
+    url = upstream_url(str(row["base_url"]), "/v1/models")
     started = time.perf_counter()
     ok = False
     error_message = ""

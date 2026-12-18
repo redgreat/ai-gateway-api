@@ -106,9 +106,7 @@ async def soft_delete_rule(conn: DictConnection, rule_id: str, operator_id: str)
     return cur.rowcount > 0
 
 
-async def soft_delete_rules_by_target(
-    conn: DictConnection, *, layer: str, target_key: str, operator_id: str
-) -> int:
+async def soft_delete_rules_by_target(conn: DictConnection, *, layer: str, target_key: str, operator_id: str) -> int:
     """按层级+目标键批量软删规则（删除 Key 时级联清理 API 层限额）。"""
     cur = await conn.execute(
         """UPDATE routing_rules SET deleted = TRUE, deleted_at = now(), deleted_by_id = %s

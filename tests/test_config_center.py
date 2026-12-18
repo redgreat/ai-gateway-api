@@ -82,6 +82,50 @@ async def test_env_beats_center(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.logging.level == "DEBUG"  # 未被 env 覆盖的仍走中心
 
 
+def test_sls_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AIGW_CONFIG", "nonexistent-test-config.yml")
+    settings = Settings.load()
+    assert settings.logging.sls.enabled is False
+    assert settings.logging.sls_options(settings.service_name) is None
+    assert settings.logging.levels == {}
+
+
+def test_sls_enabled_requires_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AIGW_CONFIG", "nonexistent-test-config.yml")
+    settings = Settings.load(
+        security={"api_key_pepper": "pepper", "channel_secret_key": "key"},
+        logging={"sls": {"enabled": True}},
+    )
+    problems = settings.validate_runtime_requirements(role="worker")
+    assert any("logging.sls.endpoint" in problem for problem in problems)
+    assert any("logging.sls.access_key_secret" in problem for problem in problems)
+
+
+def test_sls_options_carries_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AIGW_CONFIG", "nonexistent-test-config.yml")
+    settings = Settings.load(
+        security={"api_key_pepper": "pepper", "channel_secret_key": "key"},
+        logging={
+            "level": "DEBUG",
+            "levels": {"httpx": "WARNING"},
+            "sls": {
+                "enabled": True,
+                "endpoint": "cn-hangzhou.log.aliyuncs.com",
+                "project": "p",
+                "logstore": "l",
+                "access_key_id": "ak",
+                "access_key_secret": "sk",
+            },
+        },
+    )
+    options = settings.logging.sls_options(settings.service_name)
+    assert options is not None
+    assert options.topic == settings.service_name
+    assert options.endpoint == "cn-hangzhou.log.aliyuncs.com"
+    assert settings.logging.levels == {"httpx": "WARNING"}
+    assert settings.validate_runtime_requirements(role="worker") == []
+
+
 @pytest.mark.asyncio
 async def test_center_unreachable_hard_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     """required=True（默认）：配置中心不可达必须启动失败。"""

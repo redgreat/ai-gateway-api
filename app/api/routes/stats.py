@@ -1,4 +1,4 @@
-"""概览统计路由：只读聚合，登录即可（概览为全员落地页，不收 widget）。"""
+"""概览统计路由：需 dashboard:view 权限（全平台成本与调用汇总）。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
-from app.api.deps import current_user, db_conn
+from app.api.deps import db_conn, require_widget
 from app.api.schemas.stats import StatsCost, StatsOverview, StatsTrend
 from app.repositories import stats_repo
 
@@ -20,7 +20,7 @@ ALLOWED_BUCKET_SECS = (60, 300, 900, 3600)
 async def get_overview(
     hours: int = Query(24, ge=1, le=168),
     conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(require_widget("dashboard:view")),
 ):
     return await stats_repo.overview(conn, hours)
 
@@ -30,7 +30,7 @@ async def get_trend(
     hours: int = Query(1, ge=1, le=168),
     bucket_secs: int = Query(300),
     conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(require_widget("dashboard:view")),
 ):
     if bucket_secs not in ALLOWED_BUCKET_SECS:
         bucket_secs = 300
@@ -46,7 +46,7 @@ async def get_cost_by_dim(
     hours: int = Query(24, ge=1, le=2160),
     dim: str = Query("system", pattern="^(system|alias|user|key|module)$"),
     conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(require_widget("dashboard:view")),
 ):
     """成本分维度聚合：费用对账/成本来源追踪（req7）。"""
     items = await stats_repo.cost_by_dim(conn, hours, dim)

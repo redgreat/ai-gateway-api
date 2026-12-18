@@ -9,7 +9,8 @@ from lunz.core.errors import Conflict, NotFound, ValidationFailed
 from psycopg import AsyncConnection
 
 from app.crypto import generate_api_key, hash_api_key, key_prefix_of
-from app.repositories import admin_logs_repo, keys_repo, models_repo, settings_repo
+from app.domain.rules import normalize_target_key
+from app.repositories import admin_logs_repo, keys_repo, models_repo, routing_repo, settings_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
 _COPY_CONFIG_KEY_PLACEHOLDER = "<粘贴你签发时保存的 Key>"  # noqa: S105 - 占位符非密码
@@ -160,10 +161,14 @@ async def delete_key(conn: AsyncConnection, key_id: str, *, operator_id: str, re
     before = await get_key(conn, key_id)
     if before["status"] != "DISABLED":
         raise Conflict("Key 须先停用才可删除")
+    target_key = normalize_target_key("API", {"key_prefix": before["key_prefix"]})
     async with conn.transaction():
         done = await keys_repo.soft_delete_key(conn, key_id, operator_id)
         if not done:
             raise Conflict("Key 不可删除")
+        cascaded = await routing_repo.soft_delete_rules_by_target(
+            conn, layer="API", target_key=target_key, operator_id=operator_id
+        )
         await admin_logs_repo.insert_operation_log(
             conn,
             {
@@ -171,7 +176,7 @@ async def delete_key(conn: AsyncConnection, key_id: str, *, operator_id: str, re
                 "action": "api_key.delete",
                 "resource_type": "api_key",
                 "resource_id": key_id,
-                "before_data": sanitize_snapshot(before),
+                "before_data": sanitize_snapshot({**before, "cascaded_api_rules": cascaded}),
                 "request_id": request_id,
             },
         )

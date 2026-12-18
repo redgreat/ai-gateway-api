@@ -85,15 +85,18 @@ class TestPricePolicyStateMachine:
 
     async def test_disable_blocked_when_model_using(self, conn, operator_id) -> None:
         policy = await make_published_price_policy(conn, operator_id, name="占用停用测试")
-        await models_service.create_alias(
-            conn,
-            values={"alias": "use-policy-model", "modality": "CHAT", "price_policy_id": policy["id"]},
-            operator_id=operator_id,
-        )
-        with pytest.raises(Conflict, match="有模型"):
+        for name in ("use-policy-model-b", "use-policy-model"):
+            await models_service.create_alias(
+                conn,
+                values={"alias": name, "modality": "CHAT", "price_policy_id": policy["id"]},
+                operator_id=operator_id,
+            )
+        with pytest.raises(Conflict, match="有模型") as exc_info:
             await pricing_service.disable_policy(
                 conn, str(policy["id"]), version=policy["version"], operator_id=operator_id
             )
+        # 错误信息列出绑定的模型别名名称（按名排序）
+        assert "use-policy-model、use-policy-model-b" in str(exc_info.value)
 
     async def test_draft_policy_not_selectable(self, conn, operator_id) -> None:
         policy = await pricing_service.create_policy(

@@ -18,16 +18,23 @@ async def insert_log(conn, status: str, total_tokens: int = 15) -> None:
     await conn.commit()
 
 
-def auth_headers(rsa_keys) -> dict[str, str]:
-    from conftest import mint_jwt
+def auth_headers(rsa_keys, widgets: list[str] | None = None) -> dict[str, str]:
+    from conftest import ALL_WIDGETS, mint_jwt
 
-    return {"Authorization": f"Bearer {mint_jwt(rsa_keys)}"}
+    return {"Authorization": f"Bearer {mint_jwt(rsa_keys, widgets=widgets if widgets is not None else ALL_WIDGETS)}"}
 
 
 class TestStatsApi:
     async def test_requires_auth(self, gateway_env) -> None:
         resp = gateway_env["client"].get("/api/v1/admin/stats/overview")
         assert resp.status_code == 401
+
+    async def test_requires_dashboard_view(self, gateway_env, rsa_keys) -> None:
+        resp = gateway_env["client"].get(
+            "/api/v1/admin/stats/overview?hours=1",
+            headers=auth_headers(rsa_keys, widgets=["system:view"]),
+        )
+        assert resp.status_code == 403
 
     async def test_overview_counts_by_status(self, gateway_env, rsa_keys) -> None:
         async with gateway_env["pool"].connection() as conn:

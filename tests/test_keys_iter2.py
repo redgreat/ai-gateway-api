@@ -65,6 +65,61 @@ class TestKeyTypeImmutable:
         assert "key_type" not in KeyUpdate.model_fields
 
 
+class TestDeleteKeyCascadesApiRules:
+    async def test_soft_deletes_api_layer_rules(self, conn, operator_id) -> None:
+        """删除 Key 时级联软删同前缀的 API 层限额规则。"""
+        from app.domain.rules import normalize_target_key
+        from app.repositories import routing_repo
+        from app.services import routing_service
+
+        key = await make_key(conn, operator_id, name="cascade-key")
+        target = {"key_prefix": key["key_prefix"]}
+        target_key = normalize_target_key("API", target)
+        await routing_repo.insert_rule(
+            conn,
+            {
+                "layer": "API",
+                "target": target,
+                "target_key": target_key,
+                "metric": "RPM",
+                "window_unit": "MINUTE",
+                "threshold": 12,
+                "action": "REJECT",
+                "remark": "待级联删除",
+                "created_by_id": operator_id,
+            },
+        )
+        other = await make_key(conn, operator_id, name="keep-key")
+        other_target = {"key_prefix": other["key_prefix"]}
+        await routing_repo.insert_rule(
+            conn,
+            {
+                "layer": "API",
+                "target": other_target,
+                "target_key": normalize_target_key("API", other_target),
+                "metric": "RPM",
+                "window_unit": "MINUTE",
+                "threshold": 9,
+                "action": "REJECT",
+                "remark": "应保留",
+                "created_by_id": operator_id,
+            },
+        )
+        await conn.commit()
+        await keys_service.set_status(
+            conn, key["id"], status="DISABLED", version=key["version"], operator_id=operator_id
+        )
+        await keys_service.delete_key(conn, key["id"], operator_id=operator_id)
+        await conn.commit()
+        remaining = await routing_service.list_rules(conn, page=1, size=50, layer="API", target_key=target_key)
+        assert remaining == []
+        kept = await routing_service.list_rules(
+            conn, page=1, size=50, layer="API", target_key=normalize_target_key("API", other_target)
+        )
+        assert len(kept) == 1
+        assert kept[0]["remark"] == "应保留"
+
+
 class TestCopyConfig:
     async def test_create_response_embeds_real_key(self, conn, operator_id) -> None:
         key = await make_key(conn, operator_id)

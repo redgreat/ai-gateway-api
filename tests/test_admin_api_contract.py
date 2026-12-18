@@ -68,6 +68,28 @@ class TestAdminApiContract:
         )
         assert updated["context_window"] == 8192
         detail = api("PUT", f"/channels/{channel_id}", json={"version": detail["version"], "remark": "契约"})
+        # 已发布别名 gpt-e2e 仅此渠道一个候选：停用被拒（409），信息列出受影响别名
+        rejected = api("POST", f"/channels/{channel_id}/disable", 409, json={"version": detail["version"]})
+        assert "gpt-e2e" in str(rejected)
+        # 补一个备用渠道候选并重新发布后，停用放行
+        backup = api(
+            "POST", "/channels", 201, json={"name": "ch-backup", "base_url": "https://up2.test.local", "secret": "sk-b"}
+        )
+        async with gateway_env["pool"].connection() as conn:
+            await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (backup["id"],))
+            await conn.commit()
+        api("POST", f"/channels/{backup['id']}/activate")
+        backup_model = api(
+            "POST", f"/channels/{backup['id']}/models", 201, json={"upstream_model": "gpt-real-2", "capabilities": {}}
+        )
+        alias_id = gateway_env["alias"]["id"]
+        api(
+            "POST",
+            f"/model-aliases/{alias_id}/routes",
+            201,
+            json={"channel_model_id": backup_model["id"]},
+        )
+        api("POST", f"/model-aliases/{alias_id}/publish")
         disabled = api("POST", f"/channels/{channel_id}/disable", json={"version": detail["version"]})
         assert disabled["admin_status"] == "DISABLED"
         assert disabled["active_alias_references"] >= 1
@@ -90,18 +112,26 @@ class TestAdminApiContract:
             "PUT", f"/model-aliases/routes/{routes[0]['id']}", json={"version": routes[0]["version"], "weight": 50}
         )
         assert route["weight"] == 50
+        # 候选链 priority：更新保存并返回，越界 422
+        route = api(
+            "PUT", f"/model-aliases/routes/{routes[0]['id']}", json={"version": route["version"], "priority": 2}
+        )
+        assert route["priority"] == 2 and route["weight"] == 50
+        api("PUT", f"/model-aliases/routes/{routes[0]['id']}", 422, json={"version": route["version"], "priority": -1})
+        assert api("GET", f"/model-aliases/{alias_id}/routes")["items"][0]["priority"] == 2
         alias = api("PUT", f"/model-aliases/{alias_id}", json={"version": alias["version"], "remark": "契约"})
         published = api("POST", f"/model-aliases/{alias_id}/publish", json={"version": alias["version"]})
         assert published["revision"]["revision_no"] >= 2
         rolled = api("POST", f"/model-aliases/{alias_id}/rollback", json={"source_revision_id": revisions[-1]["id"]})
         assert rolled["revision"]["source_revision_id"] == revisions[-1]["id"]
         created = api("POST", "/model-aliases", 201, json={"alias": "gpt-contract"})
-        api(
+        new_route = api(
             "POST",
             f"/model-aliases/{created['id']}/routes",
             201,
-            json={"channel_model_id": gateway_env["model"]["id"]},
+            json={"channel_model_id": gateway_env["model"]["id"], "priority": 5, "weight": 20},
         )
+        assert (new_route["priority"], new_route["weight"]) == (5, 20)
         disabled = api("POST", f"/model-aliases/{alias_id}/disable", json={"version": rolled["version"]})
         assert disabled["status"] == "DISABLED"
 

@@ -16,6 +16,7 @@ from lunz.db import jsonb
 from psycopg import AsyncConnection
 
 from app.domain.pricing import validate_periods
+from app.domain.text import join_names
 from app.repositories import admin_logs_repo, pricing_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -179,8 +180,9 @@ async def disable_policy(
     before = await get_policy(conn, policy_id)
     if before["status"] != "PUBLISHED":
         raise Conflict("只有已发布的策略可以停用")
-    if await pricing_repo.count_models_using(conn, policy_id) > 0:
-        raise Conflict("有模型正在使用该策略，请先在模型页更换策略")
+    using = await pricing_repo.list_model_aliases_using(conn, policy_id)
+    if using:
+        raise Conflict(f"有模型正在使用该策略（{join_names(using)}），请先在模型页更换策略")
     async with conn.transaction():
         row = await pricing_repo.update_policy(conn, policy_id, version, {"status": "DISABLED"}, operator_id)
         if row is None:

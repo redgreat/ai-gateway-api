@@ -13,6 +13,7 @@ from psycopg import AsyncConnection
 from app.crypto import decrypt_secret, encrypt_secret, secret_fingerprint
 from app.domain.enums import ChannelAdminStatus
 from app.domain.statemachines import channel_deletable, check_channel_transition
+from app.domain.text import join_names
 from app.errors import ChannelNotVerified
 from app.repositories import admin_logs_repo, channels_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
@@ -213,7 +214,13 @@ async def disable_channel(
 ) -> dict[str, Any]:
     before = await get_channel(conn, channel_id)
     check_channel_transition(before["admin_status"], ChannelAdminStatus.DISABLED)
-    # 保护：不能停用仍被已发布别名引用的最后可用渠道由选路层保证；一期提示引用数
+    # 保护：停用会使某个已发布别名失去最后一个可用候选时拒绝，并列出受影响别名
+    stranded = await channels_repo.list_aliases_losing_last_candidate(conn, channel_id)
+    if stranded:
+        raise Conflict(
+            f"停用后将导致以下已发布模型别名失去最后一个可用候选：{join_names(stranded)}；"
+            "请先为这些别名补充其他可用渠道的候选并重新发布，或先停用这些别名"
+        )
     refs = await count_active_references(conn, channel_id)
     async with conn.transaction():
         row = await channels_repo.set_admin_status(

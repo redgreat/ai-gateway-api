@@ -105,6 +105,48 @@ class TestChannels:
         disabled = await channels_service.disable_channel(conn, str(row["id"]), operator_id=operator_id)
         assert disabled["admin_status"] == "DISABLED"
 
+    async def test_disable_blocked_when_last_candidate_of_published_alias(self, conn, operator_id) -> None:
+        """停用会让已发布别名失去最后一个可用候选 → 拒绝，错误信息列出受影响别名。"""
+        bundle = await make_published_alias(conn, operator_id, alias="gpt-last")
+        other = await make_published_alias(conn, operator_id, alias="gpt-last-b")
+        channel_id = str(bundle["channel"]["id"])
+        with pytest.raises(Conflict) as exc_info:
+            await channels_service.disable_channel(conn, channel_id, operator_id=operator_id)
+        message = str(exc_info.value)
+        assert "gpt-last" in message
+        assert "gpt-last-b" not in message  # 另一别名走的是另一渠道，不受影响
+        # 拒绝后渠道仍为启用
+        assert (await channels_service.get_channel(conn, channel_id))["admin_status"] == "ACTIVE"
+        # 别名先停用后，渠道可以停用（成功路径保持）
+        await models_service.disable_alias(conn, str(bundle["alias"]["id"]), operator_id=operator_id)
+        disabled = await channels_service.disable_channel(conn, channel_id, operator_id=operator_id)
+        assert disabled["admin_status"] == "DISABLED"
+        assert other["alias"]["status"] == "PUBLISHED"
+
+    async def test_disable_allowed_when_alias_has_other_available_candidate(self, conn, operator_id) -> None:
+        """别名在其他启用渠道还有可用候选（修订已发布）时，停用本渠道放行。"""
+        bundle = await make_published_alias(conn, operator_id, alias="gpt-multi")
+        backup = await make_channel(conn, operator_id, name="ch-backup")
+        await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (backup["id"],))
+        await channels_service.activate_channel(conn, str(backup["id"]), operator_id=operator_id)
+        backup_model = await channels_service.add_channel_model(
+            conn,
+            str(backup["id"]),
+            values={"upstream_model": "gpt-real-2", "modality": "CHAT"},
+            operator_id=operator_id,
+        )
+        alias_id = str(bundle["alias"]["id"])
+        await models_service.add_route(
+            conn, alias_id, values={"channel_model_id": backup_model["id"]}, operator_id=operator_id
+        )
+        # 候选链未重新发布前，运行时仍只走主渠道 → 仍应拒绝
+        with pytest.raises(Conflict, match="gpt-multi"):
+            await channels_service.disable_channel(conn, str(bundle["channel"]["id"]), operator_id=operator_id)
+        await models_service.publish_alias(conn, alias_id, operator_id=operator_id)
+        disabled = await channels_service.disable_channel(conn, str(bundle["channel"]["id"]), operator_id=operator_id)
+        assert disabled["admin_status"] == "DISABLED"
+        assert disabled["active_alias_references"] >= 1
+
     async def test_pending_channel_deletable(self, conn, operator_id) -> None:
         row = await make_channel(conn, operator_id)
         await channels_service.delete_channel(conn, str(row["id"]), operator_id=operator_id)
@@ -185,6 +227,37 @@ class TestModels:
         )
         assert rolled["revision"]["revision_no"] == 2
         assert rolled["revision"]["source_revision_id"] == first_revision_id
+
+    async def test_route_priority_saved_returned_and_published(self, conn, operator_id) -> None:
+        """前端提交候选 priority/weight：新增与修改均能保存并返回，发布后进入修订候选链。"""
+        bundle = await make_published_alias(conn, operator_id, alias="gpt-prio")
+        backup = await make_channel(conn, operator_id, name="ch-prio-backup")
+        await conn.execute("UPDATE channels SET last_test_ok = TRUE WHERE id = %s", (backup["id"],))
+        await channels_service.activate_channel(conn, str(backup["id"]), operator_id=operator_id)
+        backup_model = await channels_service.add_channel_model(
+            conn,
+            str(backup["id"]),
+            values={"upstream_model": "gpt-real-2", "modality": "CHAT"},
+            operator_id=operator_id,
+        )
+        alias_id = str(bundle["alias"]["id"])
+        added = await models_service.add_route(
+            conn,
+            alias_id,
+            values={"channel_model_id": backup_model["id"], "priority": 7, "weight": 30},
+            operator_id=operator_id,
+        )
+        assert (added["priority"], added["weight"]) == (7, 30)
+        updated = await models_service.update_route(
+            conn, str(added["id"]), version=added["version"], changes={"priority": 3}, operator_id=operator_id
+        )
+        assert (updated["priority"], updated["weight"]) == (3, 30)
+        listed = {r["id"]: r for r in await models_service.list_routes(conn, alias_id)}
+        assert (listed[added["id"]]["priority"], listed[added["id"]]["weight"]) == (3, 30)
+        published = await models_service.publish_alias(conn, alias_id, operator_id=operator_id)
+        by_model = {c["channel_model_id"]: c for c in published["revision"]["candidates"]}
+        assert (by_model[backup_model["id"]]["priority"], by_model[backup_model["id"]]["weight"]) == (3, 30)
+        assert by_model[bundle["model"]["id"]]["priority"] == 0
 
     async def test_modality_mismatch_rejected(self, conn, operator_id) -> None:
         bundle = await make_published_alias(conn, operator_id, alias="gpt-mm")

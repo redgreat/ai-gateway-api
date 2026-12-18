@@ -32,7 +32,7 @@ dependencies = [
     # lunz 公共包（云效制品库 snapshot 仓导入，见下方 [[tool.uv.index]] 与 [tool.uv.sources]）
     "lunz-core>=0.1.0.dev0,<0.2",
     "lunz-config>=0.1.0.dev0,<0.2",
-    "lunz-logging>=0.1.0.dev0,<0.2",
+    "lunz-logging[sls]>=0.1.0.dev0,<0.2",
     "lunz-http>=0.1.0.dev0,<0.2",
     "lunz-fastapi>=0.1.0.dev0,<0.2",
     "lunz-db[jobs]>=0.1.0.dev0,<0.2",

@@ -58,6 +58,21 @@ function Start-DevProcess {
   Write-Host "  $Name 已启动 pid=$($proc.Id)，日志 $LogFile"
 }
 
+# 本地 commons 里的 lunz-logging 已升级（logger_levels / SLS），但制品库尚未发布对应版本；
+# 启动前装本地包并阻止 uv run 自动同步回锁文件中的旧版，否则后端会因 logger_levels 参数启动失败。
+$LocalLogging = Join-Path (Split-Path -Parent $ApiRoot) 'lunz-python-commons\packages\lunz-logging'
+if (Test-Path $LocalLogging) {
+  Write-Host "== 使用本地 lunz-logging 开发包 =="
+  $LoggingSource = "lunz-logging @ file:///$($LocalLogging -replace '\\','/')"
+  Push-Location -LiteralPath $ApiRoot
+  try {
+    & uv pip install --no-deps $LoggingSource | Write-Host
+  } finally {
+    Pop-Location
+  }
+  $env:UV_NO_SYNC = '1'
+}
+
 Write-Host "== 释放端口 =="
 Stop-PortListeners -Port $ApiPort
 Stop-PortListeners -Port $UiPort
@@ -69,7 +84,7 @@ Start-DevProcess -Name 'api' -WorkDir $ApiRoot `
 
 Write-Host "== 启动前端（: $UiPort）=="
 Start-DevProcess -Name 'ui' -WorkDir $UiRoot `
-  -Command 'npm run dev' `
+  -Command 'node node_modules/vite/bin/vite.js' `
   -LogFile (Join-Path $LogDir 'dev-ui.log')
 
 Write-Host '== 等待后端就绪 =='

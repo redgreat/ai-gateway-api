@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from lunz.config import LunzSettings
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from lunz.logging import SlsOptions
 
 
 class ApiSettings(BaseModel):
@@ -56,9 +59,51 @@ class SecuritySettings(BaseModel):
     admin_hmac_secrets: dict[str, str] = Field(default_factory=dict)
 
 
+class SlsLoggingSettings(BaseModel):
+    """阿里云日志服务直传配置；密钥走 `${ENV}` 占位符，不写入仓库。"""
+
+    enabled: bool = False
+    endpoint: str = ""
+    project: str = ""
+    logstore: str = ""
+    access_key_id: str = ""
+    access_key_secret: str = ""
+    topic: str = ""  # 空则取 service_name
+    source: str = ""  # 空则取主机名
+    batch_size: int = 200
+    flush_interval_seconds: float = 2.0
+    queue_capacity: int = 10000
+    max_retries: int = 3
+    timeout_seconds: float = 5.0
+
+
 class LoggingSettings(BaseModel):
     level: str = "INFO"
     json_output: bool = True
+    # 按 logger 名覆盖级别，例如压住 httpx / litellm 噪音；未列出的继承 level
+    levels: dict[str, str] = Field(default_factory=dict)
+    sls: SlsLoggingSettings = Field(default_factory=SlsLoggingSettings)
+
+    def sls_options(self, service: str) -> SlsOptions | None:
+        """未启用返回 None；启用时转换为公共包 SlsOptions（延迟导入避免可选依赖前置）。"""
+        if not self.sls.enabled:
+            return None
+        from lunz.logging import SlsOptions
+
+        return SlsOptions(
+            endpoint=self.sls.endpoint,
+            project=self.sls.project,
+            logstore=self.sls.logstore,
+            access_key_id=self.sls.access_key_id,
+            access_key_secret=self.sls.access_key_secret,
+            topic=self.sls.topic or service,
+            source=self.sls.source,
+            batch_size=self.sls.batch_size,
+            flush_interval_seconds=self.sls.flush_interval_seconds,
+            queue_capacity=self.sls.queue_capacity,
+            max_retries=self.sls.max_retries,
+            timeout_seconds=self.sls.timeout_seconds,
+        )
 
 
 class RuntimeSettings(BaseModel):
@@ -158,6 +203,10 @@ class Settings(LunzSettings):
             problems.append("security.api_key_pepper 未配置（API Key 哈希 pepper）")
         if not self.security.channel_secret_key:
             problems.append("security.channel_secret_key 未配置（渠道凭据主密钥）")
+        if self.logging.sls.enabled:
+            for field_name in ("endpoint", "project", "logstore", "access_key_id", "access_key_secret"):
+                if not getattr(self.logging.sls, field_name):
+                    problems.append(f"logging.sls.{field_name} 未配置（logging.sls.enabled=true 时必填）")
         if self.oss.enabled:
             if self.oss.provider == "sts":
                 required = (

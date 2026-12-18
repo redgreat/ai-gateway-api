@@ -42,6 +42,9 @@ def main() -> None:
         workers=settings.api.workers,
         reload=True,
         factory=False,
+        # 不让 uvicorn 安装自己的 Handler：启动与 access 日志统一走根日志器，
+        # 才能同时进入 stdout 与可选 SLS 通道。
+        log_config=None,
         loop="none" if sys.platform == "win32" else "auto",
     )
 

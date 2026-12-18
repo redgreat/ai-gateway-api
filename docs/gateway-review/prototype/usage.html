@@ -15,7 +15,7 @@
     <div class="ry-head__main">
       <div class="ry-crumbs"><span>监控与审计</span><i>›</i><span>模型调用日志</span></div>
       <h1 class="ry-title">模型调用日志<span class="ry-title__note">应用负责人</span></h1>
-      <p class="ry-subtitle">各业务系统把模型调用上传到网关。本页按人员、状态与时间查看，只记模型，不记 MCP 和别的对外服务。</p>
+      <p class="ry-subtitle">各业务系统与个人把模型调用上传到网关。本页按人员、状态与时间查看，只记模型，不记 MCP 和别的对外服务。</p>
     </div>
     <div class="ry-head__actions"><button type="button" class="ry-btn" id="ry-page-notes-trigger">页面说明</button></div>
   </div>
@@ -34,7 +34,7 @@
       <label class="ry-filter__item"><span>开始时间</span><input class="ry-input" id="u-from" type="datetime-local"></label>
       <label class="ry-filter__item"><span>结束时间</span><input class="ry-input" id="u-to" type="datetime-local"></label>
       <label class="ry-filter__item" style="min-width:260px"><span>关键字</span>
-        <input class="ry-input" id="u-kw" placeholder="TraceId / 模型别名">
+        <input class="ry-input" id="u-kw" placeholder="TraceId / 模型名称">
       </label>
       <div class="ry-filter__item" style="align-self:end">
         <button type="button" class="ry-btn ry-btn--primary ry-btn--sm" id="u-query">查询</button>
@@ -44,10 +44,10 @@
     </div>
   </div></div>
 
-  <div class="ry-card"><div class="ry-card__head"><b>上传上来的模型调用</b><span class="ry-hint">点一行看计量与尝试。费用汇总在「费用明细」。</span></div>
+  <div class="ry-card"><div class="ry-card__head"><b>上传上来的模型调用</b><span class="ry-hint">点一行看计量、尝试与附件。费用汇总在「费用明细」。</span></div>
     <div class="ry-card__body ry-card__body--flush">
       <div class="ry-table__wrap"><table class="ry-table" id="usage-table"><thead><tr>
-        <th>时间 / 人员</th><th>Trace / 模型</th><th>状态</th><th>总耗时</th><th>首 Token</th><th>Token</th><th>费用</th>
+        <th>时间 / 人员</th><th>Trace / 模型</th><th>状态</th><th>总耗时</th><th>首 Token</th><th>Token</th><th>费用</th><th>附件</th>
       </tr></thead><tbody id="usage-rows">
         <tr data-system="CRM" data-person="未加入人员" data-status="成功" data-time="2026-12-07T16:40:58" data-ms="296" data-in="0" data-out="0" data-first="—（命中缓存）" data-tries="0 次" data-search="tr-8f21ac00 chat-default" data-model="chat-default" data-trace="tr-8f21ac00" data-cost="¥0.0000" data-verdict="通过（未调用上游）">
           <td><div>12/07 16:40:58</div><div class="ry-hint">未加入人员 · CRM</div></td>
@@ -57,8 +57,9 @@
           <td>—<div class="ry-hint">命中缓存</div></td>
           <td>0<div class="ry-hint">入 0 / 出 0</div></td>
           <td>¥0.0000</td>
+          <td><span class="ry-hint">无</span></td>
         </tr>
-        <tr data-system="CRM" data-person="付波" data-status="成功" data-time="2026-12-04T18:31:00" data-ms="7360" data-in="2577" data-out="712" data-first="1.02 s" data-tries="2 次" data-search="tr-a31c90ab chat-default" data-model="chat-default" data-trace="tr-a31c90ab" data-cost="¥0.0658" data-verdict="通过">
+        <tr data-system="CRM" data-person="付波" data-status="成功" data-time="2026-12-04T18:31:00" data-ms="7360" data-in="2577" data-out="712" data-first="1.02 s" data-tries="2 次" data-search="tr-a31c90ab chat-default" data-model="chat-default" data-trace="tr-a31c90ab" data-cost="¥0.0658" data-verdict="通过" data-attachments='[{"name":"季度报表.xlsx","type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","size":184320,"oss_url":"oss://vpshz-new/AIGW/fat/attachments/3f/3f2a9c1e8b7d-季度报表.xlsx"}]'>
           <td><div>12/04 18:31:00</div><div class="ry-hint">付波 · CRM</div></td>
           <td><div class="ry-cellname">tr-a31c90</div><div class="ry-hint">chat-default</div></td>
           <td><span class="ry-tag ry-tag--ok">成功</span></td>
@@ -66,8 +67,9 @@
           <td>1.02 s<div class="ry-hint">草拟 4.10 s / 收束 3.23 s</div></td>
           <td>3,289<div class="ry-hint">入 2,577 / 出 712</div></td>
           <td>¥0.0658</td>
+          <td><button type="button" class="ry-btn ry-btn--sm" data-att-trigger>有 · 1 个</button></td>
         </tr>
-        <tr data-system="CRM" data-person="朱广修" data-status="成功" data-time="2026-12-02T09:28:15" data-ms="1020" data-in="1244" data-out="380" data-first="0.35 s" data-tries="1 次" data-search="tr-09e21c44 chat-default" data-model="chat-default" data-trace="tr-09e21c44" data-cost="¥0.0325" data-verdict="通过">
+        <tr data-system="CRM" data-person="朱广修" data-status="成功" data-time="2026-12-02T09:28:15" data-ms="1020" data-in="1244" data-out="380" data-first="0.35 s" data-tries="1 次" data-search="tr-09e21c44 chat-default" data-model="chat-default" data-trace="tr-09e21c44" data-cost="¥0.0325" data-verdict="通过" data-attachments='[{"name":"需求规格.pdf","type":"application/pdf","size":524288,"oss_url":"oss://vpshz-new/AIGW/fat/attachments/7b/7b1c44d0a9e2-需求规格.pdf"},{"name":"客户清单.xlsx","type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","size":96256,"oss_url":"oss://vpshz-new/AIGW/fat/attachments/c2/c2e8b7f1a304-客户清单.xlsx"}]'>
           <td><div>12/02 09:28:15</div><div class="ry-hint">朱广修 · CRM</div></td>
           <td><div class="ry-cellname">tr-09e21c</div><div class="ry-hint">chat-default</div></td>
           <td><span class="ry-tag ry-tag--ok">成功</span></td>
@@ -75,6 +77,7 @@
           <td>0.35 s</td>
           <td>1,624<div class="ry-hint">入 1,244 / 出 380</div></td>
           <td>¥0.0325</td>
+          <td><button type="button" class="ry-btn ry-btn--sm" data-att-trigger>有 · 2 个</button></td>
         </tr>
         <tr data-system="CRM" data-person="崔超平" data-status="成功" data-time="2026-12-01T18:31:00" data-ms="1360" data-in="1032" data-out="410" data-first="0.41 s" data-tries="1 次" data-search="tr-c01aa812 chat-default" data-model="chat-default" data-trace="tr-c01aa812" data-cost="¥0.0288" data-verdict="通过">
           <td><div>12/01 18:31:00</div><div class="ry-hint">崔超平 · CRM</div></td>
@@ -84,6 +87,7 @@
           <td>0.41 s</td>
           <td>1,442<div class="ry-hint">入 1,032 / 出 410</div></td>
           <td>¥0.0288</td>
+          <td><span class="ry-hint">无</span></td>
         </tr>
         <tr data-system="报表服务" data-person="未加入人员" data-status="失败" data-time="2026-12-01T02:10:00" data-ms="820" data-in="860" data-out="0" data-first="未返回" data-tries="2 次" data-search="tr-night4401 chat-default" data-model="chat-default" data-trace="tr-night4401" data-cost="¥0.0000" data-verdict="通过（上游超时，失败不计费）">
           <td><div>12/01 02:10:00</div><div class="ry-hint">未加入人员 · 报表服务</div></td>
@@ -93,6 +97,7 @@
           <td>未返回<div class="ry-hint">上游超时</div></td>
           <td>860<div class="ry-hint">入 860 / 出 0</div></td>
           <td>¥0.0000</td>
+          <td><span class="ry-hint">无</span></td>
         </tr>
         <tr data-system="示例科技" data-person="未加入人员" data-status="处理中" data-time="2026-12-07T19:40:12" data-ms="4100" data-in="2200" data-out="0" data-first="1.20 s" data-tries="1 次" data-search="tr-ext7712 chat-default" data-model="chat-default" data-trace="tr-ext7712" data-cost="¥0.0440" data-verdict="通过（尚未结束，费用按已产出估算）">
           <td><div>12/07 19:40:12</div><div class="ry-hint">未加入人员 · 示例科技</div></td>
@@ -102,6 +107,7 @@
           <td>1.20 s<div class="ry-hint">调用进行中</div></td>
           <td>2,200<div class="ry-hint">入 2,200 / 出 0</div></td>
           <td>¥0.0440</td>
+          <td><span class="ry-hint">无</span></td>
         </tr>
       </tbody></table></div>
       <p id="usage-empty" class="ry-hint" style="padding:28px;text-align:center" hidden>当前筛选条件下没有模型调用日志。</p>
@@ -112,7 +118,7 @@
     <div class="dlg-head"><div><small id="d-system">CRM</small><h3 id="d-title">模型调用</h3></div><div><button type="button" class="key-secondary" id="d-close">关闭</button></div></div>
     <dl class="ry-kv">
       <li><span>人员</span><b id="d-person"></b></li>
-      <li><span>模型别名</span><b id="d-model"></b></li>
+      <li><span>模型名称</span><b id="d-model"></b></li>
       <li><span>状态</span><b id="d-status"></b></li>
       <li><span>TraceId</span><b id="d-trace"></b></li>
     </dl>
@@ -125,26 +131,36 @@
       <li><span>费用</span><b id="d-cost"></b></li>
       <li><span>判定结果</span><b id="d-verdict"></b></li>
     </dl>
+    <p class="ry-hint" style="margin:8px 0 4px">附件（OSS 地址，点击可下载）</p>
+    <ul class="ry-kv" id="d-attachments"></ul>
     <p class="ry-hint" style="margin:8px 0 4px">隐私口径</p>
-    <p class="ry-hint">提示词正文与附件内容不入日志（见 spec/req9）；本页只记计量、尝试与判定结果。</p>
+    <p class="ry-hint">提示词正文与附件内容不入日志（见 spec/req9）；日志只记附件清单与 OSS 地址。</p>
+  </dialog>
+
+  <dialog id="att-dialog" aria-label="附件下载">
+    <div class="dlg-head"><div><small id="att-sub">调用日志附件</small><h3 id="att-title">选择要下载的附件</h3></div><div><button type="button" class="key-secondary" id="att-close">关闭</button></div></div>
+    <ul class="ry-kv" id="att-list"></ul>
+    <output class="ry-hint"></output>
   </dialog>
 </div>
 <h2>记录范围</h2>
 <div class="scroll"><table><thead><tr><th>规则项</th><th>处理方式</th></tr></thead><tbody>
   <tr><td>只记模型</td><td>各业务系统把一次模型调用作为一条链路上传：人员、状态、耗时、Token 与计量尝试。Git、数据库和其他 MCP 调用不进本页，记在 <a href="audit.html">应用调用日志</a>。</td></tr>
-  <tr><td>隐私</td><td>提示词正文与附件内容不入日志（见 <a href="../spec/req9.html">spec/req9</a>）；附件只留清单与对象键。</td></tr>
+  <tr><td>附件与 OSS</td><td>调用随带附件（图片、PDF、Excel 等 data URI）原样透传上游并异步归档 OSS；日志记录附件清单与 OSS 地址（不记内容、不记签名 URL）。列表「是否上传附件」列点击可选附件下载，详情列出全部链接。</td></tr>
+  <tr><td>隐私</td><td>提示词正文与附件内容不入日志（见 <a href="../spec/req9.html">spec/req9</a>）；附件只留清单、对象键与 OSS 地址。</td></tr>
   <tr><td>费用</td><td>列表可看单条成本，费用汇总以 <a href="cost.html">费用明细</a> 为准。</td></tr>
-  <tr><td>筛选与导出</td><td>支持起止时间筛选，可按来源系统、人员、状态与关键字查询（关键字匹配 TraceId 与模型别名）；支持导出，导出沿用当前查询权限并记审计。</td></tr>
+  <tr><td>筛选与导出</td><td>支持起止时间筛选，可按来源系统、人员、状态与关键字查询（关键字匹配 TraceId 与模型名称）；支持导出，导出沿用当前查询权限并记审计。</td></tr>
 </tbody></table></div>
 <script>
 window.PCN_PAGE = {
   id: 'GW-USAGE-01', scope: 'PC', ref: '《身份与用量》',
-  coverage: '各业务系统上传的模型调用日志。只记模型，按人员、状态、起止时间与关键字筛选，点一行看计量与尝试；支持导出，费用汇总以费用明细为准。',
+  coverage: '各业务系统与个人上传的模型调用日志。只记模型，按人员、状态、起止时间与关键字筛选，点一行看计量、尝试与附件；列表可看是否上传附件并下载，支持导出，费用汇总以费用明细为准。',
   sections: [
-    { title: '页面介绍', body: '这是各系统上传上来的模型调用，不是网关自己再记一套 MCP 审计。MCP、Git、数据库的调用在应用调用日志。提示词正文与附件内容不入日志。' },
+    { title: '页面介绍', body: '这是各系统与个人上传上来的模型调用，不是网关自己再记一套 MCP 审计。MCP、Git、数据库的调用在应用调用日志。提示词正文与附件内容不入日志，附件只记清单与 OSS 地址。' },
     { title: '【筛选】查询', body: '位置：列表上方。作用与结果：按来源系统、人员、状态、起止时间和关键字过滤当前示例。重置清空条件。导出按当前查询条件出文件，导出沿用当前查询权限并记审计。' },
-    { title: '【表格】一行', body: '位置：列表任意一行。作用与结果：打开该次调用的计量与尝试——首 Token、总耗时、上游尝试、Token、费用与判定结果。' },
-    { title: '原型边界', body: '示例数据。费用单条为示例值，汇总以费用明细为准。' }
+    { title: '【表格】一行', body: '位置：列表任意一行。作用与结果：打开该次调用的计量与尝试——首 Token、总耗时、上游尝试、Token、费用、判定结果与全部附件链接（含 OSS 地址与下载）。' },
+    { title: '【表格】附件列', body: '位置：列表「附件」列。无附件显示「无」；有附件显示数量按钮，点击弹出附件清单，可逐个选择下载。下载走网关代理（沿用日志查看权限），不直连 OSS。' },
+    { title: '原型边界', body: '示例数据。费用单条为示例值，汇总以费用明细为准；下载为演示提示，不实际传输文件。' }
   ]
 };
 </script>

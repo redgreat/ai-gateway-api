@@ -7,9 +7,7 @@ from typing import Any
 from lunz.db import offset_limit, update_with_version
 from lunz.db.pool import DictConnection
 
-STAFF_COLS = (
-    "id, zr_employee_no, name, status, last_login_at, version, created_at, created_by_id, updated_at, updated_by_id"
-)
+STAFF_COLS = "id, zr_employee_no, name, department, status, last_login_at, version, created_at, created_by_id, updated_at, updated_by_id"
 BINDING_COLS = "id, staff_id, provider, external_id, external_login, last_synced_at, version"
 
 
@@ -80,6 +78,11 @@ async def sync_staff_name(conn: DictConnection, staff_id: str, name: str) -> Non
     await conn.execute("UPDATE staff SET name = %s WHERE id = %s", (name, staff_id))
 
 
+async def sync_staff_department(conn: DictConnection, staff_id: str, department: str) -> None:
+    """按用户中心同步部门（空串=已同步但 UCS 无部门；NULL=未同步）。不触碰版本号。"""
+    await conn.execute("UPDATE staff SET department = %s WHERE id = %s", (department, staff_id))
+
+
 async def set_staff_status(
     conn: DictConnection, staff_id: str, status: str, version: int, operator_id: str
 ) -> dict[str, Any] | None:
@@ -96,6 +99,15 @@ async def find_binding(conn: DictConnection, provider: str, external_id: str) ->
     cur = await conn.execute(
         f"SELECT {BINDING_COLS} FROM identity_bindings WHERE provider = %s AND external_id = %s AND deleted IS FALSE",
         (provider, external_id),
+    )
+    return await cur.fetchone()
+
+
+async def find_binding_by_staff(conn: DictConnection, staff_id: str) -> dict[str, Any] | None:
+    """按本地 staff 反查 UCS 绑定（拿 external_id 拉用户详情用）。"""
+    cur = await conn.execute(
+        f"SELECT {BINDING_COLS} FROM identity_bindings WHERE staff_id = %s AND provider = 'UCS' AND deleted IS FALSE",
+        (staff_id,),
     )
     return await cur.fetchone()
 

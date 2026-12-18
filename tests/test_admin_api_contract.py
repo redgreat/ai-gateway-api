@@ -188,14 +188,32 @@ class TestAdminApiContract:
     async def test_staff_and_me(self, api, gateway_env) -> None:
         rows = assert_page(api("GET", "/staff"))
         assert rows and rows[0]["zr_employee_no"] == "ZR00000001"
+        # 无 UCS 绑定的账号：部门标记为已同步无部门（空串），不再反复查用户中心
+        assert rows[0]["department"] == ""
         assert api("GET", "/staff/count")["total"] >= 1
         staff = api("GET", f"/staff/{gateway_env['operator']}")
-        assert staff["status"] == "ACTIVE"
+        assert staff["status"] == "ACTIVE" and staff["department"] == ""
         me = api("GET", "/me")
         assert me["staff_id"] == gateway_env["operator"] and "channel:edit" in me["widgets"]
         logs = assert_page(api("GET", "/operation-logs"))
         assert logs and logs[0]["action"]
         assert api("GET", "/operation-logs/count")["total"] >= 1
+
+    async def test_staff_department_synced_from_ucs(self, api, gateway_env) -> None:
+        pool = gateway_env["pool"]
+        async with pool.connection() as conn:
+            await conn.execute(
+                """INSERT INTO identity_bindings (staff_id, provider, external_id, external_login)
+                   VALUES (%s, 'UCS', 'u-dept-1', 'ZR00000001')""",
+                (gateway_env["operator"],),
+            )
+            await conn.commit()
+        rows = assert_page(api("GET", "/staff"))
+        assert rows[0]["department"] == "研发中心"
+        async with pool.connection() as conn:
+            cur = await conn.execute("SELECT department FROM staff WHERE id = %s", (gateway_env["operator"],))
+            assert (await cur.fetchone())["department"] == "研发中心"
+        assert api("GET", f"/staff/{gateway_env['operator']}")["department"] == "研发中心"
 
     async def test_dicts_and_settings(self, api) -> None:
         dict_type = api("POST", "/dict-types", 201, json={"type_code": "contract_kind", "type_name": "契约"})

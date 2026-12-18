@@ -9,7 +9,7 @@ from psycopg import AsyncConnection
 from app.api.deps import current_user, db_conn
 from app.api.schemas.common import Count, Page
 from app.api.schemas.staff import Me, OperationLog
-from app.services import staff_service
+from app.services import admin_logs_service
 
 router = APIRouter()
 
@@ -37,7 +37,7 @@ async def operation_logs(
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    rows = await staff_service.list_operation_logs(
+    rows = await admin_logs_service.list_operation_logs(
         conn, page=page, size=size, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
     )
     return {"page": page, "size": size, "items": rows}
@@ -52,7 +52,7 @@ async def count_operation_logs(
     user: CurrentUser = Depends(current_user),
 ):
     return {
-        "total": await staff_service.count_operation_logs(
+        "total": await admin_logs_service.count_operation_logs(
             conn, resource_type=resource_type, resource_id=resource_id, staff_id=staff_id
         )
     }

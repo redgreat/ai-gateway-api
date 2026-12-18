@@ -5,6 +5,8 @@ sync 流程按最不利路径设计，全链路无数据库查询（快照 + Red
 
 from __future__ import annotations
 
+import json
+import logging
 import random
 import time
 from collections.abc import AsyncIterator
@@ -13,9 +15,11 @@ from typing import Any
 
 import httpx
 from lunz.core import new_uuid7
+from lunz.core.timeutil import utcnow
 
 from app.crypto import hash_api_key
 from app.domain.enums import Endpoint
+from app.domain.pricing import compute_cost
 from app.domain.rules import kill_lookup_keys, rate_limit_lookup_keys
 from app.errors import (
     InvalidApiKey,
@@ -33,6 +37,8 @@ from app.gateway.selector import compile_candidates, weighted_pick
 from app.gateway.sink import LogSink
 from app.gateway.source_fields import SourceFields
 from app.runtime.snapshot import SnapshotStore
+
+logger = logging.getLogger("aigw.pipeline")
 
 
 class RateLimited(Exception):
@@ -207,9 +213,6 @@ class GatewayPipeline:
 
         命中详情记入 ctx.alert_hits → 日志 ext.limit_alert（预警扫描「用量告警触达」指标数据源）。
         """
-        import logging
-
-        log = logging.getLogger("aigw.ratelimit.alert")
 
         def _mark(hit: dict[str, Any]) -> None:
             ctx.alert_hits.append(
@@ -225,7 +228,7 @@ class GatewayPipeline:
         allowed, hit = await self.limiter.check_and_consume(rules)
         if not allowed and hit is not None:
             _mark(hit)
-            log.warning(
+            logger.warning(
                 "限流告警规则超限（放行）：%s %s %s>=%s/%s",
                 hit["layer"],
                 hit["target_key"],
@@ -236,7 +239,7 @@ class GatewayPipeline:
         exceeded, hit = await self.limiter.usage_exceeded(rules, metrics=("TPM", "TOKENS", "COST"), est=0)
         if exceeded and hit is not None:
             _mark(hit)
-            log.warning(
+            logger.warning(
                 "用量告警规则超限（放行）：%s %s %s>=%s/%s",
                 hit["layer"],
                 hit["target_key"],
@@ -316,8 +319,6 @@ class GatewayPipeline:
         - 正常完成：PRICED；流中断 / 客户端中断等按已产出计费并标记 PENDING_REVIEW（待核对）
         计价口径：准入时捕获的版本（改价冻结）+ 请求发生时段（北京时间峰谷）。
         """
-        from app.domain.pricing import compute_cost
-
         prompt = int(ctx.usage.get("prompt_tokens") or 0)
         completion = int(ctx.usage.get("completion_tokens") or 0)
         if prompt + completion <= 0:
@@ -328,8 +329,6 @@ class GatewayPipeline:
             return
         moment = ctx.started_wall
         if moment is None:
-            from lunz.core.timeutil import utcnow
-
             moment = utcnow()
         result = compute_cost(
             ctx.pricing["periods"],
@@ -379,8 +378,6 @@ class GatewayPipeline:
         error_message: str = "",
         reject_layer: str = "",
     ) -> None:
-        from lunz.core.timeutil import utcnow
-
         finished = utcnow()
         latency_ms = int((time.perf_counter() - ctx.started) * 1000)
         self.sink.enqueue(
@@ -543,7 +540,7 @@ class GatewayPipeline:
 
     def _error_frame(self, message: str) -> bytes:
         payload = {"error": {"code": "UPSTREAM_ERROR", "message": message[:300]}}
-        return f"data: {__import__('json').dumps(payload, ensure_ascii=False)}\n\ndata: [DONE]\n\n".encode()
+        return f"data: {json.dumps(payload, ensure_ascii=False)}\n\ndata: [DONE]\n\n".encode()
 
     def _channel_id_for(self, target: executor.UpstreamTarget) -> str | None:
         return target.channel_id or None

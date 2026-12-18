@@ -167,6 +167,7 @@ TEST_PEPPER = "test-pepper-0123456789"
 JWKS_URL = "https://ucs.test.local/jwks"
 TOKEN_URL = "https://ucs.test.local/oauth/token"  # noqa: S105 - 测试端点非密码
 MENUS_URL = "https://ucs.test.local/api/menus"
+USERS_URL = "https://ucs.test.local/api/v1/user/users"
 
 
 def apply_test_env(dsn: str, monkeypatch: pytest.MonkeyPatch | None = None) -> None:
@@ -221,6 +222,8 @@ async def app_client(pg_dsn, fake_redis, rsa_keys, monkeypatch):
         respx.get(JWKS_URL).respond(200, json=rsa_keys["jwks"])
         respx.post(TOKEN_URL).respond(200, json={"access_token": "x", "refresh_token": "y", "expires_in": 3600})
         respx.get(MENUS_URL).respond(200, json={"data": []})
+        # 用户详情（部门同步）：默认返回固定部门，具体用例可另建路由覆盖
+        respx.get(url__startswith=f"{USERS_URL}/").respond(200, json={"data": {"departmentName": "研发中心"}})
 
         from app.main import create_app
 

@@ -19,6 +19,7 @@ from lunz.core.errors import Unauthenticated, ValidationFailed
 from app.api.deps import get_security, get_state, require_widget
 from app.api.schemas.auth import UcsMeta
 from app.config import get_settings
+from app.services.ucs_user import users_api_base
 
 logger = logging.getLogger("aigw.ucsproxy")
 
@@ -28,15 +29,6 @@ router = APIRouter()
 _ALLOWED_PREFIXES = ("v1/user/roles", "v1/user/users", "v1/organization/")
 # 这些 POST 是分页查询（UCS 用 POST 传 filter），按只读对待
 _READONLY_POST_MARKERS = ("/paging", "/paging/count")
-
-
-def _ucs_api_base(menus_url: str) -> str:
-    """从 menus_url 截出 UCS API 根（含 /api），截不到返回空串。"""
-    marker = "/api/"
-    at = menus_url.find(marker)
-    if at < 0:
-        return ""
-    return menus_url[: at + len(marker) - 1]
 
 
 def _ucs_application_id(menus_url: str) -> str:
@@ -75,7 +67,7 @@ async def ucs_proxy(rest: str, request: Request, security: Any = Depends(get_sec
         raise Unauthenticated("账号未在本系统登记")
 
     settings = get_settings()
-    base = _ucs_api_base(settings.ucs.menus_url or "")
+    base = users_api_base(settings.ucs.menus_url or "")
     if not base:
         return JSONResponse(
             status_code=503, content={"error": {"code": "DEPENDENCY_UNAVAILABLE", "message": "未配置用户中心地址"}}

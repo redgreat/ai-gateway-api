@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from typing import Any
 
 from lunz.core.errors import Conflict, NotFound, ValidationFailed
@@ -25,8 +26,6 @@ def encode_value(raw: str, value_type: str) -> Any:
     if value_type == "boolean":
         return raw.strip().lower() in ("true", "1", "yes")
     if value_type == "json":
-        import json
-
         try:
             return json.loads(raw)
         except ValueError as exc:

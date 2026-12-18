@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import base64
 
+import httpx
 import pytest
 import respx  # noqa: F401 - 保持导入一致性
 from lunz.core.errors import Conflict, NotFound
 
+from app.config import Settings, UcsSettings
 from app.crypto import decode_master_key, hash_api_key
 from app.services import channels_service, keys_service, models_service, routing_service, staff_service, systems_service
 
@@ -322,3 +324,67 @@ class TestStaff:
             conn, other, status="DISABLED", version=int(staff["version"]), operator_id=operator_id
         )
         assert updated["status"] == "DISABLED"
+
+    @staticmethod
+    def _ucs_settings():
+        return Settings(
+            ucs=UcsSettings(
+                token_url="https://ucs.test.local/oauth/token",
+                menus_url="https://ucs.test.local/api/menus",
+                client_id="test-client",
+                client_secret="test-secret",
+            )
+        )
+
+    @respx.mock
+    async def test_list_syncs_department_with_binding(self, conn, operator_id) -> None:
+        respx.post("https://ucs.test.local/oauth/token").respond(200, json={"access_token": "x", "expires_in": 3600})
+        detail = respx.get("https://ucs.test.local/api/v1/user/users/u-1").respond(
+            200, json={"data": {"departmentName": " 数据部 "}}
+        )
+        await conn.execute(
+            """INSERT INTO identity_bindings (staff_id, provider, external_id, external_login)
+               VALUES (%s, 'UCS', 'u-1', 'ZR00000001')""",
+            (operator_id,),
+        )
+        await conn.commit()
+        async with httpx.AsyncClient() as client:
+            rows = await staff_service.list_staff(
+                conn, page=1, size=10, http_client=client, settings=self._ucs_settings()
+            )
+        assert detail.called
+        assert rows[0]["department"] == "数据部"
+        cur = await conn.execute("SELECT department FROM staff WHERE id = %s", (operator_id,))
+        assert (await cur.fetchone())["department"] == "数据部"
+        await conn.commit()
+
+    @respx.mock
+    async def test_list_marks_empty_department_without_binding(self, conn, operator_id) -> None:
+        respx.post("https://ucs.test.local/oauth/token").respond(200, json={"access_token": "x", "expires_in": 3600})
+        async with httpx.AsyncClient() as client:
+            rows = await staff_service.list_staff(
+                conn, page=1, size=10, http_client=client, settings=self._ucs_settings()
+            )
+        assert rows[0]["department"] == ""
+        cur = await conn.execute("SELECT department FROM staff WHERE id = %s", (operator_id,))
+        assert (await cur.fetchone())["department"] == ""
+        await conn.commit()
+
+    @respx.mock
+    async def test_list_keeps_null_when_ucs_detail_fails(self, conn, operator_id) -> None:
+        respx.post("https://ucs.test.local/oauth/token").respond(200, json={"access_token": "x", "expires_in": 3600})
+        respx.get("https://ucs.test.local/api/v1/user/users/u-1").respond(500, json={})
+        await conn.execute(
+            """INSERT INTO identity_bindings (staff_id, provider, external_id, external_login)
+               VALUES (%s, 'UCS', 'u-1', 'ZR00000001')""",
+            (operator_id,),
+        )
+        await conn.commit()
+        async with httpx.AsyncClient() as client:
+            rows = await staff_service.list_staff(
+                conn, page=1, size=10, http_client=client, settings=self._ucs_settings()
+            )
+        assert rows[0]["department"] is None
+        cur = await conn.execute("SELECT department FROM staff WHERE id = %s", (operator_id,))
+        assert (await cur.fetchone())["department"] is None
+        await conn.commit()

@@ -5,7 +5,13 @@
   **原样透传**给上游（不等任何 IO）；
 - 附件字节暂存 Redis（进程崩溃不丢），后台协程消费上传 OSS（幂等：同键同内容覆盖无妨）；
 - 上传失败指数退避重试 3 次后放弃并计数告警；日志先落库、上传后完成，oss_key 引用天然一致；
+- 日志附件元数据记录 OSS 地址（oss_key / oss_url），不落内容与签名 URL；
 - OSS 未启用时跳过暂存（本地/联调环境），metas 仍记录摘要键保持日志结构稳定。
+
+支持的 data URI 内容块（OpenAI 兼容协议）：
+- `{"type": "image_url", "image_url": {"url": "data:image/png;base64,..."}}`（图片/音频）
+- `{"type": "file", "file": {"filename": "报表.xlsx", "file_data": "data:application/vnd...;base64,..."}}`
+- `{"type": "input_file", "filename": "规格.pdf", "file_data": "data:application/pdf;base64,..."}`
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ import asyncio
 import base64
 import binascii
 import contextlib
+import json
 import logging
 import mimetypes
 from typing import Any
@@ -29,6 +36,19 @@ _MAX_INLINE_SCAN_PARTS = 200
 _STAGING_PREFIX = "aigw:attach:"
 _STAGING_TTL_SECONDS = 24 * 3600  # 暂存字节兜底 TTL：最坏情况一天内要么上传成功要么放弃
 _MAX_ATTEMPTS = 3
+# 默认允许的附件类型前缀（与 sys_settings invoke.attachment_allowed_prefixes 默认值一致）
+DEFAULT_ALLOWED_PREFIXES = [
+    "image/",
+    "audio/",
+    "application/pdf",
+    "text/csv",
+    "text/plain",
+    "application/msword",
+    "application/vnd.ms-excel",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.",
+]
+_FILE_PART_TYPES = ("file", "input_file")
 
 
 def parse_data_uri(uri: str) -> tuple[str, bytes] | None:
@@ -76,6 +96,54 @@ def iter_image_parts(messages: list[Any]) -> list[tuple[dict[str, Any], dict[str
     return found
 
 
+def iter_file_parts(messages: list[Any]) -> list[tuple[dict[str, Any], str, str | None]]:
+    """产出 (content_part, data_uri, filename)：file / input_file 内容块里的 data URI。
+
+    file 块形如 `{"type":"file","file":{"filename":"a.pdf","file_data":"data:..."}}`；
+    input_file 块字段在 part 顶层。无 data URI（如 file_id 引用）的块不参与扫描。
+    """
+    found: list[tuple[dict[str, Any], str, str | None]] = []
+    scanned = 0
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            scanned += 1
+            if scanned > _MAX_INLINE_SCAN_PARTS:
+                return found
+            if not isinstance(part, dict) or part.get("type") not in _FILE_PART_TYPES:
+                continue
+            file_obj = part.get("file") if isinstance(part.get("file"), dict) else part
+            uri = str(file_obj.get("file_data") or "")
+            if not uri.startswith(_DATA_URI_PREFIX):
+                continue
+            filename = str(file_obj.get("filename") or file_obj.get("name") or "").strip() or None
+            found.append((part, uri, filename))
+    return found
+
+
+def _build_meta(
+    mime: str, data: bytes, *, filename: str | None, max_bytes: int, allowed_prefixes: list[str]
+) -> dict[str, Any]:
+    if not any(mime.startswith(prefix) for prefix in allowed_prefixes):
+        raise ValidationFailed(fields={"attachments": f"不支持的附件类型 {mime}"})
+    if len(data) > max_bytes:
+        raise ValidationFailed(fields={"attachments": f"附件超出大小上限（{max_bytes // (1024 * 1024)}MB）"})
+    meta: dict[str, Any] = {
+        "size_bytes": len(data),
+        "content_type": mime,
+        "sha256": content_digest(data),
+        "source": "data_uri",
+        "_data": data,  # 仅供暂存使用，入日志前剔除
+    }
+    if filename:
+        meta["name"] = filename
+    return meta
+
+
 def scan_attachments(
     messages: list[Any],
     *,
@@ -84,7 +152,8 @@ def scan_attachments(
 ) -> list[dict[str, Any]]:
     """扫描并校验 data URI 附件（纯 CPU，无 IO）。
 
-    返回附件元数据列表（含 decoded bytes 供暂存）。类型/大小超限直接拒绝（ValidationFailed）。
+    覆盖 image_url / file / input_file 三类内容块；返回附件元数据列表（含 decoded bytes 供暂存）。
+    类型/大小超限直接拒绝（ValidationFailed）。
     """
     metas: list[dict[str, Any]] = []
     for _message, part in iter_image_parts(messages):
@@ -92,58 +161,55 @@ def scan_attachments(
         if parsed is None:
             continue
         mime, data = parsed
-        if not any(mime.startswith(prefix) for prefix in allowed_prefixes):
-            raise ValidationFailed(fields={"attachments": f"不支持的附件类型 {mime}"})
-        if len(data) > max_bytes:
-            raise ValidationFailed(fields={"attachments": f"附件超出大小上限（{max_bytes // (1024 * 1024)}MB）"})
-        metas.append(
-            {
-                "size_bytes": len(data),
-                "content_type": mime,
-                "sha256": content_digest(data),
-                "source": "data_uri",
-                "_data": data,  # 仅供暂存使用，入日志前剔除
-            }
-        )
+        metas.append(_build_meta(mime, data, filename=None, max_bytes=max_bytes, allowed_prefixes=allowed_prefixes))
+    for _part, uri, filename in iter_file_parts(messages):
+        parsed = parse_data_uri(uri)
+        if parsed is None:
+            continue
+        mime, data = parsed
+        metas.append(_build_meta(mime, data, filename=filename, max_bytes=max_bytes, allowed_prefixes=allowed_prefixes))
     return metas
 
 
-def finalize_metas(metas: list[dict[str, Any]], *, key_prefix: str) -> list[dict[str, Any]]:
-    """补确定性对象键、剔除字节，返回可入日志的元数据。"""
+def finalize_metas(metas: list[dict[str, Any]], *, key_prefix: str, bucket: str = "") -> list[dict[str, Any]]:
+    """补确定性对象键与 OSS 地址、剔除字节，返回可入日志的元数据。"""
     out: list[dict[str, Any]] = []
     for meta in metas:
+        filename = meta.get("name") or f"part{_ext_for(meta['content_type'])}"
         key = object_key(
             prefix=f"{key_prefix}attachments",
             digest=meta["sha256"],
-            filename=f"part{_ext_for(meta['content_type'])}",
+            filename=filename,
         )
         row = {k: v for k, v in meta.items() if not k.startswith("_")}
         row["oss_key"] = key
+        if bucket:
+            row["oss_url"] = f"oss://{bucket}/{key}"
         out.append(row)
     return out
 
 
-async def stage_attachments(redis: Any, metas: list[dict[str, Any]], *, key_prefix: str) -> list[dict[str, Any]]:
-    """把附件字节暂存 Redis 并入待上传队列；返回入日志的元数据（确定性 oss_key）。
+async def stage_attachments(
+    redis: Any, metas: list[dict[str, Any]], *, key_prefix: str, bucket: str = ""
+) -> list[dict[str, Any]]:
+    """把附件字节暂存 Redis 并入待上传队列；返回入日志的元数据（确定性 oss_key / oss_url）。
 
     幂等：同 digest 字节相同，重复 SET/入队无副作用（worker 上传幂等）。
     Redis 故障：fail-open——调用不被归档阻塞，记告警，元数据仍带 oss_key（悬空引用由周期校验发现）。
     """
-    out = finalize_metas(metas, key_prefix=key_prefix)
+    out = finalize_metas(metas, key_prefix=key_prefix, bucket=bucket)
     if not metas:
         return out
     try:
-        import json
-
         pipe = redis.pipeline(transaction=False)
-        for meta in metas:
+        for meta, row in zip(metas, out, strict=True):
             digest = meta["sha256"]
             # redis 客户端 decode_responses=True：二进制须 base64 落储（读回解码）
             data_b64 = base64.b64encode(meta["_data"]).decode()
             pipe.set(f"{_STAGING_PREFIX}data:{digest}", data_b64, ex=_STAGING_TTL_SECONDS)
             pipe.set(
                 f"{_STAGING_PREFIX}meta:{digest}",
-                json.dumps({"content_type": meta["content_type"]}),
+                json.dumps({"content_type": meta["content_type"], "oss_key": row["oss_key"]}),
                 ex=_STAGING_TTL_SECONDS,
             )
             pipe.rpush(f"{_STAGING_PREFIX}pending", digest)
@@ -223,22 +289,23 @@ class AttachmentUploader:
             # 字节已不在（TTL 过期或重复消费已清理）：无需上传——要么已传过，要么无望恢复
             return
         data = base64.b64decode(raw if isinstance(raw, str) else raw.decode())
-        import json
-
         meta_raw = await self.redis.get(f"{_STAGING_PREFIX}meta:{digest}")
         content_type = "application/octet-stream"
+        object_key_for = ""
         if meta_raw:
             try:
                 meta = json.loads(meta_raw if isinstance(meta_raw, str) else meta_raw.decode())
                 content_type = meta.get("content_type") or content_type
+                object_key_for = str(meta.get("oss_key") or "")
             except ValueError:
                 pass
-        # 键与 scan 侧 finalize_metas 同规则生成——确定性摘要键，日志引用与实际上传一致
-        object_key_for = object_key(
-            prefix=f"{self.key_prefix}attachments",
-            digest=digest,
-            filename=f"part{_ext_for(content_type)}",
-        )
+        if not object_key_for:
+            # 兼容旧暂存（无 oss_key）：与 finalize_metas 同规则兜底生成
+            object_key_for = object_key(
+                prefix=f"{self.key_prefix}attachments",
+                digest=digest,
+                filename=f"part{_ext_for(content_type)}",
+            )
 
         attempts_key = f"{_STAGING_PREFIX}attempts:{digest}"
         try:

@@ -10,8 +10,10 @@ import pytest
 from lunz.core.errors import ValidationFailed
 
 from app.gateway.attachments import (
+    DEFAULT_ALLOWED_PREFIXES,
     AttachmentUploader,
     finalize_metas,
+    iter_file_parts,
     iter_image_parts,
     parse_data_uri,
     scan_attachments,
@@ -112,6 +114,61 @@ class TestScanAttachments:
             scan_payload(make_data_uri(), max_bytes=10)
 
 
+class TestFileParts:
+    """文档类附件（file / input_file 内容块）：PDF / Excel 等 data URI。"""
+
+    def _file_payload(self, *, filename: str, mime: str, data: bytes, part_type: str = "file") -> dict[str, Any]:
+        uri = make_data_uri(mime, data)
+        if part_type == "input_file":
+            part: dict[str, Any] = {"type": "input_file", "filename": filename, "file_data": uri}
+        else:
+            part = {"type": "file", "file": {"filename": filename, "file_data": uri}}
+        return {
+            "model": "test-alias",
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "总结附件"}, part]}],
+        }
+
+    def test_scan_pdf_file_part(self):
+        pdf = b"%PDF-1.4 fake"
+        payload = self._file_payload(filename="规格说明.pdf", mime="application/pdf", data=pdf)
+        assert len(iter_file_parts(payload["messages"])) == 1
+        metas = scan_attachments(
+            payload["messages"], max_bytes=20 * 1024 * 1024, allowed_prefixes=DEFAULT_ALLOWED_PREFIXES
+        )
+        assert len(metas) == 1
+        meta = metas[0]
+        assert meta["name"] == "规格说明.pdf"
+        assert meta["content_type"] == "application/pdf"
+        assert meta["size_bytes"] == len(pdf)
+        assert meta["_data"] == pdf
+
+    def test_scan_input_file_xlsx_part(self):
+        xlsx = b"PK\x03\x04 fake xlsx"
+        payload = self._file_payload(
+            filename="报表.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            data=xlsx,
+            part_type="input_file",
+        )
+        metas = scan_attachments(
+            payload["messages"], max_bytes=20 * 1024 * 1024, allowed_prefixes=DEFAULT_ALLOWED_PREFIXES
+        )
+        assert metas[0]["name"] == "报表.xlsx"
+        assert metas[0]["content_type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    def test_file_without_data_uri_skipped(self):
+        payload = {
+            "model": "test-alias",
+            "messages": [{"role": "user", "content": [{"type": "file", "file": {"file_id": "f-1"}}]}],
+        }
+        assert iter_file_parts(payload["messages"]) == []
+
+    def test_file_type_disallowed_rejected(self):
+        payload = self._file_payload(filename="a.zip", mime="application/zip", data=b"PK\x03\x04")
+        with pytest.raises(ValidationFailed):
+            scan_attachments(payload["messages"], max_bytes=20 * 1024 * 1024, allowed_prefixes=DEFAULT_ALLOWED_PREFIXES)
+
+
 class TestFinalizeMetas:
     def test_deterministic_key(self):
         metas = scan_payload(make_data_uri())
@@ -125,6 +182,37 @@ class TestFinalizeMetas:
         # 同内容同键（幂等前提）
         rows2 = finalize_metas(scan_payload(make_data_uri()), key_prefix="gw/")
         assert rows2[0]["oss_key"] == row["oss_key"]
+        assert "oss_url" not in row
+
+    def test_oss_url_with_bucket_and_filename(self):
+        payload = {
+            "model": "test-alias",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "file",
+                            "file": {
+                                "filename": "报表.xlsx",
+                                "file_data": make_data_uri(
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"xlsx-bytes"
+                                ),
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+        metas = scan_attachments(
+            payload["messages"], max_bytes=20 * 1024 * 1024, allowed_prefixes=DEFAULT_ALLOWED_PREFIXES
+        )
+        rows = finalize_metas(metas, key_prefix="gw/", bucket="vpshz-new")
+        row = rows[0]
+        assert row["name"] == "报表.xlsx"
+        assert row["oss_key"].startswith("gw/attachments/")
+        assert row["oss_key"].endswith("报表.xlsx")
+        assert row["oss_url"] == f"oss://vpshz-new/{row['oss_key']}"
 
 
 class TestStageAndUpload:
@@ -135,12 +223,14 @@ class TestStageAndUpload:
         rows = await stage_attachments(redis, metas, key_prefix="gw/")
         assert rows[0]["oss_key"].startswith("gw/attachments/")
 
-        # Redis 暂存：base64 字节 + meta + pending 队列
+        # Redis 暂存：base64 字节 + meta（含 oss_key）+ pending 队列
         digest = rows[0]["sha256"]
         staged = await redis.get(f"aigw:attach:data:{digest}")
         assert staged is not None
         assert base64.b64decode(staged) == PNG_BYTES
         assert await redis.llen("aigw:attach:pending") == 1
+        meta_raw = await redis.get(f"aigw:attach:meta:{digest}")
+        assert rows[0]["oss_key"] in meta_raw
 
         # 上传器消费：字节到 OSS、暂存清理
         uploader = AttachmentUploader(redis, storage, key_prefix="gw/")

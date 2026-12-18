@@ -13,6 +13,7 @@ import pytest
 import respx
 from conftest import CHAT_RESPONSE, UPSTREAM_BASE, invoke_headers, wait_sink
 from httpx import Response
+from lunz.files.storage import StorageError
 
 pytestmark = pytest.mark.realpg
 
@@ -28,6 +29,11 @@ class FakeStorage:
     async def put(self, *, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
         self.objects[key] = (data, content_type)
         return key
+
+    async def get(self, *, key: str) -> bytes:
+        if key not in self.objects:
+            raise StorageError(f"对象不存在：{key}")
+        return self.objects[key][0]
 
 
 def data_uri_payload() -> dict:
@@ -198,6 +204,84 @@ class TestInvokeAttachments:
         ext = row["ext"]
         assert ext["biz-line"] == "sales"
         assert ext["scene"] == "test"
+
+    async def test_pdf_file_part_archived_and_downloadable(self, gateway_env, admin_token, monkeypatch) -> None:  # noqa: F811
+        """个人调用带 PDF/Excel 附件：原样透传 + 归档 OSS + 日志记 OSS 地址 + 管理台下载。"""
+        client = gateway_env["client"]
+        state = client.app.state.aigw
+        fake = FakeStorage()
+        original_storage = state.oss_storage
+        original_uploader_storage = state.attachment_uploader.storage
+        state.oss_storage = fake
+        state.attachment_uploader.storage = fake
+        monkeypatch.setattr(state.settings.oss, "bucket", "test-bucket")
+        pdf_bytes = b"%PDF-1.4 quarterly report"
+        uri = "data:application/pdf;base64," + base64.b64encode(pdf_bytes).decode()
+        payload = {
+            "model": "gpt-e2e",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "总结这份附件"},
+                        {"type": "file", "file": {"filename": "季度报表.pdf", "file_data": uri}},
+                    ],
+                }
+            ],
+        }
+        try:
+            with respx.mock:
+                route = respx.post(f"{UPSTREAM_BASE}/v1/chat/completions").mock(
+                    return_value=Response(200, json=CHAT_RESPONSE)
+                )
+                resp = client.post(
+                    "/v1/chat/completions", json=payload, headers=invoke_headers(gateway_env["key"]["plaintext"])
+                )
+            assert resp.status_code == 200, resp.text
+            # 原样透传：上游收到的 file 内容块与 data URI 不变
+            sent = json.loads(route.calls[0].request.content)
+            file_part = sent["messages"][0]["content"][1]["file"]
+            assert file_part["filename"] == "季度报表.pdf"
+            assert file_part["file_data"].startswith("data:application/pdf;base64,")
+
+            # 异步上传：字节入 OSS，键与日志 oss_key 一致
+            await state.attachment_uploader._drain_once()
+            assert len(fake.objects) == 1
+            oss_key, (data, mime) = next(iter(fake.objects.items()))
+            assert data == pdf_bytes and mime == "application/pdf"
+            assert oss_key.endswith("季度报表.pdf")
+
+            await wait_sink(client)
+            async with gateway_env["pool"].connection() as conn:
+                cur = await conn.execute("SELECT request_id, attachments FROM model_call_logs ORDER BY id DESC LIMIT 1")
+                row = await cur.fetchone()
+            assert row is not None
+            meta = row["attachments"][0]
+            assert meta["name"] == "季度报表.pdf"
+            assert meta["content_type"] == "application/pdf"
+            assert meta["oss_key"] == oss_key
+            assert meta["oss_url"] == f"oss://test-bucket/{oss_key}"
+
+            # 管理台下载：按日志元数据从 OSS 取回，带原文件名
+            dl = client.get(
+                f"/api/v1/admin/call-logs/{row['request_id']}/attachments/0/download",
+                headers={"Authorization": f"Bearer {admin_token}"},
+            )
+            assert dl.status_code == 200, dl.text
+            assert dl.content == pdf_bytes
+            assert dl.headers["content-type"].startswith("application/pdf")
+            assert "attachment;" in dl.headers["content-disposition"]
+            assert "%E5%AD%A3%E5%BA%A6%E6%8A%A5%E8%A1%A8.pdf" in dl.headers["content-disposition"]
+
+            # 越界索引 404
+            missing = client.get(
+                f"/api/v1/admin/call-logs/{row['request_id']}/attachments/9/download",
+                headers={"Authorization": f"Bearer {admin_token}"},
+            )
+            assert missing.status_code == 404
+        finally:
+            state.oss_storage = original_storage
+            state.attachment_uploader.storage = original_uploader_storage
 
     async def test_oversize_attachment_rejected(self, gateway_env) -> None:  # noqa: F811
         """超大小上限拒绝（校验不依赖 OSS）。"""

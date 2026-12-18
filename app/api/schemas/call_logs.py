@@ -10,6 +10,21 @@ from pydantic import IPvAnyAddress
 from app.api.schemas.common import ApiModel
 
 
+class AttachmentMeta(ApiModel):
+    """调用日志附件元数据（不落内容；data_uri 归档 OSS 记 oss_key/oss_url，header 留痕记 name/type/size/ref）。"""
+
+    source: str | None = None
+    name: str | None = None
+    type: str | None = None
+    size: int | None = None
+    ref: str | None = None
+    content_type: str | None = None
+    size_bytes: int | None = None
+    sha256: str | None = None
+    oss_key: str | None = None
+    oss_url: str | None = None
+
+
 class CallLog(ApiModel):
     """模型调用日志。"""
 
@@ -36,7 +51,7 @@ class CallLog(ApiModel):
     is_retry: bool | None = None
     sdk_version: str | None = None
     client_ip: IPvAnyAddress | None = None
-    attachments: Any | None = None
+    attachments: list[AttachmentMeta] | None = None
     ext: dict[str, Any] | None = None
     status: str
     http_status: int | None = None

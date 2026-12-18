@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from lunz.core.errors import ValidationFailed
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
@@ -20,6 +21,7 @@ from app.api.schemas.channels import (
     TimeoutConfig,
 )
 from app.api.schemas.common import Count, Items, Page
+from app.crypto import decode_master_key
 from app.domain.enums import Modality, Protocol
 from app.services import channels_service
 
@@ -67,14 +69,10 @@ class VersionBody(BaseModel):
 
 
 def _master_key(request: Request) -> bytes:
-    from app.crypto import decode_master_key
-
     return decode_master_key(get_settings().security.channel_secret_key)
 
 
 def _validate_base_url(url: str) -> None:
-    from lunz.core.errors import ValidationFailed
-
     if not url.startswith("https://") and not url.startswith("http://"):
         raise ValidationFailed(fields={"base_url": "必须是 http(s) 地址；生产环境要求 https"})
 

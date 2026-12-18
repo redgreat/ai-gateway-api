@@ -1,6 +1,6 @@
 # Python 后端开发规范（ai-gateway-api）
 
-> 2026-12-14 第二版。强制约束，写代码前必读。  
+> 2026-12-14 第二版；2026-12-18 第三版：对齐实际目录与接口命名（原四件套示例名与仓库不符）、补附件 OSS 归档/下载规范、导入与路由声明约定。强制约束，写代码前必读。  
 > 配套：[PostgreSQL数据库规范](./PostgreSQL数据库规范.md)、[Python公共包与SDK规划](./Python公共包与SDK规划.md)。  
 > 工程习惯对齐 `sales-crm-ai` 的 `docs/前后端开发规范.md` §2，按网关场景裁剪；第二版新增调用面目录、工具链、异步与资源管理、测试分层。
 
@@ -37,14 +37,14 @@ ai-gateway-api/
     ├── crypto.py              # 渠道密钥加解密、API Key 哈希
     ├── api/
     │   ├── deps.py            # 依赖注入：UCS 安全链、require_widget、连接
-    │   ├── schemas/           # 管理面请求 / 响应 Pydantic 模型，按域一文件
-    │   └── routes/            # auth / admin_<域> / ucs_proxy / invoke
-    ├── gateway/               # 调用面热路径：pipeline / key_auth / source_fields / ratelimit / selector / breaker / executor / sink
+    │   ├── schemas/           # 管理面响应 Pydantic 模型（按域一文件）；请求模型复杂/复用也放这里
+    │   └── routes/            # auth / admin_auth / <域> / ucs_proxy / invoke（按资源域一文件）
+    ├── gateway/               # 调用面热路径：pipeline / key_auth / source_fields / attachments / ratelimit / selector / breaker / executor / sink
     ├── runtime/               # 进程内配置快照 + LISTEN/NOTIFY 刷新
-    ├── services/              # 管理面领域服务（事务边界）
+    ├── services/              # 管理面领域服务（事务边界）；外部系统适配放这里（如 ucs_user.py 用户中心用户详情）
     ├── repositories/          # SQL，参数化
     ├── domain/                # 枚举、状态机、纯函数（无 I/O）
-    └── workers/               # probe / partitions 等 procrastinate 任务
+    └── workers/               # probe / partitions / modules / alerts 等 procrastinate 任务
 ```
 
 ### 1.1 依赖方向（单向）
@@ -58,26 +58,30 @@ api/routes ──► services ──► repositories ──► persistence
 ```
 
 - `routes` 不写 SQL、不直连 httpx；只做参数校验、鉴权依赖、调 service / gateway、映射响应。
+  - 存量例外：`call_logs.py`、`stats.py` 仍直连 repository，`monitor.py` 在路由层做进程探活（历史形态），新增接口一律走 service，不扩大例外。
+  - 路由里不重复实现外部适配逻辑：UCS API 根解析等公共 helper 统一引用 `services/ucs_user.py`（如 `users_api_base`）。
 - `services` / `repositories` / `gateway` 不 import FastAPI（`Request`、`HTTPException` 等）。
 - `gateway` **不调用** `services`（管理面逻辑不进热路径）；只读 `runtime` 快照。
 - `domain` 无 I/O，可被任何层使用；状态机校验写在这里并配单测。
 - 禁止循环依赖；不建 `utils.py` 垃圾桶。
+- 模块 / URL 资源命名保持可辨认：`routes/keys.py`→`/api-keys`、`routes/models.py`→`/model-aliases`、`routes/pricing.py`→`/price-policies`、`routes/alerts.py`→`/alert-senders|/alert-rules|/alert-logs` 为存量历史名；新增路由模块名与 URL 资源名保持一致（如 `routes/call_logs.py`→`/call-logs`）。
 
-### 1.2 功能四件套
+### 1.2 功能四件套（按现有命名）
 
 | 功能 | 路由 | 服务 | 仓库 | 测试 |
 | --- | --- | --- | --- | --- |
-| 渠道 | `routes/admin_channels.py` | `services/channel.py` | `repositories/channel.py` | `tests/admin/test_channels.py` |
-| 模型 | `routes/admin_models.py` | `services/model_alias.py` | `repositories/model_alias.py` | `tests/admin/test_models.py` |
-| 路由策略 | `routes/admin_routing.py` | `services/routing.py` | `repositories/routing.py` | `tests/admin/test_routing.py` |
-| 系统对接 | `routes/admin_systems.py` | `services/system.py` | `repositories/system.py` | `tests/admin/test_systems.py` |
-| API Key | `routes/admin_api_keys.py` | `services/api_key.py` | `repositories/api_key.py` | `tests/admin/test_api_keys.py` |
-| 调用日志 | `routes/admin_call_logs.py` | `services/call_log.py` | `repositories/call_log.py` | `tests/admin/test_call_logs.py` |
-| 账号 / 角色 | `routes/admin_accounts.py` | `services/staff.py` | `repositories/staff.py` | `tests/admin/test_accounts.py` |
-| 登录菜单 | `routes/auth_user.py` | `integrations/ucs` + `auth/snapshot.py` | `repositories/staff.py` | `tests/test_auth.py` |
-| 调用面 | `routes/openai_compat.py` | `gateway/*` | 快照 + Redis | `tests/gateway/test_*.py` |
+| 渠道 | `routes/channels.py` | `services/channels_service.py` | `repositories/channels_repo.py` | `tests/test_admin_services.py` / `test_invoke_flow.py` |
+| 模型 | `routes/models.py` | `services/models_service.py` | `repositories/models_repo.py` | `tests/test_admin_api_contract.py` |
+| 路由策略 | `routes/routing.py` | `services/routing_service.py` | `repositories/routing_repo.py` | `tests/test_admin_api_contract.py` |
+| 系统对接 | `routes/systems.py` | `services/systems_service.py` | `repositories/systems_repo.py` | `tests/test_admin_api_contract.py` |
+| API Key | `routes/keys.py` | `services/keys_service.py` | `repositories/keys_repo.py` | `tests/test_keys_iter2.py` |
+| 调用日志 | `routes/call_logs.py` | 待收敛（现直连 repo） | `repositories/call_logs_repo.py` | `tests/test_call_logs_api.py` |
+| 账号 / 角色 | `routes/staff.py` + `routes/admin_auth.py` | `services/staff_service.py` + `services/admin_logs_service.py` | `repositories/staff_repo.py` + `admin_logs_repo.py` | `tests/test_admin_services.py` |
+| 登录菜单 | `routes/auth.py` | `services/auth_service.py` + `services/ucs_user.py` | `repositories/staff_repo.py` | `tests/test_console_roles.py` |
+| 调用面 | `routes/invoke.py` | `gateway/*`（附件在 `gateway/attachments.py`） | 快照 + Redis | `tests/test_invoke_*.py` |
 
-新增模块必须加齐四件套，禁止把新域堆进 `main.py`。
+新增模块必须加齐四件套（路由 / 服务 / 仓库 / 契约与服务测试），禁止把新域堆进 `main.py`。
+文件命名沿用现有 `<域>_service.py` / `<域>_repo.py` 形态，不另起新风格。
 
 ---
 
@@ -124,10 +128,12 @@ uv run python scripts/start.py           # AIGW_ROLE=api|worker，启动时自�
 - 模块首行中文 docstring（职责与不变量）；文件头 `from __future__ import annotations`。
 - 公开函数 / 类完整类型注解；`X | None`、`list[str]`。
 - 导入顺序：`__future__` → 标准库 → 第三方 → `app.*`（绝对导入），由 ruff `I` 规则保证。
-- 跨层数据用 Pydantic 模型或 `@dataclass(frozen=True, slots=True)`；禁止 `dict[str, Any]` 穿透层级。
+- **函数内导入仅限**：避免循环依赖、可选重依赖延迟加载（`oss2`、STS、`lunz.ucs.authorised_widget_ids` 等）、worker 入口按任务装配连接池。普通模块级依赖（`json`、`logging`、`utcnow`、本仓 service/gateway 函数）一律置顶；禁止 `__import__("json")` 这类写法。
+- 日志一律使用模块级 `logger = logging.getLogger(__name__)`（或模块固定名），禁止函数内临时 `logging.getLogger(...)` 绕过模块 logger。
+- 跨层数据用 Pydantic 模型或 `@dataclass(frozen=True, slots=True)`；禁止 `dict[str, Any]` 穿透层级（调用面热路径快照 / 日志行字典为存量例外）。
 - 枚举用 `StrEnum`，取值与数据库 CHECK 一致，放 `app/domain/enums.py`。
 - 禁止裸 `except:`、`except Exception: pass`；捕获后要么转换为业务错误，要么记录后重新抛出。
-- 管理面业务错误只抛 `app/errors.py` 的 `ApiError` 子类；调用面错误抛 `app/gateway/errors.py` 的 `GatewayError`，由专门 handler 输出 OpenAI 错误形状。
+- 管理面业务错误只抛 `app/errors.py` 的 `ApiError` 子类；调用面错误抛 `app/errors.py` 里的调用面错误（`InvalidApiKey` / `RateLimited` / `Killed` 等），由路由统一映射 OpenAI 错误形状（本仓不单设 `gateway/errors.py`）。
 
 ---
 
@@ -169,8 +175,11 @@ uv run python scripts/start.py           # AIGW_ROLE=api|worker，启动时自�
 
 - 管理面 `/api/v1/admin/...` + UCS JWT + `require_widget("<域>:<动作>")`；读接口也必须登录。
 - 状态流转用动作子路径（`POST /channels/{id}:activate`），不用通用 PATCH 改 `status`。
-- 请求 / 响应模型显式声明在 `api/schemas/`（按域一文件），**每个路由必须声明 `response_model`**，禁止路由返回裸 `dict`；响应模型不得包含密文、哈希列。
-- **OpenAPI 是前后端契约的单一事实来源**：前端 `schema.d.ts` 由 `/api/openapi.json` 生成（openapi-typescript），改接口必须同步前端重新生成；只有透传型端点（UCS 代理 /menus、OpenAI 兼容 `/v1/*`、`/ready`）可以不声明响应模型，并加注释说明原因。
+- 请求 / 响应模型：**响应模型必须在 `api/schemas/` 声明**，每个 JSON 路由必须声明 `response_model`；请求体模型复杂、跨路由复用、或出现在 OpenAPI 契约中需被前端引用的放 `api/schemas/`，仅单路由使用的小请求体（如 `StatusBody`）允许内联在路由文件，但必须显式类型注解与校验约束；禁止路由返回裸 `dict`；响应模型不得包含密文、哈希列。
+- 路由声明顺序：静态子路径（`/count`、`/export`、`/options`）必须声明在同级动态段（`/{id}`）之前，避免被参数路由吞掉；多段子资源（如 `/{request_id}/attachments/{index}/download`）同理放在 `/{request_id}` 之前。
+- 每个路由的 OpenAPI `operationId` 必须唯一：禁止用单个 `@router.api_route(methods=[...])` 同时注册多方法导致重复 operationId（`ucs_proxy` 存量警告待拆分为独立方法或显式唯一 operation_id）。
+- 二进制 / 流式响应（CSV 导出、附件下载）可返回 `Response` / `StreamingResponse`，路由声明 `response_class` 并在 docstring 说明契约；其余接口不得省略 `response_model`。
+- **OpenAPI 是前后端契约的单一事实来源**：前端 `schema.d.ts` 由 `/api/openapi.json` 生成（openapi-typescript `--default-non-nullable false`），改接口必须同步前端重新生成；只有透传型端点（UCS 代理 /menus、OpenAI 兼容 `/v1/*`、`/ready`）可以不声明响应模型，并加注释说明原因。
 - 契约测试 `tests/test_admin_api_contract.py` 用真实 HTTP 请求逐项校验管理面端点响应与声明的 `response_model` 严格一致，改接口时必须保持其通过。
 - 列表必分页且有上限；更新接口带 `version` 做乐观锁。
 - 创建 API Key 等非幂等操作支持 `Idempotency-Key` 头（Redis 记录 24h）。
@@ -199,20 +208,38 @@ uv run python scripts/start.py           # AIGW_ROLE=api|worker，启动时自�
 - [ ] 分支与 status 已确认
 - [ ] `ruff check`、`ruff format --check`、相关 pytest 通过
 - [ ] 分层未反向依赖；路由无 SQL；gateway 未调用 services
-- [ ] 中文 docstring + 类型注解；无裸 except
+- [ ] 中文 docstring + 类型注解；无裸 except；普通依赖已置顶导入（无函数内 `import json`/`__import__`）
 - [ ] 出站调用有超时；长生命周期对象在 lifespan 管理
 - [ ] 配置与 `.example` 同步；无密钥进库 / 进日志
 - [ ] 迁移 revision 内 SQL 的 COMMENT 完整；前缀已登记；`pyproject.toml`、`uv.lock`、`requirements.lock` 同步
-- [ ] 改了接口则 OpenAPI 已更新并通知前端
+- [ ] 改了接口则 OpenAPI 已更新并通知前端；静态子路径声明在动态段之前；operationId 唯一
+- [ ] 附件链路改动：白名单默认值同步（迁移 + 常量）、日志只记元数据与 OSS 地址、下载走网关代理
 
 ---
 
 ## 10. 红线
 
 1. 管理面写接口跳过 widget 校验或仅依赖前端隐藏。
-2. 日志 / 响应 / 异常信息回显上游 Key、UCS secret、API Key 明文、prompt 正文。
+2. 日志 / 响应 / 异常信息回显上游 Key、UCS secret、API Key 明文、prompt 正文、附件正文。
 3. 直连改生产库或在请求路径执行 DDL。
 4. 把前端工程拷进本仓。
 5. 静默降级：库 / Redis / UCS 挂了仍报成功、限流失败放行、假登录、假测连成功。
 6. 在协程里调用阻塞 I/O；每请求新建 HTTP 客户端。
 7. 把 LiteLLM（或任何第三方）的类型、异常直接暴露到 `services` / `api` 层。
+
+---
+
+## 11. 附件与 OSS 归档（2026-12-18 增补）
+
+口径：多模态/文档附件以 data URI 内联在 OpenAI 兼容请求体里（**原样透传上游，不等 OSS**），网关纯内存解析、校验、算摘要、暂存 Redis 后由 `gateway/attachments.py::AttachmentUploader` 异步归档 OSS；调用日志只记元数据（含 OSS 地址），不记附件内容、不记签名 URL。
+
+1. **支持的内容块**（`messages[].content[]` 数组内）：
+   - `image_url`：`{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}`
+   - `file`：`{"type":"file","file":{"filename":"报表.xlsx","file_data":"data:...;base64,..."}}`
+   - `input_file`：`{"type":"input_file","filename":"规格.pdf","file_data":"data:...;base64,..."}`
+   - 非 data URI（`https://` 图片、`file_id` 引用）不扫描、不改写。
+2. **类型白名单**：`sys_settings.invoke.attachment_allowed_prefixes`（前缀匹配，默认含 `image/`、`audio/`、`application/pdf`、`text/csv`、`text/plain`、Office 文档前缀；迁移 `0022`），代码兜底常量 `attachments.DEFAULT_ALLOWED_PREFIXES` 必须与默认值同步；大小上限 `invoke.attachment_max_mb`；超限抛 `ValidationFailed`（422）。
+3. **对象键与元数据**：`object_key(prefix=<oss.key_prefix>attachments, digest=sha256, filename=原文件名或 part<ext>)`，同内容同键幂等；日志 `attachments[]` 元数据字段：`source`（`data_uri`/`header`）、`name`、`content_type`、`size_bytes`、`sha256`、`oss_key`、`oss_url`（`oss://<bucket>/<key>`）；`X-GW-Attachments` 头留痕为 `source=header`（`name`/`type`/`size`/`ref`），不参与上传。
+4. **OSS 未启用降级**：只做校验与元数据留痕，**不写 `oss_key`/`oss_url`**（避免悬空引用）；上传失败按 3 次重试后放弃并计数告警，日志键先落库、上传后完成。
+5. **下载**：管理台下载走网关代理 `GET /api/v1/admin/call-logs/{request_id}/attachments/{index}/download`（`log:view`），按日志元数据 `oss_key` 从 `app.state.aigw.oss_storage.get()` 取回，`Content-Disposition: attachment` 带 RFC 5987 原文件名，`X-Content-Type-Options: nosniff`；未归档/OSS 未启用/对象不存在返回 404。前端不直连 OSS、不拼接签名 URL。
+6. **Redis 暂存**：`aigw:attach:data:<digest>`（base64 字节）、`aigw:attach:meta:<digest>`（`content_type` + `oss_key`）、`aigw:attach:pending` 队列；上传器用 meta 里的 `oss_key` 上传，保证日志引用与对象键一致。

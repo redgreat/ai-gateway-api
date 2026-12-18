@@ -7,7 +7,7 @@ from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from app.api.deps import db_conn, require_widget
+from app.api.deps import db_conn, get_settings, get_state, require_widget
 from app.api.schemas.common import Count, Page
 from app.api.schemas.staff import Staff, StaffListItem
 from app.services import staff_service
@@ -21,13 +21,22 @@ class StatusBody(BaseModel):
 
 @router.get("", response_model=Page[StaffListItem])
 async def list_staff(
+    request: Request,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
     keyword: str = "",
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("staff:view")),
 ):
-    rows = await staff_service.list_staff(conn, page=page, size=size, keyword=keyword)
+    state = get_state(request)
+    rows = await staff_service.list_staff(
+        conn,
+        page=page,
+        size=size,
+        keyword=keyword,
+        http_client=state.http_client,
+        settings=get_settings(),
+    )
     return {"page": page, "size": size, "items": rows}
 
 
@@ -44,10 +53,17 @@ async def count_staff(
 @router.get("/{staff_id}", response_model=Staff)
 async def get_staff(
     staff_id: str,
+    request: Request,
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("staff:view")),
 ):
-    return await staff_service.get_staff(conn, staff_id)
+    state = get_state(request)
+    return await staff_service.get_staff(
+        conn,
+        staff_id,
+        http_client=state.http_client,
+        settings=get_settings(),
+    )
 
 
 @router.post("/{staff_id}/enable", response_model=Staff)

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from urllib.parse import unquote
@@ -141,8 +142,6 @@ def extract_header_attachments(headers: dict[str, str]) -> list[dict] | None:
     与 data_uri 来源附件合并入日志 attachments 列（source=header 区分）。
     解析失败/超限静默丢弃——附件头是留痕性质，不因此拒绝调用。
     """
-    import json
-
     raw = headers.get(HEADER_ATTACHMENTS)
     if not raw:
         return None

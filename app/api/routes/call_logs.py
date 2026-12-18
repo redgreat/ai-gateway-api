@@ -6,13 +6,16 @@ import csv
 import io
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
+from lunz.core.errors import NotFound
+from lunz.files.storage import StorageError
 from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
-from app.api.deps import db_conn, require_widget
+from app.api.deps import db_conn, get_state, require_widget
 from app.api.schemas.call_logs import CallLog
 from app.api.schemas.common import Count, Page
 from app.repositories import admin_logs_repo, call_logs_repo
@@ -201,6 +204,43 @@ async def export_logs(
     )
 
 
+@router.get("/{request_id}/attachments/{index}/download", response_class=Response)
+async def download_attachment(
+    request: Request,
+    request_id: str,
+    index: int,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("log:view")),
+):
+    """下载调用日志附件：按日志元数据 oss_key 从 OSS 取回并带原文件名输出（附件内容不进日志）。"""
+    row = await call_logs_repo.find_by_request_id(conn, request_id)
+    if row is None:
+        raise NotFound(f"调用日志 {request_id} 不存在")
+    metas = row.get("attachments") or []
+    if not isinstance(metas, list) or index < 0 or index >= len(metas):
+        raise NotFound("附件不存在")
+    meta = metas[index] if isinstance(metas[index], dict) else {}
+    oss_key = str(meta.get("oss_key") or "")
+    if not oss_key:
+        raise NotFound("该附件未归档到 OSS")
+    storage = get_state(request).oss_storage
+    if storage is None:
+        raise NotFound("OSS 未启用，无法下载附件")
+    try:
+        data = await storage.get(key=oss_key)
+    except StorageError as exc:
+        raise NotFound("附件对象不存在或已过期") from exc
+    filename = str(meta.get("name") or f"attachment-{index}").strip() or f"attachment-{index}"
+    ascii_name = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in filename)
+    media_type = str(meta.get("content_type") or meta.get("type") or "application/octet-stream")
+    disposition = f"attachment; filename=\"{ascii_name or 'attachment'}\"; filename*=UTF-8''{quote(filename)}"
+    headers = {
+        "Content-Disposition": disposition,
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(content=data, media_type=media_type, headers=headers)
+
+
 @router.get("/{request_id}", response_model=CallLog)
 async def get_log_by_request_id(
     request_id: str,
@@ -209,7 +249,5 @@ async def get_log_by_request_id(
 ):
     row = await call_logs_repo.find_by_request_id(conn, request_id)
     if row is None:
-        from lunz.core.errors import NotFound
-
         raise NotFound(f"调用日志 {request_id} 不存在")
     return row

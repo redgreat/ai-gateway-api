@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from lunz.db import offset_limit, update_with_version
@@ -178,8 +179,6 @@ RULE_COLS = (
 
 
 async def insert_rule(conn: DictConnection, values: dict[str, Any]) -> dict[str, Any]:
-    import json
-
     cur = await conn.execute(
         f"""INSERT INTO alert_rules
             (name, metric, scope, target, window_minutes, threshold, cooldown_minutes, sender_ids, is_enabled, remark, created_by_id)
@@ -234,8 +233,6 @@ async def count_rules(conn: DictConnection, *, keyword: str = "") -> int:
 async def update_rule(
     conn: DictConnection, rule_id: str, version: int, changes: dict[str, Any], operator_id: str
 ) -> dict[str, Any] | None:
-    import json
-
     allowed = {
         "name",
         "metric",

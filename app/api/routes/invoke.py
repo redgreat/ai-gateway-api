@@ -7,16 +7,20 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import logging
 import time
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from lunz.core import context
-from lunz.core.errors import ApiError, Forbidden
+from lunz.core.errors import ApiError, BadRequest, Forbidden
+from lunz.core.timeutil import utcnow
 
 from app.domain.enums import Endpoint
 from app.errors import InvalidApiKey, NoAvailableUpstream, SdkVersionTooOld, SourceFieldRequired
+from app.gateway.attachments import DEFAULT_ALLOWED_PREFIXES, scan_attachments, stage_attachments
+from app.gateway.key_auth import authenticate_key
 from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, estimate_request_tokens, new_request_id
 from app.gateway.source_fields import (
     enforce_application_contract,
@@ -25,6 +29,8 @@ from app.gateway.source_fields import (
     extract_source_fields,
     sdk_version_below,
 )
+
+logger = logging.getLogger("aigw.invoke")
 
 router = APIRouter()
 
@@ -52,9 +58,7 @@ async def _finalize_call(
                 cost=float(ctx.total_cost) if ctx.total_cost is not None else 0.0,
             )
     except Exception as exc:  # noqa: BLE001
-        import logging
-
-        logging.getLogger("aigw.invoke").warning("用量补记失败（限额将偏松）：%s", type(exc).__name__)
+        logger.warning("用量补记失败（限额将偏松）：%s", type(exc).__name__)
     pipeline.emit_log(ctx, status=final_status, http_status=http_status)
 
 
@@ -104,11 +108,9 @@ async def _stage_attachments(request: Request, pipeline: GatewayPipeline, payloa
         return
     settings = state.settings
     max_mb = pipeline.snapshot.setting("invoke.attachment_max_mb", 20)
-    allowed = pipeline.snapshot.setting("invoke.attachment_allowed_prefixes", ["image/", "audio/"])
+    allowed = pipeline.snapshot.setting("invoke.attachment_allowed_prefixes", DEFAULT_ALLOWED_PREFIXES)
     if not isinstance(allowed, list):
-        allowed = ["image/", "audio/"]
-    from app.gateway.attachments import scan_attachments, stage_attachments
-
+        allowed = DEFAULT_ALLOWED_PREFIXES
     metas = scan_attachments(
         messages,
         max_bytes=int(max_mb) * 1024 * 1024,
@@ -121,9 +123,10 @@ async def _stage_attachments(request: Request, pipeline: GatewayPipeline, payloa
             pipeline.limiter.redis,
             metas,
             key_prefix=settings.oss.normalized_key_prefix(),
+            bucket=settings.oss.bucket,
         )
     else:
-        # OSS 未启用：只校验与留痕（不含 oss_key——对象不会上传，避免悬空引用误导）
+        # OSS 未启用：只校验与留痕（不含 oss_key / oss_url——对象不会上传，避免悬空引用误导）
         rows = [{k: v for k, v in meta.items() if not k.startswith("_")} for meta in metas]
     payload["_gw_attachments"] = rows
 
@@ -136,15 +139,12 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
     pipeline = _pipeline(request)
     request_id = context.get_request_id() or new_request_id()
     started = time.perf_counter()
-    from lunz.core.timeutil import utcnow
 
     request_start_wall = utcnow()  # 墙钟时刻：计价时段归属（北京时间峰谷按请求发生时）
 
     try:
         payload = await request.json()
     except Exception:  # noqa: BLE001
-        from lunz.core.errors import BadRequest
-
         exc = BadRequest("请求体不是合法 JSON")
         return _error_response(exc, request_id)
 
@@ -159,8 +159,6 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
         # 2. Key 鉴权 + 关停 + 别名解析（同步快照）
         alias = _extract_alias(payload)
         if not alias:
-            from lunz.core.errors import BadRequest
-
             raise BadRequest("model 不能为空")
         client_ip = _valid_ip(request.client.host if request.client else None)
         reported_user = source.user_login
@@ -316,7 +314,6 @@ def _emit_reject_log(
             status = "REJECTED_LIMIT"
 
         identity = getattr(request.state, "gw_identity", None)
-        from lunz.core.timeutil import utcnow
 
         # 限流类拒绝在 ext 落指标明细（费用/流量可区分，预警扫描数据源）
         ext = None
@@ -378,8 +375,6 @@ async def list_models(request: Request):
     authorization = headers.get("authorization", "")
     if not authorization.lower().startswith("bearer "):
         return _error_response(InvalidApiKey(), new_request_id())
-    from app.gateway.key_auth import authenticate_key
-
     settings = request.app.state.aigw.settings
     try:
         authenticate_key(pipeline.snapshot, authorization[7:].strip(), pepper=settings.security.api_key_pepper)

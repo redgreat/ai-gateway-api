@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from lunz.core.errors import Conflict, NotFound
+from lunz.core.errors import BadRequest, Conflict, NotFound
 from psycopg import AsyncConnection
 
-from app.domain.rules import normalize_target_key
+from app.domain.rules import normalize_target_key, rate_limit_lookup_keys
 from app.repositories import admin_logs_repo, models_repo, routing_repo, systems_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
 
 async def _validate_rule_target(conn: AsyncConnection, layer: str, target: dict[str, Any]) -> None:
     """规则对象引用校验（原型：模型别名取自模型页、系统取自系统对接已登记；模块/使用人自报不校验）。"""
-    from lunz.core.errors import BadRequest
-
     if layer == "MODEL" and await models_repo.find_alias_by_name(conn, str(target.get("alias") or "")) is None:
         raise BadRequest(f"模型别名 {target.get('alias')} 不存在")
     system_code = str(target.get("system_code") or "")
@@ -182,8 +180,6 @@ def resolve_trial_rules(
     key_prefix: str = "",
 ) -> list[dict[str, Any]]:
     """按运行时同一条目解析适用规则（取最严全层 + 默认兜底）。"""
-    from app.domain.rules import rate_limit_lookup_keys
-
     lookup = rate_limit_lookup_keys(
         alias=alias or None,
         system_code=system_code or None,

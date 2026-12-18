@@ -16,6 +16,7 @@ class StaffListItem(ApiModel):
     id: str
     zr_employee_no: str
     name: str
+    department: str | None = None
     status: str
     last_login_at: datetime | None = None
     version: int
@@ -30,6 +31,7 @@ class Staff(ApiModel):
     id: str
     zr_employee_no: str
     name: str
+    department: str | None = None
     status: str
     last_login_at: datetime | None = None
     version: int

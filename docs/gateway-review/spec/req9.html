@@ -72,12 +72,14 @@
 <li>附件内容、提示词正文、密钥明文不入日志；使用人姓名仅用于展示，身份归集与限额一律以登录账号为准。</li>
 <li>未传字段记为「未传」，不以空值冒充有效归属。</li>
 </ul>
-<h3>多模态附件链路（data URI 透传 + 异步归档）</h3>
+<h3>多模态与文档附件链路（data URI 透传 + 异步归档 + 日志 OSS 地址）</h3>
 <ul>
-<li>多模态消息内联的 data URI（图片/音频等）<b>原样透传上游</b>，网关转发前不做任何 OSS 等待——上传不阻断模型调用。</li>
-<li>网关对 data URI 做纯内存处理：计算内容摘要、按摘要确定性生成 OSS 对象键，元数据（对象键、大小、类型、摘要）随调用日志落库；数据库只存对象键，不存签名 URL。</li>
-<li>实际归档由异步上传管道完成：<b>Redis 暂存</b>附件内容 + 后台任务上传 OSS，进程崩溃后重放不丢；同内容重复上传幂等跳过，失败按退避重试并计数告警。</li>
+<li>消息内联的 data URI 附件（图片/音频，以及 PDF、Excel 等 Office 文档的 <code>file</code> / <code>input_file</code> 内容块）<b>原样透传上游</b>，网关转发前不做任何 OSS 等待——上传不阻断模型调用；个人 Key（WorkBuddy、Codex 等）调用同样适用。</li>
+<li>附件类型白名单在系统设置 <code>invoke.attachment_allowed_prefixes</code>（默认含 image/、audio/、application/pdf、text/csv、text/plain 与 Office 文档前缀），大小上限 <code>invoke.attachment_max_mb</code>，超限返回 422。</li>
+<li>网关对 data URI 做纯内存处理：计算内容摘要、按摘要与文件名确定性生成 OSS 对象键，元数据（<code>name</code>、<code>content_type</code>、<code>size_bytes</code>、<code>sha256</code>、<code>oss_key</code>、<code>oss_url</code>）随调用日志落库；数据库只存对象键与 OSS 地址（<code>oss://bucket/key</code>），不存签名 URL、不存附件内容。</li>
+<li>实际归档由异步上传管道完成：<b>Redis 暂存</b>附件内容 + 后台任务上传 OSS，进程崩溃后重放不丢；同内容重复上传幂等跳过，失败按退避重试并计数告警；OSS 未启用时只校验与留痕，不写 OSS 地址。</li>
 <li>对象键由内容摘要决定，日志可先落库、上传后完成，引用天然一致；周期任务校验日志引用的对象存在性，缺失标记待核对。</li>
+<li>调用日志列表展示「是否上传附件」列（错误码列前）：无附件显示「无」，有附件显示数量标识，点击弹出附件清单可逐个选择下载；详情列出全部附件名称、类型、大小与 OSS 地址并可下载。下载走网关代理 <code>GET /api/v1/admin/call-logs/{request_id}/attachments/{index}/download</code>（沿用日志查看权限），不直连 OSS。</li>
 </ul>
 
 <h2>六、交付与版本</h2>
@@ -99,6 +101,7 @@
 <li>内部服务 Key 调用模型接口返回 403 KEY_TYPE_FORBIDDEN。</li>
 <li>人员维度限额全局合并：给某登录名配置每分钟限额后，该登录名在对接系统被上报的调用与其本人个人 Key 的调用共享同一计数器，合并超限返回 429。</li>
 <li>多模态 data URI 调用的响应耗时不受 OSS 上传影响（透传）；日志中附件元数据的对象键在上传完成后可在 OSS 查到对应内容；网关进程重启后 Redis 暂存的待上传附件不丢。</li>
+<li>个人 Key 在 WorkBuddy 等智能体中携带 PDF/Excel 附件调用：网关接收后原样透传并异步归档 OSS，调用日志记录附件名、类型、大小与 OSS 地址；调用日志列表「是否上传附件」列显示数量，点击可选附件下载，详情列出全部链接；未归档或 OSS 未启用时下载返回 404 且列表仍可查看附件元数据。</li>
 <li>同一 trace_id 的两次重试只计费一次；附件内容不出现在日志中。</li>
 <li>Python 与 Java 在相同参数下写入的日志字段一致。</li>
 </ul>

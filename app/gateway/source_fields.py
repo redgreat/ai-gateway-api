@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import unquote
 
+from app.domain.employee_no import is_valid_employee_no
 from app.errors import SourceFieldRequired
 
 HEADER_SYSTEM = "x-gw-system"
@@ -196,6 +197,22 @@ def enforce_application_contract(source: SourceFields, required_fields: dict | N
     if missing:
         labels = [f"{item}（{_FIELD_LABELS.get(item, item)}）" for item in missing]
         raise SourceFieldRequired(labels)
+
+
+def enforce_employee_no_format(source: SourceFields, *, required: bool) -> None:
+    """工号格式校验（开关开启时）：user 必须是 ZR + 8 位数字（大小写不敏感）。
+
+    - 只校验已上报/必填的 user（空值由 enforce_application_contract 处理，此处不重复报缺失）；
+    - 调用面 user 已被提取层统一转小写，故用大小写不敏感规则，zr/ZR 均合法；
+    - 校验失败抛 SourceFieldRequired（错误码 SOURCE_FIELD_REQUIRED，落 REJECTED_SOURCE 日志）。
+    """
+    if not required or not source.user_login:
+        return
+    if not is_valid_employee_no(source.user_login):
+        raise SourceFieldRequired(
+            ["user（使用人登录工号，格式应为 ZR + 8 位数字）"],
+            message="使用人登录工号格式不符合要求：应为 ZR + 8 位数字",
+        )
 
 
 def version_tuple(text: str) -> tuple[int, ...]:

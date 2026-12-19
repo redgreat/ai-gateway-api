@@ -16,11 +16,13 @@ from app.crypto import (
     key_prefix_of,
     secret_fingerprint,
 )
+from app.domain.employee_no import is_valid_employee_no
 from app.domain.rules import kill_lookup_keys, normalize_target_key, rate_limit_lookup_keys
 from app.domain.statemachines import channel_deletable, check_alias_transition, check_channel_transition
 from app.errors import SourceFieldRequired
 from app.gateway.selector import compile_candidates, weighted_pick
-from app.gateway.source_fields import enforce_application_contract, extract_source_fields
+from app.gateway.source_fields import enforce_application_contract, enforce_employee_no_format, extract_source_fields
+from app.runtime.snapshot import SnapshotStore
 
 MASTER_KEY = base64.b64encode(b"k" * 32).decode()
 
@@ -165,6 +167,64 @@ class TestSourceFields:
         # 契约勾 user_name：缺失拒绝
         with pytest.raises(SourceFieldRequired):
             enforce_application_contract(source, {"module": True, "user": False, "user_name": True})
+
+
+class TestEmployeeNoFormat:
+    def test_is_valid_employee_no(self) -> None:
+        # 大小写不敏感：ZR / zr / Zr 均合法
+        assert is_valid_employee_no("ZR12345678")
+        assert is_valid_employee_no("zr00000001")
+        assert is_valid_employee_no("Zr00000001")
+        # 非法：位数不足/超出、非数字、前缀错误、空
+        assert not is_valid_employee_no("ZR1234567")
+        assert not is_valid_employee_no("ZR123456789")
+        assert not is_valid_employee_no("ZR1234567a")
+        assert not is_valid_employee_no("XR12345678")
+        assert not is_valid_employee_no("")
+        assert not is_valid_employee_no(None)
+
+    def test_enforce_employee_no_format_disabled(self) -> None:
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-user": "not-a-employee"})
+        enforce_employee_no_format(source, required=False)  # 关闭时任意格式通过
+
+    def test_enforce_employee_no_format_enabled(self) -> None:
+        # 开启时：提取层已转小写，zr+8位通过
+        source = extract_source_fields({"x-gw-system": "crm", "x-gw-user": "ZR12345678"})
+        enforce_employee_no_format(source, required=True)
+        # 非法格式拒绝
+        bad = extract_source_fields({"x-gw-system": "crm", "x-gw-user": "zhangsan@example.com"})
+        with pytest.raises(SourceFieldRequired) as exc_info:
+            enforce_employee_no_format(bad, required=True)
+        assert "ZR" in str(exc_info.value)
+
+    def test_enforce_employee_no_format_skips_empty(self) -> None:
+        # 缺失由必填校验负责，格式校验不重复报缺失
+        source = extract_source_fields({"x-gw-system": "crm"})
+        enforce_employee_no_format(source, required=True)
+
+    def test_snapshot_preparse_switch(self) -> None:
+        store = SnapshotStore(master_key=decode_master_key(MASTER_KEY))
+        store.apply_rows(
+            {"sys_settings": [
+                {"setting_key": "gateway.user_employee_no_format_required", "setting_value": True},
+            ]}
+        )
+        assert store.user_employee_no_required is True
+        assert store.setting("gateway.user_employee_no_format_required") is True
+        # 重载关闭后属性同步更新（模拟热生效）
+        store.apply_rows(
+            {"sys_settings": [
+                {"setting_key": "gateway.user_employee_no_format_required", "setting_value": False},
+            ]}
+        )
+        assert store.user_employee_no_required is False
+        # 字符串真值兼容
+        store.apply_rows(
+            {"sys_settings": [
+                {"setting_key": "gateway.user_employee_no_format_required", "setting_value": "true"},
+            ]}
+        )
+        assert store.user_employee_no_required is True
 
 
 class TestSelector:

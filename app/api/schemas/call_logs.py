@@ -70,3 +70,19 @@ class CallLog(ApiModel):
     output_cost: float | None = None
     total_cost: float | None = None
     cost_status: str | None = None
+
+
+class ArchiveManifest(ApiModel):
+    """冷数据 OSS 归档段清单。"""
+
+    id: int
+    segment_start: datetime
+    segment_end: datetime
+    oss_key: str
+    row_count: int
+    file_bytes: int
+    state: str
+    archived_at: datetime
+    restored_at: datetime | None = None
+    restore_count: int
+    archive_count: int

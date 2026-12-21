@@ -13,6 +13,7 @@ from psycopg import AsyncConnection
 
 from app.api.deps import WIDGETS_CACHE_TTL_SECONDS, role_mapping, widgets_cache_key
 from app.config import get_settings
+from app.domain.employee_no import is_valid_employee_no
 from app.repositories import staff_repo
 
 logger = logging.getLogger("aigw.auth")
@@ -77,7 +78,7 @@ def login_fail_message(exc: UcsError) -> str:
 
 def validate_employee_no(username: str) -> str:
     username = (username or "").strip().upper()
-    if not username.startswith("ZR") or len(username) != 10 or not username[2:].isdigit():
+    if not is_valid_employee_no(username):
         raise ValidationFailed(fields={"username": "工号格式应为 ZR + 8 位数字"})
     return username
 

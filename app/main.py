@@ -54,6 +54,7 @@ class AppState:
 
 async def startup_components(app: FastAPI) -> AppState:
     state = AppState()
+    logger.info("启动阶段：加载配置（启用时拉取配置中心）")
     settings = await init_settings()  # 配置中心两阶段装载（未启用时等价静态 load）
     state.settings = settings
 
@@ -64,6 +65,7 @@ async def startup_components(app: FastAPI) -> AppState:
         raise RuntimeError(f"启动校验失败：{'; '.join(problems)}")
 
     # 配置中心 overlay 已并入：按最终配置重建日志（含 SLS），关闭启动时临时控制台配置
+    logger.info("启动阶段：初始化日志")
     configure_logging(
         level=settings.logging.level,
         service=settings.service_name,
@@ -75,6 +77,7 @@ async def startup_components(app: FastAPI) -> AppState:
 
     # 1. 迁移先行（失败进程退出）
     if settings.database.auto_migrate:
+        logger.info("启动阶段：运行 PostgreSQL 迁移（含等待迁移锁）")
         report = await upgrade_on_startup(
             settings.database.dsn,
             script_location="db/migrations",
@@ -85,6 +88,7 @@ async def startup_components(app: FastAPI) -> AppState:
         logger.info("数据库迁移完成：%s", state.migration_head)
 
     # 2. 连接池 / Redis
+    logger.info("启动阶段：初始化 PostgreSQL 连接池、Redis 和上游客户端")
     state.pool = create_pool(
         settings.database.dsn,
         min_size=settings.database.pool_min,
@@ -101,6 +105,7 @@ async def startup_components(app: FastAPI) -> AppState:
     )
 
     # 4. 快照（首载完成才收流量）
+    logger.info("启动阶段：从 PostgreSQL 加载运行时快照")
     master_key = decode_master_key(settings.security.channel_secret_key)
     state.snapshot = SnapshotStore(master_key=master_key)
     state.reloader = SnapshotReloader(
@@ -112,6 +117,7 @@ async def startup_components(app: FastAPI) -> AppState:
     await state.reloader.start()
 
     # 5. 日志写入器 / 限额 / 熔断 / pipeline
+    logger.info("启动阶段：初始化日志写入器和网关调用链")
     state.sink = LogSink(state.pool)
     await state.sink.start()
     limiter = RateLimiter(state.redis, prefix=settings.redis.key_prefix + "rl:")
@@ -135,36 +141,13 @@ async def startup_components(app: FastAPI) -> AppState:
     )
 
     # 6. OSS 存储（config.yml 硬性配置；启用才装配，启动即验证凭据格式）
-    if settings.oss.enabled:
-        if settings.oss.provider == "sts":
-            from lunz.files.storage import StsOssStorage
+    logger.info("启动阶段：初始化 OSS 存储")
+    from app.services.oss_storage import build_oss_storage
 
-            state.oss_storage = StsOssStorage(
-                identity_url=settings.oss.identity_url,
-                client_id=settings.oss.client_id,
-                client_secret=settings.oss.client_secret,
-                scope=settings.oss.scope,
-                sts_url=settings.oss.sts_url,
-                bucket=settings.oss.bucket,
-                app_code=settings.oss.app_code,
-            )
-        else:
-            from lunz.files.storage import AliyunOssStorage
-
-            state.oss_storage = AliyunOssStorage(
-                access_key_id=settings.oss.access_key_id,
-                access_key_secret=settings.oss.access_key_secret,
-                endpoint=settings.oss.endpoint,
-                bucket=settings.oss.bucket,
-            )
-        logger.info(
-            "OSS 存储已装配：provider=%s bucket=%s prefix=%s",
-            settings.oss.provider,
-            settings.oss.bucket,
-            settings.oss.normalized_key_prefix(),
-        )
+    state.oss_storage = build_oss_storage(settings)
 
     # 6.5 附件异步上传器：Redis 暂存 → OSS（OSS 未启用不启动，扫描侧降级为只校验透传）
+    logger.info("启动阶段：初始化附件上传器和就绪探针")
     from app.gateway.attachments import AttachmentUploader
 
     state.attachment_uploader = AttachmentUploader(
@@ -214,7 +197,9 @@ async def shutdown_components(state: AppState) -> None:
 async def lifespan(app: FastAPI):
     try:
         state = await startup_components(app)
-    except Exception:
+    except Exception as exc:
+        # 关闭队列前先刷出失败信号，uvicorn reload 父进程可能仍继续运行。
+        logger.error("应用启动失败：%s", type(exc).__name__)
         stop_logging()
         raise
     app.state.aigw = state

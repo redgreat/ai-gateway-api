@@ -81,18 +81,18 @@ function Start-DevProcess {
   return $proc
 }
 
-# 本地 commons 里的 lunz-logging 已升级（logger_levels / SLS），但制品库尚未发布对应版本；
-# 启动前装本地包并阻止 uv run 自动同步回锁文件中的旧版，否则后端会因 logger_levels 参数启动失败。
+# 本地 commons 里的 lunz-logging 已升级（logger_levels / SLS），但制品库尚未发布对应版本。
+# 直接覆盖 venv 里的包文件，避免 hatchling 构建和云效 snapshot 源 401 把启动卡住。
 $LocalLogging = Join-Path (Split-Path -Parent $ApiRoot) 'lunz-python-commons\packages\lunz-logging'
 if (Test-Path $LocalLogging) {
   Write-Host "== 使用本地 lunz-logging 开发包 =="
-  $LoggingSource = "lunz-logging @ file:///$($LocalLogging -replace '\\','/')"
-  Push-Location -LiteralPath $ApiRoot
-  try {
-    & uv pip install --no-deps $LoggingSource | Write-Host
-  } finally {
-    Pop-Location
-  }
+  $SrcLogging = Join-Path $LocalLogging 'src\lunz\logging'
+  $DstLogging = Join-Path $ApiRoot '.venv\Lib\site-packages\lunz\logging'
+  if (-not (Test-Path $SrcLogging)) { throw "未找到本地 lunz-logging 源码：$SrcLogging" }
+  if (-not (Test-Path $DstLogging)) { throw "未找到已安装的 lunz.logging：$DstLogging" }
+  Copy-Item -Path (Join-Path $SrcLogging '*') -Destination $DstLogging -Recurse -Force
+  $installed = & (Join-Path $ApiRoot '.venv\Scripts\python.exe') -c "import inspect, lunz.logging.config as c; print('logger_levels' in inspect.signature(c.configure_logging).parameters)"
+  if ($installed -ne 'True') { throw "本地 lunz-logging 覆盖失败，configure_logging 仍不接受 logger_levels" }
   $env:UV_NO_SYNC = '1'
 }
 

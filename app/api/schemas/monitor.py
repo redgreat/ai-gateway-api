@@ -23,7 +23,6 @@ class DiskInfo(ApiModel):
 
     total_bytes: int | None = None
     used_bytes: int | None = None
-    free_bytes: int | None = None
     percent: float | None = None
 
 
@@ -78,30 +77,6 @@ class RuntimeInfo(ApiModel):
     log_level: str
 
 
-class StorageUsage(ApiModel):
-    """存储资源监控：日志表占用、近 7 天写入速率、按容量预估可用时长。
-
-    容量来源：系统设置 storage.capacity_gb（>0 优先，适合托管数据库）；
-    未设置时用应用主机磁盘剩余空间（单机部署）。查询失败时 available=false。
-    """
-
-    available: bool
-    error: str | None = None
-    log_table_bytes: int = 0
-    log_table_rows: int = 0
-    recent_days: int = 7
-    recent_rows: int = 0
-    daily_rows: float = 0
-    daily_bytes: float = 0
-    avg_row_bytes: float = 0
-    capacity_bytes: int | None = None
-    capacity_source: str = ""
-    used_percent: float | None = None
-    estimated_days: float | None = None
-    archived_bytes: int = 0
-    archived_rows: int = 0
-
-
 class MonitorSnapshot(ApiModel):
     """系统监控快照。"""
 
@@ -111,5 +86,3 @@ class MonitorSnapshot(ApiModel):
     dependencies: Dependencies
     snapshot: SnapshotInfo
     runtime: RuntimeInfo
-    storage: StorageUsage
-

@@ -24,7 +24,6 @@ from app.gateway.key_auth import authenticate_key
 from app.gateway.pipeline import CallContext, GatewayPipeline, RateLimited, estimate_request_tokens, new_request_id
 from app.gateway.source_fields import (
     enforce_application_contract,
-    enforce_employee_no_format,
     extract_ext_fields,
     extract_header_attachments,
     extract_source_fields,
@@ -180,8 +179,6 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             system = _check_system_contract(pipeline, source)
             # 必传字段：按该系统契约字典多选补验 module/user/user_name/trace_id
             enforce_application_contract(source, system.get("required_fields"))
-            # 工号格式：系统设置开关（快照预解析，热生效）；user 已统一小写，规则大小写不敏感
-            enforce_employee_no_format(source, required=pipeline.snapshot.user_employee_no_required)
 
         ctx = CallContext(
             request_id=request_id,

@@ -32,16 +32,6 @@ def register(app: Any) -> None:
         result = await run_partition_maintenance()
         logger.info("maintain_partitions 完成：%s", result)
 
-    @app.periodic(cron="31 2 * * *")
-    @app.task(name="archive_cold_logs", queue="default")
-    async def archive_cold_logs(timestamp: int) -> None:
-        """每日凌晨冷数据归档：分段打包上传 OSS 并删除；恢复超时段回冷。"""
-        from app.workers.archive import run_cold_archive
-
-        result = await run_cold_archive()
-        if result.get("archive", {}).get("segments") or result.get("rearchive", {}).get("rearchived"):
-            logger.info("archive_cold_logs 完成：%s", result)
-
     @app.periodic(cron="*/10 * * * *")
     @app.task(name="aggregate_modules", queue="default")
     async def aggregate_modules(timestamp: int) -> None:

@@ -36,8 +36,6 @@ class SnapshotStore:
         self._price_policies: dict[str, dict[str, Any]] = {}  # policy_id -> row（仅已发布）
         self._price_versions: dict[str, dict[str, Any]] = {}  # version_id -> row
         self._settings: dict[str, Any] = {}
-        # 调用面高频开关：从 sys_settings 预解析为类型化字段，热路径零字典查找/零类型转换。
-        self.user_employee_no_required: bool = False
         self.loaded = asyncio.Event()
         self.reload_requested = asyncio.Event()
 
@@ -75,19 +73,7 @@ class SnapshotStore:
         self._price_policies = {row["id"]: dict(row) for row in rows.get("price_policies", [])}
         self._price_versions = {row["id"]: dict(row) for row in rows.get("price_policy_versions", [])}
         self._settings = {row["setting_key"]: row["setting_value"] for row in rows.get("sys_settings", [])}
-        # 预解析高频开关（布尔值可能是 JSONB bool 或字符串，统一按真值判定）
-        self.user_employee_no_required = self._as_bool(
-            self._settings.get("gateway.user_employee_no_format_required", False)
-        )
         self.loaded.set()
-
-    @staticmethod
-    def _as_bool(value: Any) -> bool:
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            return value.strip().lower() in ("true", "1", "yes")
-        return bool(value)
 
     # ---- 查询（热路径） ----
 

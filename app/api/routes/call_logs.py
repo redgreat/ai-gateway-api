@@ -16,40 +16,11 @@ from lunz.ucs.fastapi import CurrentUser
 from psycopg import AsyncConnection
 
 from app.api.deps import db_conn, get_state, require_widget
-from app.api.schemas.call_logs import ArchiveManifest, CallLog
+from app.api.schemas.call_logs import CallLog
 from app.api.schemas.common import Count, Page
 from app.repositories import admin_logs_repo, call_logs_repo
-from app.services import archive_service
 
 router = APIRouter()
-
-
-def _as_bool(value: Any) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.strip().lower() in ("true", "1", "yes")
-    return bool(value)
-
-
-async def _maybe_restore(request: Request, conn: Any, *, time_from: datetime | None, time_to: datetime | None) -> None:
-    """按查询时间范围自动恢复 OSS 归档段；开关从快照读，不查 sys_settings。"""
-    state = get_state(request)
-    snap = getattr(state, "snapshot", None)
-    if snap is None or not getattr(snap, "loaded", False):
-        return
-    enabled = _as_bool(snap.setting("archive.enabled", False))
-    auto_restore = _as_bool(snap.setting("archive.auto_restore", True))
-    if not enabled or not auto_restore:
-        return
-    await archive_service.ensure_restored_for_window(
-        conn,
-        state.oss_storage,
-        time_from=time_from,
-        time_to=time_to,
-        enabled=enabled,
-        auto_restore=auto_restore,
-    )
 
 
 def _log_filters(
@@ -86,7 +57,6 @@ def _log_filters(
 
 @router.get("", response_model=Page[CallLog])
 async def query_logs(
-    request: Request,
     page: int = Query(1, ge=1),
     size: int = Query(10, ge=1, le=200),
     system_code: str = "",
@@ -121,14 +91,12 @@ async def query_logs(
         time_from=time_from,
         time_to=time_to,
     )
-    await _maybe_restore(request, conn, time_from=time_from, time_to=time_to)
     rows = await call_logs_repo.query_logs(conn, offset=(page - 1) * size, limit=size, **filters)
     return {"page": page, "size": size, "items": rows}
 
 
 @router.get("/count", response_model=Count)
 async def count_logs(
-    request: Request,
     system_code: str = "",
     module: str = "",
     user_login: str = "",
@@ -161,7 +129,6 @@ async def count_logs(
         time_from=time_from,
         time_to=time_to,
     )
-    await _maybe_restore(request, conn, time_from=time_from, time_to=time_to)
     return {"total": await call_logs_repo.count_logs(conn, **filters)}
 
 
@@ -201,7 +168,6 @@ async def export_logs(
         time_from=time_from,
         time_to=time_to,
     )
-    await _maybe_restore(request, conn, time_from=time_from, time_to=time_to)
     rows = await call_logs_repo.export_logs(conn, limit=limit, **filters)
     async with conn.transaction():
         await admin_logs_repo.insert_operation_log(
@@ -236,52 +202,6 @@ async def export_logs(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
-
-@router.get("/archives", response_model=Page[ArchiveManifest])
-async def list_archives(
-    page: int = Query(1, ge=1),
-    size: int = Query(50, ge=1, le=200),
-    conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(require_widget("log:view")),
-):
-    """冷数据归档段清单：按时间段倒序，供管理台查看 / 手动恢复。"""
-    items = await archive_service.list_archives(conn, offset=(page - 1) * size, limit=size)
-    return {"page": page, "size": size, "items": items}
-
-
-@router.post("/archives/{archive_id}/restore")
-async def restore_archive(
-    archive_id: int,
-    request: Request,
-    conn: AsyncConnection = Depends(db_conn),
-    user: CurrentUser = Depends(require_widget("log:view")),
-):
-    """手动恢复单个归档段到 hypertable（自动恢复失败时的兜底入口）。"""
-    storage = get_state(request).oss_storage
-    if storage is None:
-        raise NotFound("OSS 未启用，无法恢复归档数据")
-    cur = await conn.execute(
-        f"SELECT {archive_service.MANIFEST_COLS} FROM call_log_archive_manifest WHERE id = %s",  # noqa: S608 - 常量列清单
-        (archive_id,),
-    )
-    manifest = await cur.fetchone()
-    if manifest is None:
-        raise NotFound(f"归档段 {archive_id} 不存在")
-    result = await archive_service.restore_segment(conn, storage, manifest)
-    async with conn.transaction():
-        await admin_logs_repo.insert_operation_log(
-            conn,
-            {
-                "staff_id": user.staff_id,
-                "action": "call_log.archive_restore",
-                "resource_type": "call_log",
-                "resource_id": str(archive_id),
-                "after_data": result,
-                "request_id": request.headers.get("x-request-id", ""),
-            },
-        )
-    return result
 
 
 @router.get("/{request_id}/attachments/{index}/download", response_class=Response)

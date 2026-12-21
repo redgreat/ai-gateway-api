@@ -505,9 +505,13 @@ class GatewayPipeline:
             ctx.final_channel_model_id = cm_id
             ctx.final_upstream_model = target.upstream_model
             aborted = False
+            done_frame: bytes | None = None
             try:
                 async for chunk in stream:
-                    yield chunk.data
+                    if chunk.is_done:
+                        done_frame = chunk.data
+                    else:
+                        yield chunk.data
             except (httpx.HTTPError, ConnectionError, OSError) as exc:
                 ctx.attempts.append(
                     {
@@ -529,10 +533,13 @@ class GatewayPipeline:
                         {"channel_model_id": cm_id, "status": "ABORTED", "latency_ms": result.latency_ms}
                     )
             ctx.attempts.append({"channel_model_id": cm_id, "status": "SUCCESS", "latency_ms": result.latency_ms})
-            await self._record_success(target, cm_id)
+            # Finalize usage before sending the terminal frame, which can trigger disconnect.
             ctx.usage = result.usage
             ctx.usage_source = result.usage_source
             ctx.ttft_ms = result.ttft_ms
+            await self._record_success(target, cm_id)
+            if done_frame is not None:
+                yield done_frame
             return
         yield self._error_frame("无可用上游（全部失败或熔断）")
 

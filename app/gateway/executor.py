@@ -262,7 +262,8 @@ async def call_stream(
                                     content_parts.append(delta["content"])
                 if stripped:
                     yield StreamChunk(
-                        data=(line + "\n\n").encode(), is_first=result.ttft_ms is not None and first is False
+                        data=(line + "\n\n").encode(), is_first=result.ttft_ms is not None and first is False,
+                        is_done=stripped == "data: [DONE]",
                     )
                 if stripped == "data: [DONE]":
                     break

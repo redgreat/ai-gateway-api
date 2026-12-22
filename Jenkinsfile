@@ -30,7 +30,7 @@ pipeline {
 
     environment {
         ALI_REGISTRY = 'registry.cn-hangzhou.aliyuncs.com'
-        ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
+        ALI_REGISTRY_CREDENTIAL_ID = 'AIGWAliyunImageRegistry'
         NAMESPACE = 'lunz-bod'
         DOCKERFILE = 'Dockerfile'
         PYTHON_IMAGE = 'swr.cn-east-3.myhuaweicloud.com/lunz-devops/python:3.13.18-slim'
@@ -41,8 +41,8 @@ pipeline {
         PRO_BRANCH = 'pro'
         TAG_PREFIX = 'v'
         TAG_SUFFIX = '-pro'
-        TEST_K8S_NAMESPACE = 'win-srv-dev'
-        PROD_K8S_NAMESPACE = 'win-srv-pro'
+        TEST_K8S_NAMESPACE = 'aigateway-srv-dev'
+        PROD_K8S_NAMESPACE = 'aigateway-srv-pro'
         REDEPLOY_JOB = '../redeploy-pipeline'
         EMAIL = 'wangcunwei@zhongruigroup.com'
     }

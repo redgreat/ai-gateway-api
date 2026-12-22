@@ -1,24 +1,45 @@
-# 构建机只有 JDK 8，工程要求 17。依赖下载和打包放在镜像内完成。
-FROM eclipse-temurin:17.0.12_7-jdk AS boot-build
+# ai-gateway-api：纯 Python 运行镜像（管理台在独立前端仓，不在此构建）
+ARG PYTHON_IMAGE=swr.cn-east-3.myhuaweicloud.com/lunz-devops/python:3.13.18-slim
 
-WORKDIR /src
-COPY . .
-RUN sed -i 's#services.gradle.org/distributions#mirrors.huaweicloud.com/gradle#' gradle/wrapper/gradle-wrapper.properties \
-    && chmod +x gradlew \
-    && ./gradlew :jinbooks-web:bootJar --no-daemon -x test
+FROM ${PYTHON_IMAGE}
 
-FROM eclipse-temurin:17.0.12_7-jdk-alpine
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
+ARG PIP_DEFAULT_TIMEOUT=120
+ARG PIP_RETRIES=10
 
-LABEL authors="JinBooks <support@jinbooks.com>"
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
-RUN mkdir -p /jinbooks
+WORKDIR /app
 
-WORKDIR /jinbooks
+# 依赖分两层（见 docs/技术实现文档.md 部署章）：
+# 1. dist/wheels/*.whl —— lunz-* 公共包，构建前由 scripts/build_dist.py 从云效制品库下载（--local 退回旁仓构建）；
+#    凭据不进镜像构建（避免 docker history 泄漏），下载在 CI 构建机完成；
+# 2. requirements.lock —— 其余全部三方依赖（uv export --no-emit-local，钉版带哈希）。
+# 缺 wheels 时构建直接失败，不回退 pyproject（路径引用在镜像上下文里不存在，装了也是坏的）。
+COPY requirements.lock ./
+COPY dist/wheels ./dist/wheels
+RUN pip install --no-cache-dir ./dist/wheels/*.whl \
+    && pip install --no-cache-dir \
+      --index-url "${PIP_INDEX_URL}" \
+      --timeout "${PIP_DEFAULT_TIMEOUT}" \
+      --retries "${PIP_RETRIES}" \
+      -r requirements.lock \
+    && rm -rf ./dist
 
-COPY --from=boot-build /src/jinbooks-web/build/libs/jinbooks-boot-*-ga.jar jinbooks-boot.jar
+COPY app ./app
+COPY db ./db
+COPY scripts ./scripts
+COPY conf/config.test.yml conf/config.prod.yml ./conf/
 
-EXPOSE 9526
+RUN mkdir -p conf .local logs && chown -R nobody:nogroup /app
 
-ENV TZ=Asia/Shanghai JAVA_OPTS="-Xms1024m -Xmx4096m -Djava.security.egd=file:/dev/./urandom"
+USER nobody:nogroup
 
-CMD sleep 60; java -jar jinbooks-boot.jar $JAVA_OPTS
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=2)"
+
+ENTRYPOINT ["python", "scripts/start.py"]

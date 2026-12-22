@@ -76,7 +76,17 @@ pipeline {
                     withEnv(['LUNZ_PYPI_USERNAME=6707359fd229156c3ea805dc',
                              'LUNZ_PYPI_PASSWORD=MHyhS-jC_1_6']) {
                         docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD') {
-                            sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
+                            // Jenkins 以 -u 1201:1201 起容器，HOME 不可写：pip 装 uv 时会回退到
+                            // 用户安装并落到 /.local 报 Permission denied。把 HOME 指到可写的 /tmp，
+                            // pip 的 --user 安装与 uv 自身的缓存才有地方落地。
+                            sh '''
+                                export HOME=/tmp
+                                export PATH="$HOME/.local/bin:$PATH"
+                                export UV_DEFAULT_INDEX="$PIP_INDEX_URL"
+                                pip install --no-cache-dir --user uv -i "$PIP_INDEX_URL"
+                                uv --version
+                                python scripts/build_dist.py
+                            '''
                         }
                     }
                 }

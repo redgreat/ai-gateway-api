@@ -15,6 +15,8 @@ pipeline {
         ALI_REGISTRY = 'registry.cn-hangzhou.aliyuncs.com'
         ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
         DOCKERFILE = 'Dockerfile'
+        PYTHON_IMAGE = 'swr.cn-east-3.myhuaweicloud.com/lunz-devops/python:3.13.18-slim'
+        PIP_INDEX_URL = 'https://mirrors.aliyun.com/pypi/simple'
         DEVELOP_PREFIX = 'develop'
         BRANCH_PREFIX = 'master/'
         TAG_PREFIX = 'v'
@@ -54,6 +56,29 @@ pipeline {
                     }else if (branch_name.length() >= 1){
                         echo "${branch_name} no need to build"
                         DETAILS_BUILDING = false
+                    }
+                }
+            }
+        }
+
+        stage('Prepare Wheels') {
+
+            when {
+                expression {
+                    DETAILS_BUILDING
+                }
+            }
+
+            steps {
+                script {
+                    // lunz-* wheel 按 uv.lock 钉版从云效制品库下载（凭据不进镜像构建，避免 docker history 泄漏）。
+                    // 需在 Jenkins 凭据中添加 Username with password，ID = LUNZ_PYPI（云效 PyPI 仓账号）。
+                    withCredentials([usernamePassword(credentialsId: 'LUNZ_PYPI',
+                                                      usernameVariable: 'LUNZ_PYPI_USERNAME',
+                                                      passwordVariable: 'LUNZ_PYPI_PASSWORD')]) {
+                        docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD') {
+                            sh 'pip install --no-cache-dir uv -i ${PIP_INDEX_URL} && python scripts/build_dist.py'
+                        }
                     }
                 }
             }

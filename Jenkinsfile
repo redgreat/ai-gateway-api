@@ -72,6 +72,7 @@ pipeline {
             steps {
                 script {
                     // lunz-* wheel 按 uv.lock 钉版从云效制品库下载。
+                    // 注意：凭据按需求直接内联在此（会进 Git 历史，后续应迁回 Jenkins 凭据 LUNZ_PYPI）。
                     withEnv(['LUNZ_PYPI_USERNAME=6707359fd229156c3ea805dc',
                              'LUNZ_PYPI_PASSWORD=MHyhS-jC_1_6']) {
                         docker.image("${PYTHON_IMAGE}").inside('-v /tmp/pip-cache:/root/.cache -e LUNZ_PYPI_USERNAME -e LUNZ_PYPI_PASSWORD') {

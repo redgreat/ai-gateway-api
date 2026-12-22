@@ -3,12 +3,14 @@
 1. lunz-* 公共包 wheel 放进 dist/wheels/ —— 默认按 **uv.lock 钉的版本**从云效 Packages PyPI
    下载（制品库正式路径，版本天生与 lock 一致，不存在钉版漂移）；
    `--local` 时退回旁仓本地构建（离线/未发布版本的调试场景）；
-2. `uv export --frozen --no-emit-package <lunz-*>` 生成 requirements.lock
+2. `uv export --frozen --no-emit-project --no-emit-package <lunz-*>` 生成 requirements.lock
    （lunz-* 是云效私有索引包，公网镜像拉不到、也不该带凭证进镜像——
    它们在镜像里以上一步下载的 wheel 安装，故不进 lock）。
    `--frozen`：只按已提交的 uv.lock 导出，不重新解析。CI 常把
    UV_DEFAULT_INDEX 指到阿里云镜像，该镜像不提供 upload-time，
    与仓库 `exclude-newer = "7 days"` 叠加会把 fastapi 等钉死版本判为不可用。
+   `--no-emit-project`：不要写出 `-e .`。镜像里业务代码是 COPY 进去的，
+   且 lock 带哈希，pip 无法给可编辑本地目录算哈希。
 
 凭据（仅下载模式需要，与发布侧同名）：
     LUNZ_PYPI_USERNAME / LUNZ_PYPI_PASSWORD  云效制品仓账号
@@ -146,6 +148,7 @@ def main() -> None:
             "uv",
             "export",
             "--frozen",
+            "--no-emit-project",
             *chain.from_iterable(("--no-emit-package", pkg) for pkg in LUNZ_PACKAGES),
             "--no-dev",
             "--format",

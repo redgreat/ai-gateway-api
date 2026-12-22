@@ -83,6 +83,10 @@ pipeline {
                                 export HOME=/tmp
                                 export PATH="$HOME/.local/bin:$PATH"
                                 export UV_DEFAULT_INDEX="$PIP_INDEX_URL"
+                                # build_dist.py 里的 uv export 要解析 pyproject 的 lunz-snapshot 索引，
+                                # 凭据与上面 wheel 下载用的是同一套云效账号/令牌。
+                                export UV_INDEX_LUNZ_SNAPSHOT_USERNAME="$LUNZ_PYPI_USERNAME"
+                                export UV_INDEX_LUNZ_SNAPSHOT_PASSWORD="$LUNZ_PYPI_PASSWORD"
                                 pip install --no-cache-dir --user uv -i "$PIP_INDEX_URL"
                                 uv --version
                                 python scripts/build_dist.py

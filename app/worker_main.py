@@ -33,7 +33,7 @@ async def run_worker() -> None:
         for problem in problems:
             logger.error("启动校验：%s", problem)
         stop_logging()
-        raise RuntimeError(f"启动校验失败：{'; '.join(problems)}")
+        raise RuntimeError("启动校验失败：" + "; ".join(problems))
 
     try:
         if settings.database.auto_migrate:
@@ -54,6 +54,9 @@ async def run_worker() -> None:
         logger.info("worker 启动，队列：%s", ",".join(queues))
         async with job_app.open_async():
             await job_app.run_worker_async(queues=queues)
+    except Exception as exc:
+        logger.exception("worker 启动失败：%s", exc)
+        raise
     finally:
         stop_logging()
 

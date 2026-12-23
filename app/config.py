@@ -20,6 +20,8 @@ class ApiSettings(BaseModel):
     workers: int = 1
     # Swagger UI 默认关闭（生产不暴露交互式文档）；本地联调置 true 开 /docs
     docs_enabled: bool = False
+    # 管理台与 API 不同域时填写前端源；空则放开（仅无凭证的本地联调）
+    cors_origins: list[str] = Field(default_factory=list)
 
 
 class DatabaseSettings(BaseModel):

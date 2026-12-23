@@ -62,7 +62,7 @@ async def startup_components(app: FastAPI) -> AppState:
     if problems:
         for problem in problems:
             logger.error("启动校验：%s", problem)
-        raise RuntimeError(f"启动校验失败：{'; '.join(problems)}")
+        raise RuntimeError("启动校验失败：" + "; ".join(problems))
 
     # 配置中心 overlay 已并入：按最终配置重建日志（含 SLS），关闭启动时临时控制台配置
     logger.info("启动阶段：初始化日志")
@@ -192,7 +192,7 @@ async def lifespan(app: FastAPI):
         state = await startup_components(app)
     except Exception as exc:
         # 关闭队列前先刷出失败信号，uvicorn reload 父进程可能仍继续运行。
-        logger.error("应用启动失败：%s", type(exc).__name__)
+        logger.exception("应用启动失败：%s", exc)
         stop_logging()
         raise
     app.state.aigw = state
@@ -221,7 +221,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=settings.api.cors_origins or ["*"],
+        allow_credentials=bool(settings.api.cors_origins),
         allow_methods=["*"],
         allow_headers=["*"],
     )

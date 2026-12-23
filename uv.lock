@@ -1167,13 +1167,13 @@ wheels = [
 
 [[package]]
 name = "lunz-logging"
-version = "0.1.0.dev0"
+version = "0.1.0.dev1"
 source = { registry = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot" }
 dependencies = [
     { name = "lunz-core" },
 ]
 wheels = [
-    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-logging/lunz_logging-0.1.0.dev0-py3-none-any.whl" },
+    { url = "https://packages.aliyun.com/657c01688563d7a716332d5d/pypi/repo-snapshot/lunz-logging/lunz_logging-0.1.0.dev1-py3-none-any.whl" },
 ]
 
 [package.optional-dependencies]

@@ -9,7 +9,7 @@ import logging
 import sys
 
 from lunz.db.migrate import upgrade_on_startup
-from lunz.logging.config import configure_logging, stop_logging
+from lunz.logging.config import stop_logging
 
 if sys.platform == "win32":
     import asyncio
@@ -24,14 +24,9 @@ async def run_worker() -> None:
 
     settings = await init_settings()
     service = f"{settings.service_name}-worker"
-    configure_logging(
-        level=settings.logging.level,
-        service=service,
-        environment=settings.environment,
-        json_output=settings.logging.json_output,
-        logger_levels=settings.logging.levels,
-        sls=settings.logging.sls_options(service),
-    )
+    from app.config import configure_app_logging
+
+    configure_app_logging(settings, service)
 
     problems = settings.validate_runtime_requirements(role="worker")
     if problems:

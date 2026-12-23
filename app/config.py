@@ -263,3 +263,35 @@ async def init_settings() -> Settings:
 def reset_settings_cache() -> None:
     global _settings_instance
     _settings_instance = None
+
+
+def configure_app_logging(settings: Settings, service: str, *, early: bool = False) -> None:
+    """按已安装的 lunz-logging 签名初始化日志。
+
+    制品库已发布的 0.1.0.dev0 没有 logger_levels / sls；本地未发布的 dev1 才有。
+    镜像按 uv.lock 装旧版，直接传新参数会在 import app 时启动失败。
+    """
+    import inspect
+    import logging
+
+    from lunz.logging.config import configure_logging
+
+    kwargs: dict[str, object] = {
+        "level": settings.logging.level,
+        "service": service,
+        "environment": settings.environment,
+        "json_output": settings.logging.json_output,
+    }
+    params = inspect.signature(configure_logging).parameters
+    if "logger_levels" in params:
+        kwargs["logger_levels"] = settings.logging.levels
+    else:
+        for name, configured_level in settings.logging.levels.items():
+            logging.getLogger(name).setLevel(configured_level.upper())
+    if not early and "sls" in params:
+        sls = settings.logging.sls_options(service)
+        if sls is not None:
+            kwargs["sls"] = sls
+    elif not early and settings.logging.sls.enabled:
+        logging.getLogger("aigw.config").warning("当前 lunz-logging 不支持 SLS，已跳过直传")
+    configure_logging(**kwargs)

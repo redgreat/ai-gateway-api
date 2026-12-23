@@ -16,9 +16,9 @@ from lunz.fastapi.errors import install_error_handlers
 from lunz.fastapi.health import build_health_router, clear_probes, register_probe
 from lunz.fastapi.middleware import RequestContextMiddleware
 from lunz.http import create_client
-from lunz.logging.config import configure_logging, stop_logging
+from lunz.logging.config import stop_logging
 
-from app.config import Settings, get_settings, init_settings
+from app.config import Settings, configure_app_logging, get_settings, init_settings
 from app.crypto import decode_master_key
 from app.gateway.breaker import BreakerConfig, CircuitBreaker
 from app.gateway.pipeline import GatewayPipeline
@@ -66,14 +66,7 @@ async def startup_components(app: FastAPI) -> AppState:
 
     # 配置中心 overlay 已并入：按最终配置重建日志（含 SLS），关闭启动时临时控制台配置
     logger.info("启动阶段：初始化日志")
-    configure_logging(
-        level=settings.logging.level,
-        service=settings.service_name,
-        environment=settings.environment,
-        json_output=settings.logging.json_output,
-        logger_levels=settings.logging.levels,
-        sls=settings.logging.sls_options(settings.service_name),
-    )
+    configure_app_logging(settings, settings.service_name)
 
     # 1. 迁移先行（失败进程退出）
     if settings.database.auto_migrate:
@@ -215,13 +208,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     # 启动早期先装控制台日志，保证配置加载 / 校验失败时镜像里也能看到报错详情；
     # SLS 与最终 logger 级别在 lifespan 拿到远程配置后重建。
-    configure_logging(
-        level=settings.logging.level,
-        service=settings.service_name,
-        environment=settings.environment,
-        json_output=settings.logging.json_output,
-        logger_levels=settings.logging.levels,
-    )
+    configure_app_logging(settings, settings.service_name, early=True)
     app = FastAPI(
         title="AI Gateway",
         version="0.1.0",

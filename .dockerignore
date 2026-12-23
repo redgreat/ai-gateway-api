@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+__pycache__
+**/__pycache__
+**/*.pyc
+tests
+docs
+logs
+.local
+*.md
+conf/config.yml
+dist/wheels/**/*.tar.gz
+Dockerfile.legacy

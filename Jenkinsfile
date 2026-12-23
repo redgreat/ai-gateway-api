@@ -109,8 +109,19 @@ pipeline {
                 stage ('Push'){
                     steps{
                         script{
-                            // 构建机没有 JDK 17，打包在 Dockerfile 的 JDK 17 阶段里完成。
-                            docker.build(env.IMAGE_URL, "-f ${env.DOCKERFILE} .")
+                            // 依赖层与业务代码分层。优先用 BuildKit：requirements.lock 与 lunz wheel
+                            // 不变时复用已有层，pip 下载再挂本地缓存。构建机未开 BuildKit 时退回
+                            // --cache-from 上一版镜像，至少业务代码变更不会重装依赖。
+                            sh """
+                                export DOCKER_BUILDKIT=1
+                                if docker build --build-arg BUILDKIT_INLINE_CACHE=1 -f ${env.DOCKERFILE} -t ${env.IMAGE_URL} .; then
+                                    exit 0
+                                fi
+                                echo "BuildKit 不可用，去掉 cache mount 后用上一版镜像做层缓存"
+                                docker pull ${env.IMAGE_URL} || true
+                                sed '/^# syntax=/d; /--mount=type=cache/d' ${env.DOCKERFILE} > Dockerfile.legacy
+                                docker build --cache-from ${env.IMAGE_URL} -f Dockerfile.legacy -t ${env.IMAGE_URL} .
+                            """
                             docker.withRegistry("https://${env.ALI_REGISTRY}", "${ALI_REGISTRY_CREDENTIAL_ID}") {
                                 docker.image(env.IMAGE_URL).push()
                             }

@@ -94,6 +94,7 @@ class Killed(ApiError):
 
     def __init__(self, reason: str, *, layer: str = "", message: str | None = None) -> None:
         super().__init__(message or f"调用已被关停：{reason}", details={"layer": layer, "reason": reason})
+        self.layer = layer
 
 
 class ChannelNotVerified(Conflict):

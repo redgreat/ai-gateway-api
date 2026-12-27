@@ -206,7 +206,8 @@ class GatewayPipeline:
         except Exception as exc:
             # Redis 故障：限额判定不可用，显式 503 不放行（技术文档 §5.6「不静默降级」）
             raise RateLimitUnavailable() from exc
-        ctx.limit_rules = rules
+        # ALERT 规则也要补记用量，否则 TPM/TOKENS/COST 类告警永远读不到历史用量而无法命中
+        ctx.limit_rules = [*enforce_rules, *alert_rules]
 
     async def _check_alert_rules(self, ctx: CallContext, rules: list[dict[str, Any]]) -> None:
         """ALERT 规则：计数照记（用量展示/试算需要），超限只记告警日志不拒绝。

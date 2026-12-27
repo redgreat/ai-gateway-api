@@ -206,11 +206,30 @@ async def _invoke(request: Request, endpoint: Endpoint) -> Any:
             await _stage_attachments(request, pipeline, payload)
     except ApiError as exc:
         # 拒绝也写日志（异步 sink）
-        _emit_reject_log(request, request_id, endpoint, started, exc, payload, headers)
+        _emit_reject_log(
+            request,
+            request_id,
+            endpoint,
+            started,
+            exc,
+            payload,
+            headers,
+            layer=getattr(exc, "layer", ""),
+        )
         return _error_response(exc, request_id)
     except RateLimited as exc:
-        _emit_reject_log(request, request_id, endpoint, started, exc, payload, headers, layer=exc.layer)
         code = "MODEL_CIRCUIT_OPEN" if exc.action == "CIRCUIT_BREAK" else "RATE_LIMITED"
+        _emit_reject_log(
+            request,
+            request_id,
+            endpoint,
+            started,
+            exc,
+            payload,
+            headers,
+            layer=exc.layer,
+            error_code=code,
+        )
         body = {
             "error": {
                 "code": code,
@@ -298,6 +317,7 @@ def _emit_reject_log(
     headers: dict[str, str],
     *,
     layer: str = "",
+    error_code: str = "",
 ) -> None:
     """拒绝日志：尽力而为，缺身份时记最少字段。"""
     try:
@@ -308,7 +328,7 @@ def _emit_reject_log(
         user_login = headers.get("x-gw-user") or None
 
         status = "REJECTED_AUTH"
-        error_code = getattr(exc, "code", "UNKNOWN")
+        error_code = error_code or getattr(exc, "code", "UNKNOWN")
         if error_code in ("SOURCE_FIELD_REQUIRED", "BAD_REQUEST") or "来源字段" in str(exc):
             status = "REJECTED_SOURCE"
         elif error_code == "KILLED":

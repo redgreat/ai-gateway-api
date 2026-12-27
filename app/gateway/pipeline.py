@@ -221,7 +221,9 @@ class GatewayPipeline:
                     "layer": hit["layer"],
                     "target_key": hit["target_key"],
                     "metric": hit["metric"],
-                    "threshold": hit["threshold"],
+                    # 快照规则阈值为 NUMERIC 列，读出是 Decimal——须转 float，
+                    # 否则 ext 走 JSONB 时 json.dumps 抛 TypeError，整条日志入库失败
+                    "threshold": float(hit["threshold"]),
                     "window_unit": hit["window_unit"],
                 }
             )

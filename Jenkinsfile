@@ -12,6 +12,7 @@ pipeline {
     environment {
         NAMESPACE = 'lunz-bod'
         DEFAULT_IMAGE_TAG = '1.0.0-snapshot'
+        DEVELOP_TEST_IMAGE_TAG = '0.1.5-test'
         ALI_REGISTRY = 'registry.cn-hangzhou.aliyuncs.com'
         ALI_REGISTRY_CREDENTIAL_ID = 'GFSAliyunImageRegistry'
         DOCKERFILE = 'Dockerfile'
@@ -124,6 +125,12 @@ pipeline {
                             """
                             docker.withRegistry("https://${env.ALI_REGISTRY}", "${ALI_REGISTRY_CREDENTIAL_ID}") {
                                 docker.image(env.IMAGE_URL).push()
+                                if (env.BRANCH_NAME == env.DEVELOP_PREFIX) {
+                                    // 测试环境继续使用固定镜像标签，和 snapshot 发布同一份镜像。
+                                    def testImage = "${env.ALI_REGISTRY}/${env.NAMESPACE}/${env.JOB_NAMES}:${env.DEVELOP_TEST_IMAGE_TAG}"
+                                    sh "docker tag ${env.IMAGE_URL} ${testImage}"
+                                    sh "docker push ${testImage}"
+                                }
                             }
                         }
                     }

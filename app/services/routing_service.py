@@ -7,7 +7,9 @@ from typing import Any
 from lunz.core.errors import BadRequest, Conflict, NotFound
 from psycopg import AsyncConnection
 
-from app.domain.rules import normalize_target_key, rate_limit_lookup_keys
+from app.domain.rules import exceeds_limit, normalize_target_key
+from app.errors import RateLimitUnavailable
+from app.gateway.policies import match_policies
 from app.repositories import admin_logs_repo, models_repo, routing_repo, systems_repo
 from app.repositories.admin_logs_repo import sanitize_snapshot
 
@@ -170,47 +172,27 @@ async def lift_kill(conn: AsyncConnection, kill_id: str, *, operator_id: str, re
 # ---- 试算与用量（运行时组件计算，不走库） ----
 
 
-def resolve_trial_rules(
-    snapshot: Any,
-    *,
-    alias: str = "",
-    system_code: str = "",
-    module: str = "",
-    user: str = "",
-    key_prefix: str = "",
-) -> list[dict[str, Any]]:
-    """按运行时同一条目解析适用规则（取最严全层 + 默认兜底）。"""
-    lookup = rate_limit_lookup_keys(
-        alias=alias or None,
-        system_code=system_code or None,
-        module=module or None,
-        user=user or None,
-        key_prefix=key_prefix or None,
-    )
-    return snapshot.rules_for(lookup)
+async def trial_decision(snapshot: Any, limiter: Any, **fields: str) -> dict[str, Any]:
+    view = snapshot.current
+    prefix = fields.get("key_prefix")
+    if prefix and (login := view.personal_login(prefix)):
+        fields["user"] = login
+    kill, rules = match_policies(view, **fields)
+    return {"items": await _trial_items(limiter, rules), "kill": kill}
 
 
-async def trial_calc(
-    snapshot: Any,
-    limiter: Any,
-    *,
-    alias: str = "",
-    system_code: str = "",
-    module: str = "",
-    user: str = "",
-    key_prefix: str = "",
-) -> list[dict[str, Any]]:
-    """生效上限试算：同 (metric, window) 一组，列出各层命中规则 + 当前用量 + 生效上限（取最严）。"""
-    rules = resolve_trial_rules(
-        snapshot, alias=alias, system_code=system_code, module=module, user=user, key_prefix=key_prefix
-    )
+async def trial_calc(snapshot: Any, limiter: Any, **fields: str) -> list[dict[str, Any]]:
+    decision = await trial_decision(snapshot, limiter, **fields)
+    return decision["items"]
+
+
+async def _trial_items(limiter: Any, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     combos: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for rule in rules:
-        usage = 0.0
         try:
             usage = await limiter.read_usage(rule)
-        except Exception:  # noqa: BLE001 - 试算是只读展示，单规则读取失败不拖垮整体
-            usage = 0.0
+        except Exception as exc:
+            raise RateLimitUnavailable() from exc
         combos.setdefault((rule["metric"], rule["window_unit"]), []).append(
             {
                 "layer": rule["layer"],
@@ -233,6 +215,7 @@ async def trial_calc(
                 "window_unit": window_unit,
                 "rules": sorted(rows, key=lambda row: row["threshold"]),
                 "effective": effective,
+                "blocked_by": [row for row in enforcing if exceeds_limit(row["usage"], row["threshold"])],
             }
         )
     return items

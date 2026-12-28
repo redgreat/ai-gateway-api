@@ -25,6 +25,7 @@ from app.gateway.pipeline import GatewayPipeline
 from app.gateway.ratelimit import RateLimiter
 from app.gateway.sink import LogSink
 from app.runtime.snapshot import SnapshotReloader, SnapshotStore
+from app.runtime.snapshot_peers import SnapshotPeers
 
 if sys.platform == "win32":
     import asyncio
@@ -41,11 +42,13 @@ class AppState:
         self.settings: Settings = None  # type: ignore[assignment]
         self.pool: Any = None
         self.redis: Any = None
+        self.snapshot_peers: SnapshotPeers | None = None
         self.snapshot: SnapshotStore = None  # type: ignore[assignment]
         self.reloader: SnapshotReloader = None  # type: ignore[assignment]
         self.sink: LogSink = None  # type: ignore[assignment]
         self.pipeline: GatewayPipeline = None  # type: ignore[assignment]
         self.http_client: Any = None
+        self.model_client: Any = None
         self.oss_storage: Any = None  # AliyunOssStorage | None（oss.enabled 时装配）
         self.attachment_uploader: Any = None  # AttachmentUploader（lifespan 装配）
         self.migration_head: str = ""
@@ -89,11 +92,18 @@ async def startup_components(app: FastAPI) -> AppState:
     )
     state.redis = aioredis.from_url(settings.redis.url, decode_responses=True)
 
-    # 3. 上游 HTTP 客户端（长生命周期连接池）
+    # 3. 管理面和模型调用独立连接池，长时间 SSE 不占用 UCS 鉴权连接。
     state.http_client = create_client(
         timeout_connect=settings.upstream.connect_timeout_ms / 1000,
         timeout_read=settings.upstream.idle_timeout_ms / 1000,
         max_connections=200,
+        headers={"User-Agent": settings.upstream.user_agent},
+    )
+    state.model_client = create_client(
+        timeout_connect=settings.upstream.connect_timeout_ms / 1000,
+        timeout_read=settings.upstream.idle_timeout_ms / 1000,
+        max_connections=settings.upstream.max_connections,
+        max_keepalive=min(settings.upstream.max_keepalive, settings.upstream.max_connections),
         headers={"User-Agent": settings.upstream.user_agent},
     )
 
@@ -107,13 +117,20 @@ async def startup_components(app: FastAPI) -> AppState:
         poll_seconds=settings.runtime.snapshot_poll_seconds,
         notify_channel=settings.runtime.notify_channel,
     )
-    await state.reloader.start()
+    try:
+        await state.reloader.start()
+    except BaseException:
+        await shutdown_components(state)
+        raise
+
+    state.snapshot_peers = SnapshotPeers(state.snapshot, state.redis, settings.redis.key_prefix, state.reloader)
+    state.snapshot_peers.start()
 
     # 5. 日志写入器 / 限额 / 熔断 / pipeline
     logger.info("启动阶段：初始化日志写入器和网关调用链")
-    state.sink = LogSink(state.pool)
-    await state.sink.start()
     limiter = RateLimiter(state.redis, prefix=settings.redis.key_prefix + "rl:")
+    state.sink = LogSink(state.pool, limiter)
+    await state.sink.start()
     breaker = CircuitBreaker(
         state.redis,
         BreakerConfig(
@@ -128,7 +145,9 @@ async def startup_components(app: FastAPI) -> AppState:
         limiter=limiter,
         breaker=breaker,
         sink=state.sink,
-        http_client=state.http_client,
+        http_client=state.model_client,
+        channel_limit=settings.upstream.channel_limit,
+        pool_timeout=settings.upstream.pool_timeout_ms / 1000,
         pepper=settings.security.api_key_pepper,
         max_retries=settings.upstream.max_retries_per_call,
     )
@@ -174,12 +193,18 @@ async def shutdown_components(state: AppState) -> None:
     clear_probes()
     if getattr(state, "attachment_uploader", None):
         await state.attachment_uploader.stop()
+    if state.pipeline:
+        await state.pipeline.settlement.drain()
     if state.sink:
         await state.sink.stop()
     if state.reloader:
         await state.reloader.stop()
+    if state.model_client:
+        await state.model_client.aclose()
     if state.http_client:
         await state.http_client.aclose()
+    if state.snapshot_peers:
+        await state.snapshot_peers.stop()
     if state.redis:
         await state.redis.aclose()
     if state.pool:

@@ -71,7 +71,7 @@ def kill_lookup_keys(
             out["MODULE"] = f"MODULE:{system_code}:{module}"
     if user:
         # USER 层全局登录名维度（0016）：个人 Key 与对接系统上报的同一登录名合并命中
-        out["USER"] = f"USER:{user}"
+        out["USER"] = f"USER:{user.lower()}"
     return out
 
 
@@ -86,7 +86,7 @@ def rate_limit_lookup_keys(
     """限额规则查找键，按优先级从高到低：USER > MODULE > SYSTEM > API > MODEL > GLOBAL_DEFAULT。"""
     out: list[tuple[str, str]] = []
     if user:
-        out.append(("USER", f"USER:{user}"))
+        out.append(("USER", f"USER:{user.lower()}"))
     if system_code and module:
         out.append(("MODULE", f"MODULE:{system_code}:{module}"))
     if system_code:
@@ -97,3 +97,10 @@ def rate_limit_lookup_keys(
         out.append(("MODEL", f"MODEL:{alias}"))
     out.append(("GLOBAL_DEFAULT", "GLOBAL_DEFAULT"))
     return out
+
+
+def exceeds_limit(usage: float, threshold: float, estimate: float = 0) -> bool:
+    """预估恰好用满可放行；不带预估的试算和后置指标在已用满时命中。"""
+    if estimate > 0:
+        return usage + estimate > threshold
+    return usage >= threshold

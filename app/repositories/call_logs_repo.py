@@ -72,16 +72,38 @@ def log_to_params(row: dict[str, Any]) -> tuple[Any, ...]:
     )
 
 
+async def unwritten_events(conn: DictConnection, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """按结算编号加事务锁，再检查提交状态；客户端可复用 request_id。"""
+    events = {row["ext"]["settlement_id"]: row for row in rows}
+    await conn.execute(
+        """SELECT pg_advisory_xact_lock(k) FROM (
+               SELECT DISTINCT hashtextextended(id, 0) AS k FROM unnest(%s::text[]) AS ids(id) ORDER BY k
+           ) locks""",
+        (list(events),),
+    )
+    cur = await conn.execute(
+        """SELECT ext->>'settlement_id' AS event_id FROM model_call_logs
+           WHERE created_at BETWEEN %s AND %s AND request_id = ANY(%s)
+             AND ext->>'settlement_id' = ANY(%s)""",
+        (
+            min(r["created_at"] for r in rows),
+            max(r["created_at"] for r in rows),
+            [r["request_id"] for r in rows],
+            list(events),
+        ),
+    )
+    for saved in await cur.fetchall():
+        events.pop(saved["event_id"], None)
+    return list(events.values())
+
+
 async def insert_logs_batch(conn: DictConnection, rows: list[dict[str, Any]]) -> int:
     """批量写入调用日志。返回写入行数。"""
     if not rows:
         return 0
-    count = 0
     async with conn.cursor() as cur:
-        for row in rows:
-            await cur.execute(INSERT_SQL, log_to_params(row))
-            count += 1
-    return count
+        await cur.executemany(INSERT_SQL, [log_to_params(row) for row in rows])
+    return len(rows)
 
 
 def _logs_where(

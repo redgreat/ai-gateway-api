@@ -97,6 +97,18 @@ class TrialItem(ApiModel):
     window_unit: str
     rules: list[TrialRule]
     effective: TrialRule | None = None
+    blocked_by: list[TrialRule]
+
+
+class TrialKill(ApiModel):
+    layer: str
+    target_key: str
+    reason: str
+
+
+class TrialDecision(ApiModel):
+    items: list[TrialItem]
+    kill: TrialKill | None
 
 
 class RuleUsage(ApiModel):

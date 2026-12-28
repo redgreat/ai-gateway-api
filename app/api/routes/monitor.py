@@ -52,11 +52,13 @@ async def _ping_redis(state: Any) -> dict[str, Any]:
         return {"ok": False, "error": str(exc)[:120]}
 
 
-def _snapshot_info(state: Any) -> dict[str, Any]:
+async def _snapshot_info(state: Any) -> dict[str, Any]:
     snap = getattr(state, "snapshot", None)
     if snap is None:
         return {"loaded": False}
-    return dict(snap.stats())
+    peers = getattr(state, "snapshot_peers", None)
+    versions = await peers.report() if peers else None
+    return {**snap.stats(), "active_versions": versions}
 
 
 async def _storage_usage(state: Any, disk_free_bytes: int | None) -> StorageUsage:
@@ -207,7 +209,7 @@ async def system_snapshot(request: Request) -> dict[str, Any]:
             "postgres": pg,
             "redis": redis,
         },
-        "snapshot": _snapshot_info(state),
+        "snapshot": await _snapshot_info(state),
         "runtime": {
             "role": os.environ.get("AIGW_ROLE", "api"),
             "log_level": settings.logging.level,

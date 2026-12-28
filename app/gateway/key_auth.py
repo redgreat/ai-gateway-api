@@ -10,7 +10,7 @@ from lunz.core.timeutil import utcnow
 
 from app.crypto import hash_api_key
 from app.errors import InvalidApiKey, KeyIpForbidden
-from app.runtime.snapshot import SnapshotStore
+from app.runtime.snapshot import SnapshotView
 
 
 @dataclass
@@ -51,7 +51,7 @@ def _ip_allowed(allowed_ips: object, client_ip: str | None) -> bool:
 
 
 def authenticate_key(
-    store: SnapshotStore,
+    store: SnapshotView,
     plaintext: str,
     *,
     pepper: str,

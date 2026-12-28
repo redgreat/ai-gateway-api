@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,6 +31,7 @@ class UpstreamTarget:
     extra_headers: dict[str, str] = field(default_factory=dict)
     timeout_connect: float = 10.0
     timeout_read: float = 180.0
+    timeout_pool: float = 0.25
 
 
 @dataclass
@@ -44,6 +45,56 @@ class CallResult:
     usage: dict[str, int] = field(default_factory=dict)
     usage_source: str = "MISSING"
     retriable: bool = False  # 可故障转移到下一候选
+
+
+class UsageAccumulator:
+    """合并 OpenAI 累计帧。保留已知计数，只有缺失的部分才估算。"""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, int] = {}
+
+    def observe(self, raw: object) -> None:
+        if not isinstance(raw, dict):
+            return
+        for name in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            value = raw.get(name)
+            if type(value) is int and value >= 0:
+                if name != "total_tokens" and self.counts.get(name) != value:
+                    self.counts.pop("total_tokens", None)
+                self.counts[name] = value
+        details = raw.get("prompt_tokens_details")
+        if isinstance(details, dict):
+            cached = details.get("cached_tokens")
+            if type(cached) is int and cached >= 0:
+                self.counts["cached_tokens"] = cached
+
+    def finish(self, payload: dict[str, Any], text: str) -> tuple[dict[str, int], str]:
+        prompt = self.counts.get("prompt_tokens")
+        completion = self.counts.get("completion_tokens")
+        total = self.counts.get("total_tokens")
+        if total is not None:
+            if prompt is None and completion is not None and total >= completion:
+                prompt = total - completion
+            if completion is None and prompt is not None and total >= prompt:
+                completion = total - prompt
+        source = "UPSTREAM"
+        if prompt is None or completion is None:
+            source = "ESTIMATED"
+            estimate = estimate_usage(payload, text)
+            if prompt is None:
+                prompt = estimate["prompt_tokens"]
+                if total is not None and completion is None:
+                    prompt = min(prompt, total)
+            if completion is None:
+                completion = total - prompt if total is not None and total >= prompt else estimate["completion_tokens"]
+        if total is not None and total != prompt + completion:
+            source = "ESTIMATED"
+        return {
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "total_tokens": total if total is not None else prompt + completion,
+            "cached_tokens": self.counts.get("cached_tokens", 0),
+        }, source
 
 
 def endpoint_path(endpoint: str) -> str:
@@ -77,6 +128,8 @@ def rewrite_model(payload: dict[str, Any], upstream_model: str) -> dict[str, Any
 
 def classify_error(exc: Exception) -> tuple[str, bool]:
     """异常分类与是否可转移。超时 / 连接错误可转移；其他不可。"""
+    if isinstance(exc, httpx.PoolTimeout):
+        return "pool", False
     if isinstance(exc, httpx.TimeoutException):
         return "timeout", True
     if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
@@ -102,7 +155,7 @@ async def call_non_stream(
             url,
             json=rewrite_model(payload, target.upstream_model),
             headers=build_headers(target),
-            timeout=httpx.Timeout(target.timeout_read, connect=target.timeout_connect),
+            timeout=httpx.Timeout(target.timeout_read, connect=target.timeout_connect, pool=target.timeout_pool),
         )
     except Exception as exc:  # noqa: BLE001 - 分类在 classify_error
         latency = int((time.perf_counter() - started) * 1000)
@@ -121,20 +174,11 @@ async def call_non_stream(
         body = None
     usage: dict[str, int] = {}
     usage_source = "MISSING"
-    if response.status_code == 200 and isinstance(body, dict):
-        raw_usage = body.get("usage")
-        if isinstance(raw_usage, dict) and raw_usage.get("total_tokens") is not None:
-            usage = {
-                "prompt_tokens": int(raw_usage.get("prompt_tokens") or 0),
-                "completion_tokens": int(raw_usage.get("completion_tokens") or 0),
-                "total_tokens": int(raw_usage.get("total_tokens") or 0),
-                "cached_tokens": int((raw_usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0),
-            }
-            usage_source = "UPSTREAM"
-    if response.status_code == 200 and not usage:
-        # 上游未返回 usage：按请求 + 响应正文估算（账仍以上游为准，此处兜底防费用漏记）
-        usage = estimate_usage(payload, extract_completion_text(body))
-        usage_source = "ESTIMATED"
+    if response.status_code == 200:
+        accumulator = UsageAccumulator()
+        if isinstance(body, dict):
+            accumulator.observe(body.get("usage"))
+        usage, usage_source = accumulator.finish(payload, extract_completion_text(body))
     return CallResult(
         http_status=response.status_code,
         body=body,
@@ -168,7 +212,7 @@ async def call_stream(
     target: UpstreamTarget,
     endpoint: str,
     payload: dict[str, Any],
-) -> tuple[CallResult, AsyncIterator[StreamChunk] | None]:
+) -> tuple[CallResult, AsyncGenerator[StreamChunk] | None]:
     """流式调用。返回 (初始结果, chunk 迭代器)。
 
     初始结果包含连接与首响应状态；若上游非 2xx，迭代器为 None，body 已读。
@@ -188,7 +232,7 @@ async def call_stream(
             url,
             json=request_payload,
             headers=build_headers(target),
-            timeout=httpx.Timeout(target.timeout_read, connect=target.timeout_connect),
+            timeout=httpx.Timeout(target.timeout_read, connect=target.timeout_connect, pool=target.timeout_pool),
         )
         response = await client.send(request, stream=True)
     except Exception as exc:  # noqa: BLE001
@@ -206,8 +250,10 @@ async def call_stream(
         )
 
     if response.status_code != 200:
-        body_bytes = await response.aread()
-        await response.aclose()
+        try:
+            body_bytes = await response.aread()
+        finally:
+            await response.aclose()
         latency = int((time.perf_counter() - started) * 1000)
         try:
             body = json.loads(body_bytes)
@@ -226,9 +272,9 @@ async def call_stream(
 
     result = CallResult(http_status=200)
 
-    async def iterate() -> AsyncIterator[StreamChunk]:
+    async def iterate() -> AsyncGenerator[StreamChunk]:
         first = True
-        usage_seen: dict[str, int] = {}
+        accumulator = UsageAccumulator()
         content_parts: list[str] = []
         produced = False
         try:
@@ -244,16 +290,7 @@ async def call_stream(
                     except ValueError:
                         chunk_obj = None
                     if isinstance(chunk_obj, dict):
-                        chunk_usage = chunk_obj.get("usage")
-                        if isinstance(chunk_usage, dict) and chunk_usage.get("total_tokens") is not None:
-                            usage_seen = {
-                                "prompt_tokens": int(chunk_usage.get("prompt_tokens") or 0),
-                                "completion_tokens": int(chunk_usage.get("completion_tokens") or 0),
-                                "total_tokens": int(chunk_usage.get("total_tokens") or 0),
-                                "cached_tokens": int(
-                                    (chunk_usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-                                ),
-                            }
+                        accumulator.observe(chunk_obj.get("usage"))
                         # 累积增量正文供缺 usage 时估算（断流按已产出结算的口径）
                         for choice in chunk_obj.get("choices") or []:
                             if isinstance(choice, dict):
@@ -262,21 +299,17 @@ async def call_stream(
                                     content_parts.append(delta["content"])
                 if stripped:
                     yield StreamChunk(
-                        data=(line + "\n\n").encode(), is_first=result.ttft_ms is not None and first is False,
+                        data=(line + "\n\n").encode(),
+                        is_first=result.ttft_ms is not None and first is False,
                         is_done=stripped == "data: [DONE]",
                     )
                 if stripped == "data: [DONE]":
                     break
         finally:
             result.latency_ms = int((time.perf_counter() - started) * 1000)
-            if usage_seen:
-                result.usage = usage_seen
-                result.usage_source = "UPSTREAM"
-            elif produced:
-                # 上游未报 usage（含客户端中断）：按已产出正文估算，标记 ESTIMATED 待核对
+            if produced:
                 try:
-                    result.usage = estimate_usage(payload, "".join(content_parts))
-                    result.usage_source = "ESTIMATED"
+                    result.usage, result.usage_source = accumulator.finish(payload, "".join(content_parts))
                 except Exception:  # noqa: BLE001 - 估算失败不得影响流收尾
                     logging.getLogger("aigw.executor").warning("usage 估算失败", exc_info=True)
             await response.aclose()

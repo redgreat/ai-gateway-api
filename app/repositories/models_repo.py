@@ -33,8 +33,11 @@ async def insert_alias(conn: DictConnection, values: dict[str, Any]) -> dict[str
     return await cur.fetchone()
 
 
-async def find_alias(conn: DictConnection, alias_id: str) -> dict[str, Any] | None:
-    cur = await conn.execute(f"SELECT {ALIAS_COLS} FROM model_aliases WHERE id = %s AND deleted IS FALSE", (alias_id,))
+async def find_alias(conn: DictConnection, alias_id: str, *, for_update: bool = False) -> dict[str, Any] | None:
+    lock = " FOR UPDATE" if for_update else ""
+    cur = await conn.execute(
+        f"SELECT {ALIAS_COLS} FROM model_aliases WHERE id = %s AND deleted IS FALSE{lock}", (alias_id,)
+    )
     return await cur.fetchone()
 
 
@@ -258,3 +261,15 @@ async def list_published_alias_names(conn: DictConnection) -> list[str]:
         "SELECT alias FROM model_aliases WHERE deleted IS FALSE AND status = 'PUBLISHED' ORDER BY alias"
     )
     return [row["alias"] for row in await cur.fetchall()]
+
+
+async def available_candidates(conn: DictConnection, model_ids: list[str]) -> set[tuple[str, str, str]]:
+    """回滚前改用当前渠道状态校验历史候选，不依赖编辑中的草稿。"""
+    cur = await conn.execute(
+        """SELECT cm.id, cm.channel_id, cm.upstream_model
+           FROM channel_models cm JOIN channels c ON c.id = cm.channel_id
+           WHERE cm.id = ANY(%s) AND NOT cm.deleted AND cm.is_enabled
+             AND NOT c.deleted AND c.admin_status = 'ACTIVE'""",
+        (model_ids,),
+    )
+    return {(row["id"], row["channel_id"], row["upstream_model"]) for row in await cur.fetchall()}

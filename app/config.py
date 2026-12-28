@@ -116,6 +116,16 @@ class RuntimeSettings(BaseModel):
 
 
 class UpstreamSettings(BaseModel):
+    # 每个 API 进程独立。单渠道默认最多占模型池的 90%，剩余连接可服务其他渠道。
+    max_connections: int = Field(default=200, ge=1)
+    max_keepalive: int = Field(default=64, ge=0)
+    pool_timeout_ms: int = Field(default=250, ge=1)
+    max_concurrent_per_channel: int | None = Field(default=None, ge=1)
+
+    @property
+    def channel_limit(self) -> int:
+        return min(self.max_connections, self.max_concurrent_per_channel or max(1, self.max_connections * 9 // 10))
+
     connect_timeout_ms: int = 10000
     first_token_timeout_ms: int = 60000
     idle_timeout_ms: int = 120000

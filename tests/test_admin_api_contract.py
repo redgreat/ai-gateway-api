@@ -9,6 +9,9 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from lunz.core.errors import Conflict
+
+from app.services import models_service
 
 pytestmark = pytest.mark.realpg
 
@@ -122,7 +125,17 @@ class TestAdminApiContract:
         alias = api("PUT", f"/model-aliases/{alias_id}", json={"version": alias["version"], "remark": "契约"})
         published = api("POST", f"/model-aliases/{alias_id}/publish", json={"version": alias["version"]})
         assert published["revision"]["revision_no"] >= 2
-        rolled = api("POST", f"/model-aliases/{alias_id}/rollback", json={"source_revision_id": revisions[-1]["id"]})
+        for action in ("publish", "disable", "rollback"):
+            body = {"version": alias["version"]}
+            if action == "rollback":
+                body["source_revision_id"] = revisions[-1]["id"]
+            api("POST", f"/model-aliases/{alias_id}/{action}", 409, json=body)
+        rolled = api(
+            "POST",
+            f"/model-aliases/{alias_id}/rollback",
+            json={"source_revision_id": revisions[-1]["id"], "version": published["version"]},
+        )
+        assert rolled["revision"]["revision_no"] == published["revision"]["revision_no"] + 1
         assert rolled["revision"]["source_revision_id"] == revisions[-1]["id"]
         created = api("POST", "/model-aliases", 201, json={"alias": "gpt-contract"})
         new_route = api(
@@ -134,6 +147,54 @@ class TestAdminApiContract:
         assert (new_route["priority"], new_route["weight"]) == (5, 20)
         disabled = api("POST", f"/model-aliases/{alias_id}/disable", json={"version": rolled["version"]})
         assert disabled["status"] == "DISABLED"
+
+    async def test_publish_and_rollback_compete_for_same_version(self, api, gateway_env) -> None:
+        alias_id = gateway_env["alias"]["id"]
+        path = f"/model-aliases/{alias_id}"
+        initial = api("GET", path)
+        published = api("POST", path + "/publish", json={"version": initial["version"]})
+        ready = asyncio.Barrier(2)
+
+        async def submit(source_id: str | None) -> str:
+            async with gateway_env["pool"].connection() as conn:
+                await asyncio.wait_for(ready.wait(), timeout=5)
+                try:
+                    await models_service.publish_alias(
+                        conn,
+                        alias_id,
+                        operator_id=gateway_env["operator"],
+                        version=published["version"],
+                        source_revision_id=source_id,
+                    )
+                except Conflict:
+                    return "conflict"
+                return "ok"
+
+        results = await asyncio.wait_for(
+            asyncio.gather(submit(None), submit(initial["current_revision_id"])), timeout=10
+        )
+        assert sorted(results) == ["conflict", "ok"]
+        assert api("GET", path)["version"] == published["version"] + 1
+        revisions = api("GET", path + "/revisions")["items"]
+        assert sorted(row["revision_no"] for row in revisions) == [1, 2, 3]
+
+    async def test_rollback_rejects_unavailable_historical_candidate(self, api, gateway_env) -> None:
+        alias_id = gateway_env["alias"]["id"]
+        path = f"/model-aliases/{alias_id}"
+        before = api("GET", path)
+        async with gateway_env["pool"].connection() as conn:
+            await conn.execute(
+                "UPDATE channel_models SET is_enabled = FALSE WHERE id = %s", (gateway_env["model"]["id"],)
+            )
+            await conn.commit()
+        api(
+            "POST",
+            path + "/rollback",
+            409,
+            json={"source_revision_id": before["current_revision_id"], "version": before["version"]},
+        )
+        assert api("GET", path)["version"] == before["version"]
+        assert len(api("GET", path + "/revisions")["items"]) == 1
 
     async def test_systems_and_keys(self, api, gateway_env) -> None:
         system_id = gateway_env["system"]["id"]

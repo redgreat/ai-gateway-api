@@ -74,3 +74,11 @@ oss:
   bucket: "${AIGW_OSS_BUCKET}"
   key_prefix: "AIGW/pro/"
   signed_url_ttl: 3600
+
+# 模型连接池按 API 进程独立计数，与认证请求分开。
+upstream:
+  max_connections: 200
+  max_keepalive: 64
+  pool_timeout_ms: 250
+  # 默认取连接上限的 90% 向下取整，最少为 1。单渠道部署可设为连接上限。
+  # max_concurrent_per_channel: 180

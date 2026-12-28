@@ -60,6 +60,9 @@ class SnapshotInfo(ApiModel):
     """运行时快照规模（未装配时只有 loaded=false）。"""
 
     loaded: bool
+    generation: int | None = None
+    config_version: str | None = None
+    active_versions: dict[str, int] | None = None
     channels: int | None = None
     channel_models: int | None = None
     aliases: int | None = None
@@ -112,4 +115,3 @@ class MonitorSnapshot(ApiModel):
     snapshot: SnapshotInfo
     runtime: RuntimeInfo
     storage: StorageUsage
-

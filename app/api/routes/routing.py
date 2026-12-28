@@ -12,14 +12,14 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.api.deps import db_conn, require_widget
-from app.api.schemas.common import Count, Items, Page
+from app.api.schemas.common import Count, Page
 from app.api.schemas.routing import (
     RoutingKill,
     RoutingKillListItem,
     RoutingRule,
     RoutingRuleListItem,
     RuleUsage,
-    TrialItem,
+    TrialDecision,
 )
 from app.domain.enums import KillLayer, RuleAction, RuleLayer, RuleMetric, WindowUnit
 from app.services import routing_service
@@ -170,7 +170,7 @@ async def lift_kill(
 # ---- 试算与当前用量 ----
 
 
-@router.get("/routing-rules/trial", response_model=Items[TrialItem])
+@router.get("/routing-rules/trial", response_model=TrialDecision)
 async def trial_rules(
     request: Request,
     alias: str = "",
@@ -182,7 +182,7 @@ async def trial_rules(
 ):
     """生效上限试算：按运行时同一条目解析适用规则，列出各层命中、当前用量与最严生效值。"""
     state = request.app.state.aigw
-    items = await routing_service.trial_calc(
+    return await routing_service.trial_decision(
         state.snapshot,
         state.pipeline.limiter,
         alias=alias,
@@ -191,7 +191,6 @@ async def trial_rules(
         user=user,
         key_prefix=key_prefix,
     )
-    return {"items": items}
 
 
 class UsageQuery(BaseModel):

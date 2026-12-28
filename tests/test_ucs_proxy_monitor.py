@@ -101,6 +101,7 @@ class TestMonitor:
         snap = body["snapshot"]
         assert "loaded" in snap
         assert "aliases" in snap
+        assert snap["active_versions"] == {snap["config_version"]: 1}
 
     async def test_unauthenticated_rejected(self, gateway_env) -> None:
         resp = gateway_env["client"].get("/api/v1/admin/monitor/system")

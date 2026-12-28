@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import random
+
 import fakeredis.aioredis
 import pytest
 
 from app.gateway.breaker import BreakerConfig, CircuitBreaker
-from app.gateway.ratelimit import RateLimiter
+from app.gateway.ratelimit import RateLimiter, compile_rule
 
 
 @pytest.fixture()
@@ -109,3 +111,64 @@ class TestCircuitBreaker:
         assert await breaker.is_available(target)
         # 第二个并发请求拿不到试探权
         assert not await breaker.is_available(target)
+
+
+async def test_token_cache_expiration_replay_and_legacy_writer(redis):
+    limiter = RateLimiter(redis)
+    rule = compile_rule(make_rule("TPM", "MINUTE", 100))
+    start = 1000000
+    assert await limiter._token_window(rule, start, 11, start, "a") == 11
+    for offset in (10, 20, 30):
+        assert await limiter._token_window(rule, start + offset, 1, start + offset, str(offset)) == 11 + offset // 10
+    # 同一事件重放、迟到数据和边界过期。
+    assert await limiter._token_window(rule, start + 100, 11, start, "a") == 14
+    assert await limiter._token_window(rule, start + 100, 7, start + 5, "late") == 21
+    assert await limiter._token_window(rule, start + 60000) == 10
+    assert await limiter._token_window(rule, start + 60005) == 3
+    # 旧节点移除一条并追加一条，总成员数相同，不能沿用旧缓存。
+    await redis.zremrangebyscore(rule.redis_key, 0, start + 10)
+    await redis.zadd(rule.redis_key, {"20:legacy": start + 60010})
+    assert await limiter._token_window(rule, start + 60010) == 22
+    await redis.delete(f"{{{rule.redis_key}}}:tokens")
+    assert await limiter._token_window(rule, start + 60010) == 22
+    assert await limiter._token_window(rule, start + 60030) == 20
+    assert await limiter._token_window(rule, start + 120010) == 0
+    assert await limiter._token_window(rule, start + 120010, 3, start + 60010, "expired") == 0
+
+
+async def test_bulk_breaker_reads_once_without_claiming_probes(redis, monkeypatch):
+    from unittest.mock import Mock
+
+    breaker = CircuitBreaker(redis, BreakerConfig())
+    await redis.set(breaker._open_key("cm:1"), "9999999999")
+    await redis.set(breaker._open_key("ch:a"), "1")
+    await redis.set(breaker._probe_key("cm:2"), "owner")
+    read = Mock(wraps=redis.mget)
+    monkeypatch.setattr(redis, "mget", read)
+    assert await breaker.available_targets([]) == set()
+    assert await breaker.available_targets(["ch:a", "cm:1", "ch:a", "cm:2", "cm:3"]) == {"ch:a", "cm:3"}
+    read.assert_called_once()
+    assert len(read.call_args.args[0]) == 8
+    assert await redis.get(breaker._probe_key("ch:a")) is None
+
+
+@pytest.mark.parametrize("window", ["MINUTE", "HOUR"])
+async def test_incremental_matches_reference_with_late_arrivals(redis, window):
+    rng = random.Random(20261228)  # noqa: S311 - 可重复的窗口测试序列
+    limiter = RateLimiter(redis)
+    rule = compile_rule(make_rule("TOKENS", window, 1000000))
+    now = 10 * rule.window_ms
+    events = {}
+    for i in range(250):
+        now += rng.randrange(rule.window_ms // 40)
+        occurred = now - rng.randrange(rule.window_ms * 11 // 10)
+        value = rng.randrange(1, 10000)
+        event_id = str(i)
+        if i % 7 == 1:
+            event_id = str(i - 1)
+            occurred, value = events[event_id]
+        events[event_id] = (occurred, value)
+        expected = sum(amount for stamp, amount in events.values() if stamp > now - rule.window_ms)
+        actual = await limiter._token_window(rule, now, value, occurred, event_id)
+        assert actual == expected
+        assert await limiter._token_window(rule, now) == expected

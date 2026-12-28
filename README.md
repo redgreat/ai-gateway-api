@@ -32,13 +32,22 @@ pwsh scripts/dev.ps1 -ApiPort 9000 -UiPort 5174
 ## 测试与质量
 
 ```bash
-uv run pytest                # 170 个测试：pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
+uv run pytest                # pixeltable-pgserver 真实 PG + fakeredis，无需外部服务
 uv run ruff check .          # lint（全绿）
 ```
 
 分层：`test_domain`（纯内存）→ `test_admin_services`（真实库服务层）→ `test_invoke_flow` / `test_streaming` /
 `test_workers`（端到端）→ `test_sdk_contract`（真实 ai-gateway-sdk 打真实应用的契约测试）。
 mypy strict 为已知跟进项。
+
+### 渠道隔离与压测
+
+模型请求使用独立连接池，配置见 `conf/config.yml.example` 的 `upstream`。默认每个 API 进程最多 200 个模型连接，同一渠道下的模型共享 180 个并发名额，流式调用持续占用到流关闭。多个渠道仍可能合计用满连接池。
+
+- 渠道满载时，网关记录 `CAPACITY`，直接尝试下一候选，不消耗重试次数。单渠道部署可将 `max_concurrent_per_channel` 设为 `max_connections`。
+- 等待连接超过 `pool_timeout_ms`（默认 250 毫秒）时，网关记录 `POOL`，停止重试。全部渠道满载或连接池超时均不计入上游熔断。非流式返回 503，已开始的流通过 SSE 错误帧结束。
+
+运行 `uv run pytest tests/test_upstream_isolation.py` 验证隔离与取消。需要测量延迟时，把 `AIGW_BENCH_REDIS_SERVER` 设为本地 redis-server 可执行文件路径，运行 `uv run pytest -q -s tests/benchmark_gateway.py`。基准启动临时 Redis，常规吞吐测试模拟上游，`isolation` 使用本机 HTTP 服务和 4 个连接，每轮先发 4 个慢请求，再发 3 个正常请求（不超过正常渠道自身上限）。比较正常请求 P99 时同时检查慢请求拒绝数。
 
 ## 镜像构建
 

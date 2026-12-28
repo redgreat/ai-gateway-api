@@ -101,14 +101,34 @@ class TestInvoke:
                 return_value=Response(200, json=CHAT_RESPONSE)
             )
             resp = client.post(
-                "/v1/chat/completions", json=CHAT_PAYLOAD, headers=invoke_headers(gateway_env["key"]["plaintext"])
+                "/v1/chat/completions",
+                json=CHAT_PAYLOAD,
+                headers=invoke_headers(gateway_env["key"]["plaintext"], **{"X-GW-User": "ZR00000099"}),
             )
         assert resp.status_code == 503
         assert resp.json()["error"]["code"] == "KILLED"
         assert "紧急关停测试" in resp.json()["error"]["message"]
         assert not route.called, "关停后不应触达上游"
+        await wait_sink(client)
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT api_key_id, user_login, status, ext FROM model_call_logs WHERE request_id = %s",
+                (resp.headers["x-request-id"],),
+            )
+            rows = await cur.fetchall()
+        assert len(rows) == 1
+        assert str(rows[0]["api_key_id"]) == str(gateway_env["key"]["id"])
+        assert rows[0]["user_login"] == "zr00000099"
+        assert rows[0]["status"] == "REJECTED_KILL"
+        trace = rows[0]["ext"]["decision_trace"]
+        assert trace[0].pop("generation") > 0
+        assert len(trace[0].pop("config_version")) == 24
+        assert trace == [
+            {"stage": "IDENTITY", "result": "PASS"},
+            {"stage": "KILL", "result": "REJECT", "layer": "MODEL"},
+        ]
 
-    async def test_rate_limit_429(self, gateway_env) -> None:
+    async def test_rate_limit_429(self, gateway_env, admin_token) -> None:
         pool = gateway_env["pool"]
         async with pool.connection() as conn:
             await routing_service.create_rule(
@@ -136,7 +156,16 @@ class TestInvoke:
                 )
                 statuses.append(resp.status_code)
         assert statuses[:2] == [200, 200]
-        assert 429 in statuses[2:]
+        assert statuses[2:] == [429, 429]
+        await wait_sink(client, minimum=4)
+        detail = client.get(
+            f"/api/v1/admin/call-logs/{resp.headers['x-request-id']}",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert detail.status_code == 200, detail.text
+        hit = detail.json()["ext"]["decision_trace"][-1]
+        assert hit["stage"] == "REQUEST" and hit["result"] == "REJECT"
+        assert hit["usage"] == hit["threshold"] == 2
 
     async def test_upstream_error_failover_status(self, gateway_env) -> None:
         """上游 500 可转移但只有一个候选 → 最终透传错误状态并写日志。"""

@@ -176,6 +176,15 @@ async def _snapshot_candidates(conn: AsyncConnection, alias_id: str) -> list[dic
     ]
 
 
+async def _lock_alias(conn: AsyncConnection, alias_id: str, version: int | None) -> dict[str, Any]:
+    row = await models_repo.find_alias(conn, alias_id, for_update=True)
+    if row is None:
+        raise NotFound(f"模型别名 {alias_id} 不存在")
+    if version is not None and row["version"] != version:
+        raise Conflict("模型版本已变化，请刷新后重试")
+    return row
+
+
 async def publish_alias(
     conn: AsyncConnection,
     alias_id: str,
@@ -183,24 +192,25 @@ async def publish_alias(
     operator_id: str,
     request_id: str = "",
     source_revision_id: str | None = None,
+    version: int | None = None,
 ) -> dict[str, Any]:
     """发布：快照候选生成新修订并置为当前。事务内完成，快照监听到 NOTIFY 即时生效。"""
-    alias = await get_alias(conn, alias_id)
-    if alias["status"] == AliasStatus.DISABLED and source_revision_id is None:
-        pass  # 停用后重新发布走正常发布流程
-    # 原型验收：计价策略必填且为已发布——发布门槛，不满足拒绝并说明
-    if not alias.get("price_policy_id"):
-        raise BadRequest("发布前必须选择计价策略（在编辑中绑定已发布的价格策略）")
-    policy = await pricing_repo.find_policy(conn, str(alias["price_policy_id"]))
-    if policy is None or policy["status"] != "PUBLISHED":
-        raise BadRequest("绑定的价格策略不是已发布状态，请更换后发布")
     async with conn.transaction():
+        alias = await _lock_alias(conn, alias_id, version)
+        if not alias.get("price_policy_id"):
+            raise BadRequest("发布前必须选择计价策略（在编辑中绑定已发布的价格策略）")
+        policy = await pricing_repo.find_policy(conn, str(alias["price_policy_id"]))
+        if policy is None or policy["status"] != "PUBLISHED":
+            raise BadRequest("绑定的价格策略不是已发布状态，请更换后发布")
         revision_no = await models_repo.next_revision_no(conn, alias_id)
         if source_revision_id:
             source = await models_repo.find_revision(conn, source_revision_id)
             if source is None or source["alias_id"] != alias_id:
                 raise BadRequest("回滚来源修订不存在")
             candidates = source["candidates"]
+            available = await models_repo.available_candidates(conn, [c["channel_model_id"] for c in candidates])
+            if any((c["channel_model_id"], c["channel_id"], c["upstream_model"]) not in available for c in candidates):
+                raise Conflict("历史修订中的渠道或模型已停用、删除或变更，请检查候选线路后重新发布")
         else:
             candidates = await _snapshot_candidates(conn, alias_id)
         if not candidates:
@@ -225,7 +235,15 @@ async def publish_alias(
                 "action": "model_alias.rollback" if source_revision_id else "model_alias.publish",
                 "resource_type": "model_alias",
                 "resource_id": alias_id,
-                "after_data": sanitize_snapshot({**row, "revision_no": revision_no, "candidates": candidates}),
+                "before_data": sanitize_snapshot(alias),
+                "after_data": sanitize_snapshot(
+                    {
+                        **row,
+                        "revision_no": revision_no,
+                        "candidates": candidates,
+                        "source_revision_id": source_revision_id,
+                    }
+                ),
                 "request_id": request_id,
             },
         )
@@ -233,12 +251,12 @@ async def publish_alias(
 
 
 async def disable_alias(
-    conn: AsyncConnection, alias_id: str, *, operator_id: str, request_id: str = ""
+    conn: AsyncConnection, alias_id: str, *, operator_id: str, request_id: str = "", version: int | None = None
 ) -> dict[str, Any]:
-    before = await get_alias(conn, alias_id)
-    if before["status"] != AliasStatus.PUBLISHED:
-        raise Conflict("只有已发布的别名可以停用")
     async with conn.transaction():
+        before = await _lock_alias(conn, alias_id, version)
+        if before["status"] != AliasStatus.PUBLISHED:
+            raise Conflict("只有已发布的别名可以停用")
         row = await models_repo.set_alias_status(conn, alias_id, AliasStatus.DISABLED, operator_id)
         await admin_logs_repo.insert_operation_log(
             conn,

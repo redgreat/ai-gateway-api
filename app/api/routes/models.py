@@ -55,7 +55,12 @@ class RouteUpdate(BaseModel):
     is_enabled: bool | None = None
 
 
+class AliasVersion(BaseModel):
+    version: int
+
+
 class RollbackBody(BaseModel):
+    version: int | None = None
     source_revision_id: str = Field(min_length=12, max_length=12)
 
 
@@ -192,11 +197,16 @@ async def delete_route(
 async def publish_alias(
     alias_id: str,
     request: Request,
+    body: AliasVersion | None = None,
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("model:publish")),
 ):
     return await models_service.publish_alias(
-        conn, alias_id, operator_id=user.staff_id, request_id=request.headers.get("x-request-id", "")
+        conn,
+        alias_id,
+        version=body.version if body else None,
+        operator_id=user.staff_id,
+        request_id=request.headers.get("x-request-id", ""),
     )
 
 
@@ -204,11 +214,16 @@ async def publish_alias(
 async def disable_alias(
     alias_id: str,
     request: Request,
+    body: AliasVersion | None = None,
     conn: AsyncConnection = Depends(db_conn),
     user: CurrentUser = Depends(require_widget("model:publish")),
 ):
     return await models_service.disable_alias(
-        conn, alias_id, operator_id=user.staff_id, request_id=request.headers.get("x-request-id", "")
+        conn,
+        alias_id,
+        version=body.version if body else None,
+        operator_id=user.staff_id,
+        request_id=request.headers.get("x-request-id", ""),
     )
 
 
@@ -226,6 +241,7 @@ async def rollback_alias(
         operator_id=user.staff_id,
         request_id=request.headers.get("x-request-id", ""),
         source_revision_id=body.source_revision_id,
+        version=body.version,
     )
 
 

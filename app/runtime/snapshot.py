@@ -7,7 +7,10 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
+import json
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 import psycopg
@@ -19,40 +22,38 @@ from app.repositories import snapshot_repo
 logger = logging.getLogger("aigw.snapshot")
 
 
-class SnapshotStore:
-    """内存配置快照。读路径无锁：整体替换引用，读者拿旧版本也无妨。"""
+def _json_value(value: Any) -> str:
+    if isinstance(value, bytes | bytearray | memoryview):
+        return bytes(value).hex()
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        return value.astimezone(UTC).isoformat()
+    return str(value)
 
-    def __init__(self, *, master_key: bytes) -> None:
-        self._master_key = master_key
-        self._channels: dict[str, dict[str, Any]] = {}
-        self._channel_models: dict[str, dict[str, Any]] = {}
-        self._aliases: dict[str, dict[str, Any]] = {}  # alias 名 -> row
-        self._revisions: dict[str, dict[str, Any]] = {}
-        self._rules: list[dict[str, Any]] = []
-        self._kills: dict[str, dict[str, Any]] = {}  # target_key -> row
-        self._systems: dict[str, dict[str, Any]] = {}  # system_code -> row
-        self._keys_by_hash: dict[str, dict[str, Any]] = {}
-        self._staff_by_id: dict[str, dict[str, Any]] = {}
-        self._price_policies: dict[str, dict[str, Any]] = {}  # policy_id -> row（仅已发布）
-        self._price_versions: dict[str, dict[str, Any]] = {}  # version_id -> row
-        self._settings: dict[str, Any] = {}
-        # 调用面高频开关：从 sys_settings 预解析为类型化字段，热路径零字典查找/零类型转换。
-        self.user_employee_no_required: bool = False
-        self.loaded = asyncio.Event()
-        self.reload_requested = asyncio.Event()
 
-    # ---- 装载 ----
+def config_version(rows: dict[str, list[dict[str, Any]]], master_key: bytes) -> str:
+    """比较同部署的配置内容，忽略查询返回顺序，保留候选和计价时段等数组的顺序。"""
+    digest = hmac.new(master_key, b"aigw.snapshot.v1", "sha256")
+    for table, records in sorted(rows.items()):
+        digest.update(table.encode())
+        encoded = sorted(json.dumps(row, sort_keys=True, default=_json_value, separators=(",", ":")) for row in records)
+        for item in encoded:
+            digest.update(item.encode())
+    return digest.hexdigest()[:24]
 
-    def apply_rows(self, rows: dict[str, list[dict[str, Any]]]) -> None:
+
+class SnapshotView:
+    """单次装载构建的只读视图。发布后不再修改，调用方只保留引用。"""
+
+    def __init__(self, rows: dict[str, list[dict[str, Any]]], *, master_key: bytes, generation: int) -> None:
+        self.generation = generation
+        self.version = config_version(rows, master_key)
         channels: dict[str, dict[str, Any]] = {}
         for row in rows.get("channels", []):
             item = dict(row)
             blob = item.pop("secret_ciphertext", None)
             if blob and item["admin_status"] == "ACTIVE":
                 try:
-                    item["_secret"] = decrypt_secret(
-                        bytes(blob), self._master_key, key_version=item["secret_key_version"]
-                    )
+                    item["_secret"] = decrypt_secret(bytes(blob), master_key, key_version=item["secret_key_version"])
                 except Exception:  # noqa: BLE001 - 解密失败说明主密钥不符，渠道不可用但快照照常装载
                     item["_secret"] = None
                     logger.error("snapshot.channel %s 密钥解密失败", item["id"])
@@ -79,7 +80,6 @@ class SnapshotStore:
         self.user_employee_no_required = self._as_bool(
             self._settings.get("gateway.user_employee_no_format_required", False)
         )
-        self.loaded.set()
 
     @staticmethod
     def _as_bool(value: Any) -> bool:
@@ -116,6 +116,13 @@ class SnapshotStore:
         if not staff_id:
             return None
         return self._staff_by_id.get(staff_id)
+
+    def personal_login(self, key_prefix: str) -> str | None:
+        for row in self._keys_by_hash.values():
+            if row["key_prefix"] == key_prefix and row["owner_type"] == "PERSONAL":
+                staff = self.staff(row.get("bound_staff_id"))
+                return staff["zr_employee_no"].lower() if staff else None
+        return None
 
     def kill_match(self, lookup: dict[str, str]) -> dict[str, Any] | None:
         """lookup: {layer: target_key}；命中任一生效中（未过期）关停返回该行。"""
@@ -156,7 +163,8 @@ class SnapshotStore:
         for combo, rule in defaults.items():
             if combo not in layered_combos:
                 matched.append(rule)
-        return matched
+        # 多层同时超限时，各进程按同一层级和指标顺序解释首个命中。
+        return sorted(matched, key=lambda r: (key_rank[r["target_key"]], r["metric"], r["window_unit"]))
 
     def model_breaker_rule(self, alias: str) -> dict[str, Any] | None:
         """MODEL 层 CIRCUIT_BREAK 规则（熔断触发器）。"""
@@ -190,10 +198,12 @@ class SnapshotStore:
     def published_aliases(self) -> list[str]:
         return sorted(name for name, row in self._aliases.items() if row["status"] == "PUBLISHED")
 
-    def stats(self) -> dict[str, int | bool]:
+    def stats(self) -> dict[str, int | bool | str]:
         """监控端点用的快照规模计数（不暴露行内容）。"""
         return {
-            "loaded": self.loaded.is_set(),
+            "loaded": self.generation > 0,
+            "config_version": self.version,
+            "generation": self.generation,
             "channels": len(self._channels),
             "channel_models": len(self._channel_models),
             "aliases": len(self._aliases),
@@ -204,6 +214,41 @@ class SnapshotStore:
             "price_policies": len(self._price_policies),
             "settings": len(self._settings),
         }
+
+
+class SnapshotStore:
+    """先完整构建，再一次性发布。构建失败时保留上一次可用视图。"""
+
+    def __init__(self, *, master_key: bytes) -> None:
+        self._master_key = master_key
+        self._current = SnapshotView({}, master_key=master_key, generation=0)
+        self.loaded = asyncio.Event()
+        self.changed = asyncio.Event()
+
+    @property
+    def current(self) -> SnapshotView:
+        return self._current
+
+    def apply_rows(self, rows: dict[str, list[dict[str, Any]]]) -> None:
+        self._current = SnapshotView(rows, master_key=self._master_key, generation=self._current.generation + 1)
+        self.loaded.set()
+        self.changed.set()
+
+    @property
+    def user_employee_no_required(self) -> bool:
+        return self.current.user_employee_no_required
+
+    def key_by_hash(self, key_hash: str) -> dict[str, Any] | None:
+        return self.current.key_by_hash(key_hash)
+
+    def staff(self, staff_id: str | None) -> dict[str, Any] | None:
+        return self.current.staff(staff_id)
+
+    def setting(self, key: str, default: Any = None) -> Any:
+        return self.current.setting(key, default)
+
+    def stats(self) -> dict[str, int | bool | str]:
+        return self.current.stats()
 
 
 class SnapshotReloader:
@@ -221,18 +266,22 @@ class SnapshotReloader:
         self.store = store
         self.poll_seconds = poll_seconds
         self.notify_channel = notify_channel
-        self._task: asyncio.Task | None = None
+        self._tasks: list[asyncio.Task[None]] = []
         self._stopped = asyncio.Event()
+        self._load_lock = asyncio.Lock()
 
     async def load_once(self) -> bool:
-        try:
-            async with self.pool.connection() as conn:
-                rows = await snapshot_repo.load_snapshot_rows(conn)
-            self.store.apply_rows(rows)
-            return True
-        except (psycopg.Error, OSError) as exc:
-            logger.error("snapshot.reload 失败：%s", type(exc).__name__)
-            return False
+        # NOTIFY 和轮询共用一把写锁，防止慢查询晚发布覆盖更新的配置。
+        async with self._load_lock:
+            try:
+                async with self.pool.connection() as conn, conn.transaction():
+                    await conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                    rows = await snapshot_repo.load_snapshot_rows(conn)
+                self.store.apply_rows(rows)
+                return True
+            except (psycopg.Error, OSError, KeyError, ValueError, TypeError) as exc:
+                logger.error("snapshot.reload 失败：%s", type(exc).__name__)
+                return False
 
     async def _listen_loop(self) -> None:
         """LISTEN 通道：任何配置变更通知触发一次全量重载（去抖 200ms）。"""
@@ -247,6 +296,8 @@ class SnapshotReloader:
                 continue
             try:
                 await conn.execute(f"LISTEN {self.notify_channel}")
+                # 首载到 LISTEN 生效之间以及断线期间的通知不会重放，订阅后补读一次。
+                await self.load_once()
                 async for _ in conn.notifies():
                     if self._stopped.is_set():
                         break
@@ -268,11 +319,16 @@ class SnapshotReloader:
                 await self.load_once()
 
     async def start(self) -> None:
-        await self.load_once()
-        self._task = asyncio.create_task(self._listen_loop(), name="snapshot-listen")
-        asyncio.create_task(self._poll_loop(), name="snapshot-poll")
+        if not await self.load_once():
+            raise RuntimeError("首次加载运行时配置失败")
+        self._tasks = [
+            asyncio.create_task(self._listen_loop(), name="snapshot-listen"),
+            asyncio.create_task(self._poll_loop(), name="snapshot-poll"),
+        ]
 
     async def stop(self) -> None:
         self._stopped.set()
-        if self._task:
-            self._task.cancel()
+        for task in self._tasks:
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        self._tasks.clear()

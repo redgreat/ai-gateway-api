@@ -85,6 +85,20 @@ async def list_modules(
     return {"items": await systems_service.list_modules(conn, system_code)}
 
 
+class ModuleNameUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=64)
+
+
+@router.patch("/modules/{module_id}", response_model=SystemModule)
+async def update_module_name(
+    module_id: str,
+    body: ModuleNameUpdate,
+    conn: AsyncConnection = Depends(db_conn),
+    user: CurrentUser = Depends(require_widget("system:edit")),
+):
+    return await systems_service.update_module_name(conn, module_id, (body.display_name or "").strip() or None)
+
+
 @router.get("/users", response_model=Items[SystemUser])
 async def list_users(
     system_code: str = "",

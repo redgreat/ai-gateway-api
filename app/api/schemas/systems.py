@@ -61,6 +61,7 @@ class SystemModule(ApiModel):
     id: str
     system_code: str
     module: str
+    display_name: str | None = None
     first_seen_at: datetime
     last_seen_at: datetime
     created_at: datetime

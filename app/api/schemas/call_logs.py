@@ -43,7 +43,9 @@ class CallLog(ApiModel):
     endpoint: str
     is_stream: bool
     system_code: str | None = None
+    system_name: str | None = None
     module: str | None = None
+    module_name: str | None = None
     user_login: str | None = None
     user_name: str | None = None
     source_missing: list[str] | None = None

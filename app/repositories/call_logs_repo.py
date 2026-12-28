@@ -15,6 +15,12 @@ LOG_COLS = (
     "total_tokens, usage_source, latency_ms, ttft_ms, price_version_id, input_cost, output_cost, total_cost, cost_status"
 )
 
+LOG_DISPLAY_COLS = """
+    (SELECT s.name FROM integrated_systems s WHERE s.system_code = log.system_code AND s.deleted IS FALSE) AS system_name,
+    (SELECT m.display_name FROM system_modules m
+     WHERE m.system_code = log.system_code AND m.module = log.module) AS module_name
+"""
+
 INSERT_SQL = """
 INSERT INTO model_call_logs (
     created_at, request_id, finished_at, api_key_id, key_prefix, alias, alias_revision_no,
@@ -154,7 +160,7 @@ async def query_logs(conn: DictConnection, *, offset: int = 0, limit: int = 50, 
     where, params = _logs_where(**filters)
     page_sql, page_params = offset_limit(offset, limit)
     cur = await conn.execute(
-        f"SELECT {LOG_COLS} FROM model_call_logs {where} ORDER BY created_at DESC, id DESC {page_sql}",
+        f"SELECT {LOG_COLS}, {LOG_DISPLAY_COLS} FROM model_call_logs log {where} ORDER BY created_at DESC, id DESC {page_sql}",
         [*params, *page_params],
     )
     return list(await cur.fetchall())
@@ -190,7 +196,7 @@ async def count_logs(conn: DictConnection, **filters: Any) -> int:
 
 async def find_by_request_id(conn: DictConnection, request_id: str) -> dict[str, Any] | None:
     cur = await conn.execute(
-        f"SELECT {LOG_COLS} FROM model_call_logs WHERE request_id = %s ORDER BY created_at DESC LIMIT 1",
+        f"SELECT {LOG_COLS}, {LOG_DISPLAY_COLS} FROM model_call_logs log WHERE request_id = %s ORDER BY created_at DESC LIMIT 1",
         (request_id,),
     )
     return await cur.fetchone()

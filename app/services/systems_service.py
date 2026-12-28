@@ -130,3 +130,10 @@ async def list_modules(conn: AsyncConnection, system_code: str = "") -> list[dic
 
 async def list_users(conn: AsyncConnection, system_code: str = "") -> list[dict[str, Any]]:
     return await systems_repo.list_users(conn, system_code)
+
+
+async def update_module_name(conn: AsyncConnection, module_id: str, display_name: str | None) -> dict[str, Any]:
+    row = await systems_repo.update_module_name(conn, module_id, display_name)
+    if row is None:
+        raise NotFound("系统模块不存在")
+    return row

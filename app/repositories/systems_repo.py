@@ -11,7 +11,7 @@ SYSTEM_COLS = (
     "id, system_code, name, owner_staff_id, access_mode, min_sdk_version, required_fields, status, "
     "version, remark, created_at, created_by_id, updated_at, updated_by_id"
 )
-MODULE_COLS = "id, system_code, module, first_seen_at, last_seen_at, created_at"
+MODULE_COLS = "id, system_code, module, display_name, first_seen_at, last_seen_at, created_at"
 USER_COLS = "id, system_code, login_name, user_name, first_seen_at, last_seen_at, created_at"
 
 
@@ -171,3 +171,11 @@ async def upsert_user(conn: DictConnection, system_code: str, login_name: str, u
                user_name = COALESCE(EXCLUDED.user_name, system_users.user_name)""",
         (system_code, login_name, user_name),
     )
+
+
+async def update_module_name(conn: DictConnection, module_id: str, name: str | None) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        f"UPDATE system_modules SET display_name = %s WHERE id = %s RETURNING {MODULE_COLS}",
+        (name, module_id),
+    )
+    return await cur.fetchone()
